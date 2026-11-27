@@ -274,7 +274,7 @@ test('team: owner invites agent, roles & permission overrides enforced, owner pr
 test('plan limits are enforced with a clear upgrade message', async () => {
   const P = { token: tok.demo, project: demoPid };
   const plans = (await api('GET', '/api/admin/plans', { token: tok.admin })).body.plans;
-  const starter = plans.find((p) => p.name === 'Growth'); // demo project is on Growth
+  const starter = plans.find((p) => p.name === 'Professional'); // demo project is on Professional
   await api('PUT', `/api/admin/plans/${starter.id}`, { token: tok.admin, body: { ...starter, limits: { ...starter.limits, contacts: (await api('GET', '/api/contacts?limit=5', P)).body.total } } });
   const r = await api('POST', '/api/contacts', { ...P, body: { name: 'Over', phone: '9811100099' } });
   assert.equal(r.status, 402);
@@ -286,7 +286,7 @@ test('billing: GST math, test-mode checkout activates plan and issues invoice; f
   const P = { token: tok.demo, project: emptyPid };
   const ov = (await api('GET', '/api/billing/overview', P)).body;
   assert.equal(ov.current.hasSubscription, false);
-  const growth = ov.plans.find((p) => p.name === 'Growth');
+  const growth = ov.plans.find((p) => p.name === 'Professional');
   assert.equal(growth.pricing.monthly.total, 1178.82, '999 + 18% GST');
   assert.equal(growth.pricing.monthly.tax, 179.82);
   assert.equal((await api('POST', '/api/billing/activate-free', { ...P, body: { plan_id: growth.id, trial: true } })).status, 400, 'no trial on a plan with trial_days=0');
@@ -298,15 +298,15 @@ test('billing: GST math, test-mode checkout activates plan and issues invoice; f
   const ok = await api('POST', '/api/billing/confirm', { ...P, body: { payment_id: co2.body.payment_id } });
   assert.equal(ok.body.status, 'paid'); assert.match(ok.body.invoice, /^BSA-\d{4}-\d{5}$/);
   const after = (await api('GET', '/api/billing/overview', P)).body;
-  assert.equal(after.current.plan.name, 'Growth'); assert.equal(after.current.hasSubscription, true);
+  assert.equal(after.current.plan.name, 'Professional'); assert.equal(after.current.hasSubscription, true);
   assert.equal((await api('GET', '/api/dashboard', P)).body.setup.steps[2].done, true);
   const inv = (await api('GET', '/api/billing/invoices', P)).body.invoices;
   assert.equal(inv.length, 1);
-  assert.equal((await api('GET', `/api/billing/invoices/${inv[0].id}`, P)).body.invoice.plan_name, 'Growth');
+  assert.equal((await api('GET', `/api/billing/invoices/${inv[0].id}`, P)).body.invoice.plan_name, 'Professional');
   // agents cannot buy plans
   assert.equal((await api('POST', '/api/billing/checkout', { token: tok.agent, project: demoPid, body: { plan_id: growth.id, cycle: 'monthly', gateway: 'razorpay' } })).status, 403);
   // trials only when the admin sets trial_days on a plan
-  const pro = (await api('GET', '/api/admin/plans', { token: tok.admin })).body.plans.find((p) => p.name === 'Pro');
+  const pro = (await api('GET', '/api/admin/plans', { token: tok.admin })).body.plans.find((p) => p.name === 'Standard');
   await api('PUT', `/api/admin/plans/${pro.id}`, { token: tok.admin, body: { ...pro, trial_days: 7 } });
   const t = await api('POST', '/api/billing/activate-free', { token: tok.demo, project: demoPid, body: { plan_id: pro.id, trial: true } });
   assert.equal(t.status, 200);
@@ -454,25 +454,141 @@ test('invite & earn: referral code, reward on first payment, wallet pays the nex
   assert.equal(ref.stats.referred, 1); assert.equal(ref.stats.paid, 0); assert.equal(ref.wallet, 0);
   // self-referral and unknown codes are ignored
   assert.equal((await api('POST', '/api/auth/register', { body: { name: 'Nobody', email: 'nobody@example.com', password: 'longenough1', ref: 'BSA-XXX-NOPE00' } })).status, 200);
-  // friend pays for Growth yearly (₹9,999 + GST): referrer earns 20% of the pre-tax amount
-  const growth = (await api('GET', '/api/billing/overview', fp)).body.plans.find((p) => p.name === 'Growth');
+  // friend pays for Professional yearly (₹9,588 + GST): referrer earns 20% of the pre-tax amount
+  const growth = (await api('GET', '/api/billing/overview', fp)).body.plans.find((p) => p.name === 'Professional');
   const co = await api('POST', '/api/billing/checkout', { ...fp, body: { plan_id: growth.id, cycle: 'yearly', gateway: 'razorpay' } });
   assert.equal((await api('POST', '/api/billing/confirm', { ...fp, body: { payment_id: co.body.payment_id } })).body.status, 'paid');
   ref = (await api('GET', '/api/referral', { token: tok.demo })).body;
-  assert.equal(ref.stats.paid, 1); assert.equal(ref.wallet, 1999.8); assert.equal(ref.activity[0].type, 'referral');
+  assert.equal(ref.stats.paid, 1); assert.equal(ref.wallet, 1917.6); assert.equal(ref.activity[0].type, 'referral');
   // a second payment by the friend does not pay the referrer again
   const co2 = await api('POST', '/api/billing/checkout', { ...fp, body: { plan_id: growth.id, cycle: 'monthly', gateway: 'razorpay' } });
   await api('POST', '/api/billing/confirm', { ...fp, body: { payment_id: co2.body.payment_id } });
-  assert.equal((await api('GET', '/api/referral', { token: tok.demo })).body.wallet, 1999.8);
+  assert.equal((await api('GET', '/api/referral', { token: tok.demo })).body.wallet, 1917.6);
   // the referrer spends the wallet on a partial payment, then wallet balance drops
   const P = { token: tok.demo, project: emptyPid };
-  const pro = (await api('GET', '/api/billing/overview', P)).body.plans.find((p) => p.name === 'Pro');
-  const w = await api('POST', '/api/billing/checkout', { ...P, body: { plan_id: pro.id, cycle: 'monthly', gateway: 'razorpay', use_wallet: true } });
-  assert.equal(w.body.wallet_used, 1999.8);
-  assert.equal(w.body.amount, Math.round((2499 * 1.18 - 1999.8) * 100) / 100);
+  const ent = (await api('GET', '/api/billing/overview', P)).body.plans.find((p) => p.name === 'Enterprise');
+  const w = await api('POST', '/api/billing/checkout', { ...P, body: { plan_id: ent.id, cycle: 'yearly', gateway: 'razorpay', use_wallet: true } });
+  assert.equal(w.body.wallet_used, 1917.6);
+  assert.equal(w.body.amount, Math.round((14388 * 1.18 - 1917.6) * 100) / 100);
   assert.equal((await api('POST', '/api/billing/confirm', { ...P, body: { payment_id: w.body.payment_id } })).body.status, 'paid');
   assert.equal((await api('GET', '/api/referral', { token: tok.demo })).body.wallet, 0);
   const inv = (await api('GET', '/api/billing/invoices', P)).body;
-  assert.equal(inv.invoices[0].total, Math.round(2499 * 1.18 * 100) / 100, 'invoice shows the full amount');
+  assert.equal(inv.invoices[0].total, Math.round(14388 * 1.18 * 100) / 100, 'invoice shows the full amount');
   assert.ok(inv.history.length >= 1);
+});
+
+test('sign-up form: validates, creates the account AND a first project named after the company, saves business profile', async () => {
+  const base = { name: 'Asha Rao', email: 'asha@acme-store.in', password: 'longenough1', confirm_password: 'longenough1', phone_cc: '91', phone: '9876501234', company_name: 'Acme Store', country: 'India', state: 'Bihar', industry: 'Grocery & Food', website: 'acme-store.in', accept_terms: true };
+  assert.equal((await api('POST', '/api/auth/register', { body: { ...base, company_name: '  ' } })).status, 400, 'company required');
+  assert.equal((await api('POST', '/api/auth/register', { body: { ...base, accept_terms: false } })).status, 400, 'terms required');
+  assert.equal((await api('POST', '/api/auth/register', { body: { ...base, confirm_password: 'different1' } })).status, 400, 'passwords must match');
+  assert.equal((await api('POST', '/api/auth/register', { body: { ...base, phone: '12' } })).status, 400, 'phone must be valid');
+  assert.equal((await api('POST', '/api/auth/register', { body: { ...base, website_hp: 'bot' } })).status, 400, 'honeypot');
+  const r = await api('POST', '/api/auth/register', { body: base });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.project.name, 'Acme Store');
+  assert.equal(r.body.project.role, 'owner');
+  assert.equal(r.body.user.email, 'asha@acme-store.in');
+  const { q } = await import('../server/lib/db.js');
+  assert.equal(q.get('SELECT phone FROM users WHERE email=?', 'asha@acme-store.in').phone, '919876501234');
+  assert.equal(q.get('SELECT default_country_code AS c FROM projects WHERE id=?', r.body.project.id).c, '91');
+  const prof = JSON.parse(q.get(`SELECT value FROM project_settings WHERE project_id=? AND key='business_profile'`, r.body.project.id).value);
+  assert.equal(prof.industry, 'Grocery & Food'); assert.equal(prof.website, 'https://acme-store.in');
+  const dash = await api('GET', '/api/dashboard', { token: r.body.token, project: r.body.project.id });
+  assert.equal(dash.status, 200); assert.equal(dash.body.setup.done, 0);
+  assert.equal((await api('POST', '/api/auth/register', { body: base })).status, 409, 'duplicate email');
+});
+
+test('plans match the website pricing and the new limits are enforced (flows, bot replies, campaigns per month, team)', async () => {
+  const plans = (await api('GET', '/api/public/site')).body.plans;
+  assert.deepEqual(plans.map((p) => p.name), ['Free', 'Standard', 'Professional', 'Enterprise']);
+  assert.deepEqual(plans.map((p) => p.price_monthly), [0, 499, 999, 1499]);
+  assert.equal(plans[1].price_yearly, 3828);
+  assert.equal(plans[0].limits.contacts, 10); assert.equal(plans[0].limits.campaigns_month, 2); assert.equal(plans[0].limits.team_members, 0);
+  // a brand-new project is on the Free plan: 10 contacts, 10 flows, 10 bot replies, no collaborators
+  const reg = await api('POST', '/api/auth/register', { body: { name: 'Free User', email: 'free@example.com', password: 'longenough1', company_name: 'Free Co', phone_cc: '91', phone: '9811100999', accept_terms: true } });
+  const P = { token: reg.body.token, project: reg.body.project.id };
+  for (let i = 0; i < 10; i++) assert.equal((await api('POST', '/api/chatbot/rules', { ...P, body: { keywords: `kw${i}`, reply: 'hi' } })).status, 200);
+  const over = await api('POST', '/api/chatbot/rules', { ...P, body: { keywords: 'kw11', reply: 'hi' } });
+  assert.equal(over.status, 402); assert.match(over.body.error, /10 bot replies/);
+  for (let i = 0; i < 10; i++) await api('POST', '/api/flows', { ...P, body: { name: `f${i}`, trigger_type: 'any_message', steps: [{ type: 'send_text', text: 'x' }] } });
+  assert.equal((await api('POST', '/api/flows', { ...P, body: { name: 'f11', trigger_type: 'any_message', steps: [{ type: 'send_text', text: 'x' }] } })).status, 402);
+  const inv = await api('POST', '/api/team', { ...P, body: { name: 'Helper', email: 'helper@example.com', role: 'agent' } });
+  assert.equal(inv.status, 402, 'Free plan has 0 team collaboration');
+  const usage = (await api('GET', '/api/billing/overview', P)).body.current.usage;
+  assert.equal(usage.bot_replies, 10); assert.equal(usage.flows, 10); assert.equal(usage.collaborators, 0);
+});
+
+test('public website: site data, pages, blog, sitemap/robots, meta tags for crawlers, contact form with spam protection', async () => {
+  const site = (await api('GET', '/api/public/site')).body;
+  assert.equal(site.site.contact_email, 'info@BlueSkyAge.in'); assert.equal(site.site.contact_address, 'Patna, Boring Road,');
+  assert.deepEqual(site.nav.map((n) => n.label), ['Home', 'Features', 'Pricing', 'About Us', 'Contact Us', 'Blog']);
+  assert.deepEqual(site.nav.map((n) => n.path), ['/', '/#features', '/#pricing', '/#about-us', '/contact', '/blog']);
+  assert.deepEqual(site.footer.legal.map((n) => n.path), ['/privacy-policy', '/refund-policy', '/terms-and-policies/user_terms', '/terms-and-policies/vendor_terms']);
+  const home = (await api('GET', '/api/public/page?path=/')).body.page;
+  assert.deepEqual(home.content.sections.map((s) => s.type), ['hero', 'stats', 'integrations', 'features', 'steps', 'showcase', 'pricing', 'testimonials', 'about', 'faq', 'cta']);
+  assert.equal(home.content.sections.find((s) => s.type === 'features').items.length, 8);
+  const priv = (await api('GET', '/api/public/page?path=/privacy-policy')).body.page;
+  assert.match(priv.content.text, /Information We Collect/); assert.ok(!/Digitpic|digitpic/i.test(JSON.stringify(home) + priv.content.text), 'no foreign brand names');
+  assert.equal((await api('GET', '/api/public/page?path=/nope')).status, 404);
+  const blog = (await api('GET', '/api/public/blog')).body.posts;
+  assert.equal(blog.length, 6);
+  const post = (await api('GET', '/api/public/blog/setup-whatsapp-business-api-10-minutes')).body.post;
+  assert.ok(!/digitpic/i.test(post.content) && /9507196648/.test(post.content), 'articles are rebranded with the real contact details');
+  const sm = await fetch(base + '/sitemap.xml'); assert.match(await sm.text(), /<loc>.*\/blog\/whatsapp-chatbot-vs-human-support<\/loc>/);
+  assert.match(await (await fetch(base + '/robots.txt')).text(), /Disallow: \/app/);
+  const html = await (await fetch(base + '/blog/common-whatsapp-api-mistakes-india')).text();
+  assert.match(html, /<title>5 Common WhatsApp API Mistakes Indian Businesses Make \| BlueSky Agency<\/title>/); assert.match(html, /og:title/);
+  assert.equal((await fetch(base + '/app')).status, 200);
+  // contact form
+  const c = { name: 'Visitor', email: 'v@example.com', subject: 'Hello', message: 'I need pricing details' };
+  assert.equal((await api('POST', '/api/public/contact', { body: { ...c, email: 'bad' } })).status, 400);
+  assert.equal((await api('POST', '/api/public/contact', { body: c })).status, 200);
+  assert.equal((await api('POST', '/api/public/contact', { body: { ...c, company_hp: 'bot' } })).status, 200, 'honeypot looks like success to bots');
+  const msgs = (await api('GET', '/api/admin/site/messages', { token: tok.admin })).body;
+  assert.equal(msgs.messages.length, 1, 'honeypot submission was dropped'); assert.equal(msgs.unread, 1);
+  assert.equal((await api('GET', '/api/admin/site/messages', { token: tok.demo })).status, 403);
+  await api('POST', `/api/admin/site/messages/${msgs.messages[0].id}/read`, { token: tok.admin });
+  assert.equal((await api('GET', '/api/admin/site/messages', { token: tok.admin })).body.unread, 0);
+});
+
+test('admin website CMS: edit home sections, text pages, block unsafe links and reserved paths, blog CRUD, site on/off', async () => {
+  const A = { token: tok.admin };
+  assert.equal((await api('PUT', '/api/admin/site/pages/home', { token: tok.demo, body: { title: 'Home' } })).status, 403);
+  const home = (await api('GET', '/api/admin/site/pages/home', A)).body.page;
+  home.content.sections[0].title = 'Brand New Headline';
+  assert.equal((await api('PUT', '/api/admin/site/pages/home', { ...A, body: home })).status, 200);
+  assert.equal((await api('GET', '/api/public/page?path=/')).body.page.content.sections[0].title, 'Brand New Headline');
+  // links: javascript: is refused, @whatsapp / relative / https are fine
+  home.content.sections[0].primary_link = 'javascript:alert(1)';
+  assert.equal((await api('PUT', '/api/admin/site/pages/home', { ...A, body: home })).status, 400);
+  home.content.sections[0].primary_link = '@whatsapp';
+  assert.equal((await api('PUT', '/api/admin/site/pages/home', { ...A, body: home })).status, 200);
+  // new text page
+  const bad = await api('POST', '/api/admin/site/pages', { ...A, body: { title: 'x', path: '/app/hack' } });
+  assert.equal(bad.status, 400); assert.equal((await api('POST', '/api/admin/site/pages', { ...A, body: { title: 'x', path: '/blog/evil' } })).status, 400);
+  const created = await api('POST', '/api/admin/site/pages', { ...A, body: { title: 'Shipping Policy', path: '/shipping-policy', footer_group: 'legal', footer_order: 9, content: { text: '## Delivery\nWe ship in **2 days**.' } } });
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  assert.equal((await api('POST', '/api/admin/site/pages', { ...A, body: { title: 'Shipping Policy', path: '/shipping-policy' } })).status, 409);
+  assert.ok((await api('GET', '/api/public/site')).body.footer.legal.some((l) => l.path === '/shipping-policy'));
+  assert.match((await api('GET', '/api/public/page?path=/shipping-policy')).body.page.content.text, /2 days/);
+  assert.equal((await api('DELETE', '/api/admin/site/pages/home', A)).status, 400, 'built-in pages cannot be deleted');
+  const hide = (await api('GET', '/api/admin/site/pages/shipping-policy', A)).body.page; hide.published = false;
+  await api('PUT', '/api/admin/site/pages/shipping-policy', { ...A, body: hide });
+  assert.equal((await api('GET', '/api/public/page?path=/shipping-policy')).status, 404, 'unpublished pages disappear');
+  assert.equal((await api('DELETE', '/api/admin/site/pages/shipping-policy', A)).status, 200);
+  // blog
+  const post = await api('POST', '/api/admin/site/blog', { ...A, body: { title: 'Hello World Post', content: '## Hi\nFirst post', category: 'NEWS' } });
+  assert.equal(post.status, 200);
+  assert.equal((await api('GET', '/api/public/blog/hello-world-post')).body.post.title, 'Hello World Post');
+  assert.equal((await api('POST', '/api/admin/site/blog', { ...A, body: { title: 'Hello World Post', content: 'dupe' } })).status, 409);
+  await api('PUT', `/api/admin/site/blog/${post.body.id}`, { ...A, body: { title: 'Hello World Post', content: 'x', published: false } });
+  assert.equal((await api('GET', '/api/public/blog/hello-world-post')).status, 404);
+  assert.equal((await api('DELETE', `/api/admin/site/blog/${post.body.id}`, A)).status, 200);
+  // site settings (colours, contact, social) validated
+  assert.equal((await api('PUT', '/api/admin/settings', { ...A, body: { site_primary: 'red' } })).status, 400);
+  assert.equal((await api('PUT', '/api/admin/settings', { ...A, body: { social_facebook: 'javascript:x' } })).status, 400);
+  assert.equal((await api('PUT', '/api/admin/settings', { ...A, body: { contact_phone: '+91 1111111111', contact_whatsapp: '+91 11111 11111', social_instagram: 'https://instagram.com/bsa', site_primary: '#ff6600' } })).status, 200);
+  const s2 = (await api('GET', '/api/public/site')).body.site;
+  assert.equal(s2.contact_whatsapp, '911111111111'); assert.equal(s2.social_instagram, 'https://instagram.com/bsa'); assert.equal(s2.site_primary, '#ff6600');
 });

@@ -114,12 +114,12 @@ export default function (app) {
       const host = 'https://api.cashfree.com'; // live mode only reaches here
       const orderId = `bsa_${id}_${Date.now()}`;
       const o = await call(`${host}/pg/orders`, { method: 'POST', headers: { 'x-client-id': c.app_id, 'x-client-secret': c.secret_key, 'x-api-version': '2023-08-01', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order_id: orderId, order_amount: price.total, order_currency: s.currency, customer_details: { customer_id: `u${ctx.user.id}`, customer_email: ctx.user.email, customer_phone: String(ctx.body.phone || ctx.user.phone || '').replace(/\D/g, '').slice(-10) || '9999999999' }, order_meta: { return_url: `${publicUrl()}/#/subscription?cf_payment=${id}` } }) });
+        body: JSON.stringify({ order_id: orderId, order_amount: price.total, order_currency: s.currency, customer_details: { customer_id: `u${ctx.user.id}`, customer_email: ctx.user.email, customer_phone: String(ctx.body.phone || ctx.user.phone || '').replace(/\D/g, '').slice(-10) || '9999999999' }, order_meta: { return_url: `${publicUrl()}/app#/subscription?cf_payment=${id}` } }) });
       q.run('UPDATE payments SET provider_order_id=? WHERE id=?', o.order_id, id);
       return { ...out, cashfree: { payment_session_id: o.payment_session_id, mode: 'production' } };
     }
     if (g.key === 'stripe') {
-      const form = new URLSearchParams({ mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': s.currency.toLowerCase(), 'line_items[0][price_data][unit_amount]': String(paise), 'line_items[0][price_data][product_data][name]': `${plan.name} plan (${ctx.body.cycle})`, success_url: `${publicUrl()}/#/subscription?stripe_payment=${id}&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${publicUrl()}/#/subscription`, customer_email: ctx.user.email, 'metadata[payment_id]': String(id) });
+      const form = new URLSearchParams({ mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': s.currency.toLowerCase(), 'line_items[0][price_data][unit_amount]': String(paise), 'line_items[0][price_data][product_data][name]': `${plan.name} plan (${ctx.body.cycle})`, success_url: `${publicUrl()}/app#/subscription?stripe_payment=${id}&session_id={CHECKOUT_SESSION_ID}`, cancel_url: `${publicUrl()}/app#/subscription`, customer_email: ctx.user.email, 'metadata[payment_id]': String(id) });
       const o = await call('https://api.stripe.com/v1/checkout/sessions', { method: 'POST', headers: { Authorization: `Bearer ${c.secret_key}`, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form });
       q.run('UPDATE payments SET provider_order_id=? WHERE id=?', o.id, id);
       return { ...out, stripe: { url: o.url } };

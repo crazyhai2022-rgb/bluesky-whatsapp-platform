@@ -22,7 +22,7 @@ const SECURITY_HEADERS = {
     "connect-src 'self' https://lumberjack.razorpay.com https://api.razorpay.com https://sdk.cashfree.com https://api.cashfree.com https://graph.facebook.com; object-src 'none'; base-uri 'self'",
 };
 
-export function createApp({ publicDir, uploadsDir }) {
+export function createApp({ publicDir, uploadsDir, htmlTransform }) {
   const routes = [];
   const add = (method) => (pattern, ...handlers) => {
     const keys = [];
@@ -71,7 +71,7 @@ export function createApp({ publicDir, uploadsDir }) {
     const url = new URL(req.url, 'http://localhost');
     const pathname = url.pathname;
     try {
-      if (pathname.startsWith('/api/') || pathname.startsWith('/webhooks/')) {
+      if (pathname.startsWith('/api/') || pathname.startsWith('/webhooks/') || pathname === '/sitemap.xml' || pathname === '/robots.txt') {
         const route = routes.find((r) => r.method === req.method && r.re.test(pathname));
         if (!route) {
           if (routes.some((r) => r.re.test(pathname))) throw new HttpError(405, 'Method not allowed');
@@ -108,13 +108,15 @@ export function createApp({ publicDir, uploadsDir }) {
       }
 
       let file = safeJoin(publicDir, pathname === '/' ? 'index.html' : pathname.slice(1));
-      if (file && fs.existsSync(file) && fs.statSync(file).isFile()) return serveFile(res, file);
-      if (path.extname(pathname)) throw new HttpError(404, 'File not found');
-      return serveFile(res, path.join(publicDir, 'index.html')); // SPA fallback
+      if (file && fs.existsSync(file) && fs.statSync(file).isFile() && !(pathname === '/' || pathname === '/index.html')) return serveFile(res, file);
+      if (path.extname(pathname) && pathname !== '/index.html') throw new HttpError(404, 'File not found');
+      // HTML shell for the website and the app (SPA fallback), with per-page title/description injected for crawlers
+      const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+      return send(res, 200, Buffer.from(htmlTransform ? htmlTransform(pathname, html) : html), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     } catch (err) {
       const status = err.status || 500;
       if (status >= 500) console.error('[error]', req.method, pathname, err);
-      if (pathname.startsWith('/api/') || pathname.startsWith('/webhooks/')) {
+      if (pathname.startsWith('/api/') || pathname.startsWith('/webhooks/') || pathname === '/sitemap.xml' || pathname === '/robots.txt') {
         return send(res, status, { error: status >= 500 ? 'Something went wrong on our side. Please try again.' : err.message, details: err.details });
       }
       return send(res, status, status === 404 ? 'Not found' : err.message);

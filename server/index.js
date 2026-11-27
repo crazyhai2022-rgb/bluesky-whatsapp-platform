@@ -13,19 +13,23 @@ import webhooks from './routes/webhooks.js';
 import workspace from './routes/workspace.js';
 import messaging from './routes/messaging.js';
 import commerce from './routes/commerce.js';
+import site, { htmlTransform } from './routes/site.js';
+import { seedSite, migratePlans } from './site-seed.js';
 import { seedBase } from './seed.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function buildServer() {
-  const { app, server } = createApp({ publicDir: path.join(ROOT, 'public'), uploadsDir: UPLOAD_DIR });
+  const { app, server } = createApp({ publicDir: path.join(ROOT, 'public'), uploadsDir: UPLOAD_DIR, htmlTransform });
   app.get('/api/health', () => ({ ok: true, time: new Date().toISOString() }));
-  for (const mod of [account, admin, billing, settings, webhooks, workspace, messaging, commerce]) mod(app);
+  for (const mod of [account, admin, billing, settings, webhooks, workspace, messaging, commerce, site]) mod(app);
   return server;
 }
 
 // First run: create plans, gateways, tutorials and the admin account (idempotent)
 if (!q.get('SELECT 1 FROM users LIMIT 1')) seedBase();
+migratePlans(); // first-release databases: swap in the website's pricing plans (only if nobody subscribed yet)
+seedSite(); // fills the website pages and blog when empty; never overwrites admin edits
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);

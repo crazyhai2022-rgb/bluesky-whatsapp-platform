@@ -3,8 +3,8 @@ import path from 'node:path';
 import { q, tx } from '../lib/db.js';
 import { authed, inProject, perm, throttle, clearThrottle } from '../lib/auth.js';
 import { hashPassword, verifyPassword, signToken, DATA_DIR } from '../lib/crypto.js';
-import { now, required, badRequest, notFound, rand, parseJson, youtubeId, HttpError } from '../lib/util.js';
-import { getSettings, projectPlan, parsePlan, usage, checkLimit, audit, PERMISSIONS, ROLE_DEFAULTS, memberPerms, getWa, referralCode, walletBalance, publicUrl } from '../lib/core.js';
+import { now, required, badRequest, notFound, rand, parseJson, youtubeId, HttpError, normalizePhone, validPhone, isHttpUrl } from '../lib/util.js';
+import { getSettings, projectPlan, parsePlan, usage, checkLimit, audit, PERMISSIONS, ROLE_DEFAULTS, memberPerms, getWa, referralCode, walletBalance, publicUrl, setPS } from '../lib/core.js';
 
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -51,20 +51,51 @@ export default function (app) {
   });
 
   /* ---------- auth ---------- */
+  /** Creates a project and its WhatsApp config row (shared by signup and "Create New Project"). */
+  const createProjectFor = (userId, name, description, countryCode) => {
+    const r = q.run('INSERT INTO projects(owner_id,name,description,default_country_code,created_at) VALUES(?,?,?,?,?)', userId, name, description || null, String(countryCode || '91').replace(/\D/g, '') || '91', now());
+    const id = Number(r.lastInsertRowid);
+    q.run(`INSERT INTO project_members(project_id,user_id,role,created_at) VALUES(?,?,'owner',?)`, id, userId, now());
+    q.run('INSERT INTO wa_config(project_id,verify_token,updated_at) VALUES(?,?,?)', id, 'bsa_' + rand(12), now());
+    audit(userId, id, 'project.create', { name });
+    return id;
+  };
+
   app.post('/api/auth/register', (ctx) => {
-    const { name, email, password, phone } = ctx.body;
-    required(ctx.body, ['name', 'email', 'password']);
-    throttle('reg:' + ctx.ip, 10, 3600e3);
-    if (!emailOk(email)) throw badRequest('Enter a valid email address');
-    if (!pwOk(password)) throw badRequest('Password must be at least 8 characters');
-    if (q.get('SELECT 1 FROM users WHERE email=?', email.toLowerCase())) throw new HttpError(409, 'An account with this email already exists');
-    const r = q.run('INSERT INTO users(name,email,phone,password_hash,created_at) VALUES(?,?,?,?,?)', name.trim(), email.toLowerCase().trim(), phone || null, hashPassword(password), now());
-    const user = q.get('SELECT * FROM users WHERE id=?', Number(r.lastInsertRowid));
-    if (ctx.body.ref) {
-      const owner = q.get('SELECT user_id FROM referral_codes WHERE code=?', String(ctx.body.ref).trim().toUpperCase());
-      if (owner && owner.user_id !== user.id) q.run('INSERT OR IGNORE INTO referrals(referrer_id, referred_id, created_at) VALUES(?,?,?)', owner.user_id, user.id, now());
+    const b = ctx.body;
+    required(b, ['name', 'email', 'password']);
+    if (b.website_hp) throw badRequest('Invalid request'); // honeypot field, hidden from people
+    if (!emailOk(b.email)) throw badRequest('Enter a valid email address');
+    if (!pwOk(b.password)) throw badRequest('Password must be at least 8 characters');
+    if (b.confirm_password !== undefined && b.confirm_password !== b.password) throw badRequest('Passwords do not match');
+    const full = b.company_name !== undefined; // the sign-up form sends business details; plain API clients may omit them
+    let phone = b.phone ? String(b.phone).trim() : null, cc = '91', website = '';
+    if (full) {
+      required(b, ['company_name']);
+      if (b.accept_terms !== true) throw badRequest('Please accept the Terms and Conditions');
+      cc = String(b.phone_cc || '91').replace(/\D/g, '') || '91';
+      phone = normalizePhone(b.phone, cc);
+      if (!validPhone(phone)) throw badRequest('Enter a valid WhatsApp number (digits only, without the country code)');
+      website = String(b.website || '').trim();
+      if (website) { if (!/^https?:\/\//i.test(website)) website = 'https://' + website; if (!isHttpUrl(website)) throw badRequest('Website URL looks invalid'); }
     }
-    return { token: signToken({ uid: user.id }), user: publicUser(user) };
+    if (q.get('SELECT 1 FROM users WHERE email=?', b.email.toLowerCase())) throw new HttpError(409, 'An account with this email already exists');
+    throttle('reg:' + ctx.ip, 30, 3600e3); // counts only well-formed sign-ups, so typos never lock anyone out
+    return tx(() => {
+      const r = q.run('INSERT INTO users(name,email,phone,password_hash,created_at) VALUES(?,?,?,?,?)', b.name.trim(), b.email.toLowerCase().trim(), phone, hashPassword(b.password), now());
+      const user = q.get('SELECT * FROM users WHERE id=?', Number(r.lastInsertRowid));
+      if (b.ref) {
+        const owner = q.get('SELECT user_id FROM referral_codes WHERE code=?', String(b.ref).trim().toUpperCase());
+        if (owner && owner.user_id !== user.id) q.run('INSERT OR IGNORE INTO referrals(referrer_id, referred_id, created_at) VALUES(?,?,?)', owner.user_id, user.id, now());
+      }
+      let project = null;
+      if (full) {
+        const pid = createProjectFor(user.id, String(b.company_name).trim().slice(0, 100), null, cc);
+        setPS(pid, 'business_profile', { company: String(b.company_name).trim(), industry: String(b.industry || '').slice(0, 80), country: String(b.country || '').slice(0, 60), state: String(b.state || '').slice(0, 60), website, whatsapp: phone });
+        project = projectCard(q.get('SELECT * FROM projects WHERE id=?', pid), user.id);
+      }
+      return { token: signToken({ uid: user.id }), user: publicUser(user), project };
+    });
   });
 
   app.post('/api/auth/login', (ctx) => {
@@ -103,7 +134,7 @@ export default function (app) {
     const rows = q.all(`SELECT r.id, r.status, r.earned, r.created_at, r.paid_at, u.name FROM referrals r JOIN users u ON u.id=r.referred_id WHERE r.referrer_id=? ORDER BY r.id DESC`, ctx.user.id);
     const referred = rows.length, paid = rows.filter((r) => r.status === 'paid').length;
     return {
-      code, link: `${publicUrl()}/#/register?ref=${code}`, rate: s.referral_rate, wallet: walletBalance(ctx.user.id), currency: s.currency,
+      code, link: `${publicUrl()}/app#/register?ref=${code}`, rate: s.referral_rate, wallet: walletBalance(ctx.user.id), currency: s.currency,
       stats: { referred, paid, conversion: referred ? Math.round((paid / referred) * 100) : 0, earned: rows.reduce((a, r) => a + r.earned, 0) },
       referrals: rows.map((r) => ({ ...r, name: r.name.split(' ')[0] + (r.name.includes(' ') ? ' ' + r.name.split(' ')[1][0] + '.' : '') })),
       activity: q.all('SELECT amount, type, note, created_at FROM wallet_tx WHERE user_id=? ORDER BY id DESC LIMIT 50', ctx.user.id),
@@ -125,14 +156,8 @@ export default function (app) {
     const best = q.all(`SELECT id FROM projects WHERE owner_id=?`, ctx.user.id).map((p) => projectPlan(p.id).plan?.limits?.projects ?? lim);
     const allowed = best.length ? Math.max(...best.map((x) => (x < 0 ? Infinity : x ?? Infinity))) : lim ?? Infinity;
     if (!ctx.user.is_admin && owned >= allowed) throw new HttpError(402, `Your plan allows ${allowed} project(s). Upgrade a project's plan to create more.`);
-    return tx(() => {
-      const r = q.run('INSERT INTO projects(owner_id,name,description,default_country_code,created_at) VALUES(?,?,?,?,?)', ctx.user.id, ctx.body.name.trim(), ctx.body.description || null, String(ctx.body.default_country_code || '91').replace(/\D/g, ''), now());
-      const id = Number(r.lastInsertRowid);
-      q.run(`INSERT INTO project_members(project_id,user_id,role,created_at) VALUES(?,?,'owner',?)`, id, ctx.user.id, now());
-      q.run('INSERT INTO wa_config(project_id,verify_token,updated_at) VALUES(?,?,?)', id, 'bsa_' + rand(12), now());
-      audit(ctx.user.id, id, 'project.create', { name: ctx.body.name });
-      return { project: projectCard(q.get('SELECT * FROM projects WHERE id=?', id), ctx.user.id) };
-    });
+    const id = tx(() => createProjectFor(ctx.user.id, ctx.body.name.trim(), ctx.body.description, ctx.body.default_country_code));
+    return { project: projectCard(q.get('SELECT * FROM projects WHERE id=?', id), ctx.user.id) };
   });
 
   app.get('/api/project', inProject, (ctx) => ({

@@ -10,7 +10,7 @@ Multi-project WhatsApp SaaS: shared inbox, template campaigns, automation flows,
 node -v            # must be 22.13 or newer
 cp .env.example .env   # optional; every value has a sensible default
 npm start          # http://localhost:3000   (first start creates data/app.db and seeds it)
-npm test           # 22 end-to-end API tests on a throw-away database
+npm test           # 26 end-to-end API tests on a throw-away database
 npm run seed:reset # wipe the database; the next `npm start` re-seeds
 ```
 
@@ -42,7 +42,28 @@ The **Demo Store** project is on the Growth plan with a *sandbox* WhatsApp conne
 
 Avatar menu (top right) → **Appearance**: **Light** (default), **Dark**, **Liquid** (frosted glass, tagged *New*). The choice is remembered per browser and also available on the sign-in page. Layout reflows from phone to wide desktop; wide tables scroll inside their card instead of breaking the page.
 
-## 3. Where things are
+## 3. Public website, sign-up and the app
+
+| Address | What it is |
+|---|---|
+| `/` | **Public website** (Home, Features, Pricing, About, Contact, Blog, legal pages), content copied from blueskyagency.site and editable in Admin → Website |
+| `/app#/register` | **Sign-up**: name, email, password (with show/hide eye), WhatsApp number, company, country, state, industry, website, terms. Your **first project is created automatically from the company name** and you land on its dashboard |
+| `/app#/login` | Sign-in |
+| `/app#/…` | The application (dashboard, inbox, admin…) |
+| `/sitemap.xml`, `/robots.txt` | Generated from your published pages and blog posts |
+
+Old links (`/auth/login`, `/auth/register/vendor`, `/#/dashboard`) are redirected to the new addresses. Page titles and descriptions are injected on the server for search engines and link previews.
+
+**Website customisation (Admin panel → Website):**
+* **Pages**: edit every section of the home page (headline, buttons, features, steps, pricing text, reviews, FAQ, banner), reorder or hide sections, edit Contact/Blog headings, edit or create text pages (policies, terms…), set menu label, order, footer column, SEO title/description, publish or hide.
+* **Navigation & Footer**: site on/off, button texts, accent colour and background, "Most popular" plan, contact email/phone/address, WhatsApp chat button, footer text, copyright, social links, SEO defaults.
+* **Blog**: write articles (text with simple formatting, cover image, category, date), publish or draft.
+* **Contact Messages**: submissions from the Contact Us form (spam-protected).
+* Logo, favicon and brand name: Admin → General & Branding.
+
+**Plans** match the website: Free (₹0), Standard (₹499, ₹3,828/yr), Professional (₹999, ₹9,588/yr), Enterprise (₹1,499, ₹14,388/yr), with limits for contacts, campaigns per month, bot replies (rules), bot flows and team collaborators (Free: 0). Change prices and limits in Admin → Plans & Pricing; the website's pricing section updates automatically.
+
+## 3b. Where things are (the app, under `/app`)
 
 The sidebar follows the ChatMitra layout: a dark green icon rail (click the ☰ in the top bar to expand it to full names). Each item holds its related features as tabs or a side menu, so nothing is lost.
 
@@ -127,7 +148,7 @@ server/
   routes/            account, admin, billing, settings, webhooks, workspace, messaging, commerce
 public/
   index.html, css/app.css (3 themes), js/theme.js, js/app.js (shell + router), js/ui.js, js/pages/*
-test/e2e.test.js     22 API workflow tests
+test/e2e.test.js     26 API workflow tests
 ```
 
 * **Outbound pipeline:** every message is a row in `messages` (`queued` → `sent` → `delivered` → `read` / `failed`). A worker sends ~40/s per tick, enforcing plan message limits, opt-outs, blocked contacts and template approval; Meta status webhooks update rows.
@@ -143,6 +164,11 @@ test/e2e.test.js     22 API workflow tests
 * Excel import/export uses a bundled SheetJS build in the browser; CSV is the safest format for very large files.
 * The login/session token lives in browser storage; keep the site on HTTPS.
 
-## 8. Logo and colours
+## 8. Content notes
+* Home-page numbers (10K+ users, 50M+ messages, 99.9% uptime, 6+ years), customer reviews and the dashboard preview numbers were copied from the existing website. Check that you can stand behind them, or edit them in Admin → Website.
+* Blog articles and the website text mentioned "Digitpic", another company's web address and phone number; they were replaced with BlueSky Agency details. Policy pages had an unfilled "Add your official business email" line, now filled with the contact email.
+* The old pricing mentioned "Contact Custom Fields", Google Sheets and Zapier, which this platform does not have, so they are not shown.
+
+## 9. Logo and colours
 
 The default logo is `public/brand/logo.svg` (a vector redraw of the supplied mark). To use the exact original file, upload it in Admin → General & Branding → Logo and Favicon. The accent colour (default deep green) and the white-label switch are on the same page.

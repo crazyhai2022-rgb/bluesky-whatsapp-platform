@@ -1,9 +1,9 @@
 import { get, post, put, del } from '../api.js';
 import { S } from '../state.js';
 import { loadBrand, refreshChrome } from '../app.js';
-import { h, mount, icon, btn, input, textarea, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, notice, toggle, check, tabs, mediaField, copyField, fmtDate, fmtDateTime, num, money, cap, debounce, openVideo } from '../ui.js';
+import { h, mount, icon, btn, input, passwordField, textarea, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, notice, toggle, check, tabs, mediaField, copyField, fmtDate, fmtDateTime, num, money, cap, debounce, openVideo } from '../ui.js';
 
-const TABS = [['general', 'General & Branding'], ['users', 'Users'], ['plans', 'Plans & Pricing'], ['payments', 'Payment Gateways & Billing'], ['tutorials', 'Tutorial Videos']];
+const TABS = [['general', 'General & Branding'], ['website', 'Website'], ['users', 'Users'], ['plans', 'Plans & Pricing'], ['payments', 'Payment Gateways & Billing'], ['tutorials', 'Tutorial Videos']];
 
 export default async function render({ el, params }) {
   const tab = TABS.some(([k]) => k === params.tab) ? params.tab : 'general';
@@ -11,7 +11,7 @@ export default async function render({ el, params }) {
   mount(el, h('div', {}, h('div', { class: 'page-head' }, h('div', { class: 'titles' }, h('h1', {}, 'Admin Panel'), h('p', {}, 'Platform-wide settings. Only platform admins can see this area.'))),
     h('div', { class: 'tabs' }, TABS.map(([k, l]) => h('a', { class: `tab ${k === tab ? 'active' : ''}`, href: `#/admin/${k}`, style: { textDecoration: 'none' } }, l))), box));
   mount(box, loading());
-  await ({ general, users, plans, payments, tutorials }[tab])(box);
+  await ({ general, website: async (b) => (await import('./admin-website.js')).default(b), users, plans, payments, tutorials }[tab])(box);
 }
 
 /* ================================================================ General & Branding */
@@ -74,7 +74,7 @@ async function users(box) {
   }
   async function view(u, reload) {
     const d = await get(`/api/admin/users/${u.id}`), { plans } = await get('/api/admin/plans');
-    const pw = input({ type: 'password', placeholder: 'New password (min 8)', autocomplete: 'new-password' });
+    const pw = passwordField({ placeholder: 'New password (min 8)', autocomplete: 'new-password' });
     openModal({ title: d.user.name, size: 'lg', body: h('div', {}, h('p', { class: 'muted' }, `${d.user.email} · joined ${fmtDate(d.user.created_at)}`),
       h('h3', { class: 'mb' }, 'Projects'), d.projects.length ? h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Project', 'Role', 'Plan', 'Contacts', 'Messages (month)', ''].map((x) => h('th', {}, x)))), h('tbody', {}, d.projects.map((p) => h('tr', {}, h('td', {}, p.name), h('td', {}, cap(p.role)), h('td', {}, p.plan || '—'), h('td', {}, num(p.usage.contacts)), h('td', {}, num(p.usage.messages)),
         h('td', {}, p.role === 'owner' ? btn('Assign plan', { size: 'sm', onClick: () => { const sel = select(plans.map((x) => [x.id, x.name]), plans[0].id), days = input({ type: 'number', value: 365, min: 1 }); openModal({ title: `Assign plan to ${p.name}`, body: h('div', {}, notice('info', 'Activates the plan without payment (for support, partnerships or manual deals).'), h('div', { class: 'mt' }), field('Plan', sel), field('Days', days)), actions: [{ label: 'Cancel' }, { label: 'Assign', primary: true, onClick: async () => { await post(`/api/admin/users/${u.id}/assign-plan`, { project_id: p.id, plan_id: +sel.value, days: +days.value }); toast('Plan assigned', 'ok'); } }] }); } }) : null))))) : h('p', { class: 'muted' }, 'No projects.'),

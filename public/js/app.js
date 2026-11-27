@@ -1,6 +1,6 @@
 import { get, post, store, setUnauthorizedHandler } from './api.js';
 import { S, can, navigate, hooks } from './state.js';
-import { h, mount, icon, btn, field, input, toast, openModal, loading, errorBox, avatar, empty, fmtDate, textarea } from './ui.js';
+import { h, mount, icon, btn, field, input, select, passwordField, toast, openModal, loading, errorBox, avatar, empty, fmtDate, textarea } from './ui.js';
 
 /* ------------------------------------------------------------------ routes */
 // Sidebar mirrors the ChatMitra layout: a short list of main areas. Everything else lives inside these pages as tabs.
@@ -20,7 +20,7 @@ const NAV = [
   ['team', 'Role (Team Management)', 'shield', 'team.manage', 'Role'],
   ['projects', 'All Projects', 'folder', null, 'All Projects'],
 ];
-const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
+const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/website', 'Website (public pages)', 'globe', null, 'Website'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
 
 // Pages that hold several features as tabs: [tab key, label, loader, permission]
 const HUBS = {
@@ -75,30 +75,79 @@ function logout(silent) {
 }
 setUnauthorizedHandler(() => { if (S.user) { toast('Your session ended. Please sign in again.', 'err'); logout(true); } });
 
-function authView(mode) {
+const COUNTRIES = [['91', 'India'], ['971', 'United Arab Emirates'], ['1', 'United States / Canada'], ['44', 'United Kingdom'], ['65', 'Singapore'], ['61', 'Australia'], ['966', 'Saudi Arabia'], ['974', 'Qatar'], ['968', 'Oman'], ['965', 'Kuwait'], ['973', 'Bahrain'], ['92', 'Pakistan'], ['880', 'Bangladesh'], ['977', 'Nepal'], ['94', 'Sri Lanka'], ['60', 'Malaysia'], ['62', 'Indonesia'], ['63', 'Philippines'], ['27', 'South Africa'], ['234', 'Nigeria'], ['254', 'Kenya'], ['49', 'Germany'], ['33', 'France'], ['55', 'Brazil']];
+const IN_STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'];
+const INDUSTRIES = ['Fashion & Apparel', 'Electronics', 'Home & Furniture', 'Beauty & Personal Care', 'Grocery & Food', 'Books & Stationery', 'Jewelry & Accessories', 'Sports & Fitness', 'Toys & Games', 'Health & Wellness', 'Automotive Parts', 'Pet Supplies', 'Handmade & Craft Supplies', 'Real Estate & Property Management', 'Education & Online Learning', 'Finance & Banking', 'Event Planning & Entertainment', 'Manufacturing & Industrial Supplies', 'IT & Software Services', 'Marketing & Advertising', 'Government & Non-Profit Organizations', 'Travel Business', 'Other'];
+const TILES = [['bot', 'AI Chatbot', 'Answers common questions using your own instructions'], ['message', 'Team inbox', 'Assign chats, add notes and reply as a team'], ['send', 'Campaigns', 'Send approved templates now or schedule them'], ['file', 'Templates', 'Create, submit and track Meta approval'], ['zap', 'Auto & quick replies', 'Welcome, away messages and saved replies'], ['plug', 'Developer API + webhooks', 'Send messages and receive events'], ['refresh', 'Failed-message retry', 'See why a message failed and retry it'], ['cart', 'Orders & stores', 'Import Shopify and WooCommerce orders']];
+
+function authShell(title, subtitle, form, foot) {
   document.body.className = '';
-  const root = document.getElementById('root');
+  const b = S.brand;
+  mount(document.getElementById('root'), h('div', { class: 'auth2' },
+    h('aside', { class: 'auth-side' },
+      h('div', { class: 'brandrow' }, h('a', { class: 'b', href: '/', style: { textDecoration: 'none' } }, b.logo_url ? h('img', { src: b.logo_url, alt: '' }) : null, b.name), h('small', {}, 'Official Meta Cloud API')),
+      h('div', { class: 'hero-card' }, h('div', { class: 'kicker' }, 'WHATSAPP BUSINESS API'), h('h2', {}, 'Start messaging your customers on WhatsApp'), h('p', {}, 'Create your account, connect your WhatsApp Business number and send your first campaign today.')),
+      h('div', { class: 'tiles' }, TILES.map(([ic, t, d]) => h('div', { class: 'tile' }, h('div', { class: 'ti' }, icon(ic, 'sm')), h('div', {}, h('b', {}, t), h('span', {}, d)))))),
+    h('main', { class: 'auth-main' }, h('a', { class: 'back', href: '/' }, icon('back', 'sm'), `Back to ${b.name} website`), h('h1', {}, title), h('p', { class: 'sub' }, subtitle), form, foot)));
+}
+
+function authView(mode) {
   const isLogin = mode === 'login';
-  const err = h('div', { class: 'notice bad hidden', role: 'alert' });
-  const f = { name: input({ placeholder: 'Your name', autocomplete: 'name' }), email: input({ type: 'email', placeholder: 'you@company.com', autocomplete: 'email' }), password: input({ type: 'password', placeholder: isLogin ? 'Password' : 'At least 8 characters', autocomplete: isLogin ? 'current-password' : 'new-password' }) };
-  const submit = btn(isLogin ? 'Sign in' : 'Create account', { kind: 'primary', type: 'submit', onClick: async () => {
+  const box = (label, control, key, errs) => { const f = field(label, control); f.dataset.key = key; return f; };
+  const err = h('div', { class: 'notice bad hidden', role: 'alert', style: { marginBottom: '12px' } });
+  const showErrors = (errors) => { document.querySelectorAll('.auth-main .field').forEach((f) => { const k = f.dataset.key, m = errors?.[k]; f.classList.toggle('has-err', !!m); f.querySelector('.err')?.remove(); if (m) f.append(h('div', { class: 'err' }, m)); }); };
+
+  if (isLogin) {
+    const email = input({ type: 'email', placeholder: 'you@company.com', autocomplete: 'email' }), pw = passwordField({ placeholder: 'Password' });
+    const submit = btn('Sign in', { kind: 'primary submit', type: 'submit', onClick: async () => {
+      err.classList.add('hidden');
+      try { const r = await post('/api/auth/login', { email: email.value, password: pw.value }, { noProject: true, silent401: true }); store.token = r.token; S.user = r.user; shell = null; navigate('/projects'); }
+      catch (e) { err.textContent = e.message; err.classList.remove('hidden'); throw new Error(e.message); }
+    } });
+    const form = h('form', { onSubmit: (e) => { e.preventDefault(); submit.click(); } }, err, box('Email', email, 'email'), box('Password', pw, 'password'), submit);
+    authShell('Sign in to your account', 'Welcome back. Pick up where you left off.', form, h('div', {}, h('p', { class: 'muted small', style: { marginTop: '16px' } }, 'New here? ', h('a', { href: '#/register' }, 'Create an account')), S.brand.support_email ? h('p', { class: 'muted small' }, 'Forgot your password? Email ', h('a', { href: `mailto:${S.brand.support_email}` }, S.brand.support_email), ' and we will reset it.') : null));
+    email.focus(); return;
+  }
+
+  const f = {
+    name: input({ autocomplete: 'name' }), email: input({ type: 'email', autocomplete: 'email' }), pw: passwordField({ autocomplete: 'new-password' }), pw2: passwordField({ autocomplete: 'new-password' }),
+    cc: select(COUNTRIES.map(([c, n]) => [c, `+${c}`]), '91', { 'aria-label': 'Country code' }), phone: input({ inputmode: 'tel', placeholder: 'Enter number without country code', autocomplete: 'tel-national' }),
+    company: input({ autocomplete: 'organization' }), country: select(COUNTRIES.map(([, n]) => [n, n]), 'India'), industry: select([['', 'Select Industry'], ...INDUSTRIES.map((x) => [x, x])], ''), website: input({ type: 'url', placeholder: 'https://', autocomplete: 'url' }),
+    hp: h('input', { class: 'hp', name: 'website_hp', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' }),
+  };
+  f.state = select([['', 'Select State'], ...IN_STATES.map((x) => [x, x])], ''); const stateText = input({ placeholder: 'State / region', class: 'input hidden' });
+  f.country.addEventListener('change', () => { const india = f.country.value === 'India'; f.state.classList.toggle('hidden', !india); stateText.classList.toggle('hidden', india); const c = COUNTRIES.find(([, n]) => n === f.country.value); if (c) f.cc.value = c[0]; });
+  const terms = h('input', { type: 'checkbox', id: 'terms' });
+  const termsRow = h('div', { class: 'field', 'data-key': 'terms' }, h('label', { class: 'check', for: 'terms' }, terms, h('span', {}, 'I accept the ', h('a', { href: '/terms-and-policies/user_terms', target: '_blank', rel: 'noopener' }, 'Terms and Conditions'))));
+  const refCode = new URLSearchParams(location.hash.split('?')[1] || '').get('ref') || sessionStorage.getItem('bsa.ref') || undefined;
+  const submit = btn('Sign Up', { kind: 'primary submit', type: 'submit', onClick: async () => {
     err.classList.add('hidden');
+    const E = {};
+    if (!f.name.value.trim()) E.name = 'Name is required';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim())) E.email = 'Enter a valid email address';
+    if (f.pw.value.length < 8) E.pw = 'Password must be at least 8 characters';
+    if (f.pw2.value !== f.pw.value) E.pw2 = 'Passwords do not match';
+    if (!/^\d{6,14}$/.test(f.phone.value.replace(/[\s-]/g, ''))) E.phone = 'Enter your WhatsApp number without the country code';
+    if (!f.company.value.trim()) E.company = 'Company Name is required';
+    if (!terms.checked) E.terms = 'Please accept the Terms and Conditions';
+    showErrors(E);
+    if (Object.keys(E).length) { document.querySelector('.has-err input, .has-err select')?.focus(); return; }
     try {
-      const ref = isLogin ? undefined : (new URLSearchParams(location.hash.split('?')[1] || '').get('ref') || sessionStorage.getItem('bsa.ref') || undefined);
-      const r = await post(isLogin ? '/api/auth/login' : '/api/auth/register', { name: f.name.value, email: f.email.value, password: f.password.value, ref }, { noProject: true, silent401: true });
-      store.token = r.token; S.user = r.user; shell = null; navigate('/projects');
+      const r = await post('/api/auth/register', { name: f.name.value, email: f.email.value, password: f.pw.value, confirm_password: f.pw2.value, phone_cc: f.cc.value, phone: f.phone.value.replace(/[\s-]/g, ''), company_name: f.company.value, country: f.country.value, state: f.country.value === 'India' ? f.state.value : stateText.value, industry: f.industry.value, website: f.website.value, accept_terms: true, ref: refCode, website_hp: f.hp.value }, { noProject: true, silent401: true });
+      store.token = r.token; S.user = r.user; shell = null; sessionStorage.removeItem('bsa.ref');
+      if (r.project) { store.projectId = String(r.project.id); S.project = null; navigate('/dashboard'); } else navigate('/projects');
+      toast(`Welcome! Your project "${r.project?.name || ''}" is ready.`, 'ok');
     } catch (e) { err.textContent = e.message; err.classList.remove('hidden'); throw new Error(e.message); }
   } });
-  const form = h('form', { onSubmit: (e) => { e.preventDefault(); submit.click(); } },
-    err, !isLogin && field('Name', f.name), field('Email', f.email), field('Password', f.password), h('div', { style: { marginTop: '16px' } }, submit));
-  submit.style.width = '100%';
-  mount(root, h('div', { class: 'auth' }, h('div', { class: 'box' },
-    h('div', { class: 'brand-top' }, brandMark()),
-    h('div', { class: 'card' }, h('div', { class: 'card-b' }, h('h2', { style: { marginBottom: '14px' } }, isLogin ? 'Sign in to your account' : 'Create your account'), form)),
-    h('p', { class: 'center muted small mt' }, isLogin ? 'New here? ' : 'Already have an account? ', h('a', { href: isLogin ? '#/register' : '#/login' }, isLogin ? 'Create an account' : 'Sign in')),
-    themePicker('solo'),
-    S.brand.support_email && h('p', { class: 'center muted small' }, 'Need help? ', h('a', { href: `mailto:${S.brand.support_email}` }, S.brand.support_email)))));
-  f.email.focus();
+  const form = h('form', { novalidate: true, onSubmit: (e) => { e.preventDefault(); submit.click(); } }, err,
+    h('div', { class: 'sect' }, 'ACCOUNT'),
+    h('div', { class: 'f2' }, box('Name', f.name, 'name'), box('Email Address', f.email, 'email'), box('Password', f.pw, 'pw'), box('Confirm Password', f.pw2, 'pw2')),
+    h('div', { class: 'sect' }, 'BUSINESS'),
+    h('div', { class: 'f2' }, box('WhatsApp Number', h('div', { class: 'phone-row' }, f.cc, f.phone), 'phone'), box('Company Name', f.company, 'company'),
+      box('Country', f.country, 'country'), box('State', h('div', {}, f.state, stateText), 'state'), box('Industry', f.industry, 'industry'), box('Website URL', f.website, 'website')),
+    termsRow, f.hp, submit);
+  authShell(`Create your ${S.brand.name} account`, 'Takes about a minute. Your first project is created for you from your company name.', form, h('p', { class: 'muted small center', style: { marginTop: '16px' } }, 'Already have an account? ', h('a', { href: '#/login' }, h('b', {}, 'Login'))));
+  f.name.focus();
 }
 
 /* ------------------------------------------------------------------ shell */

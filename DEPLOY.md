@@ -27,8 +27,8 @@ Ask your host (copy-paste message below). If the panel only offers Node 18/20, s
 | `TRUST_PROXY` | `1` |
 | `META_APP_SECRET` | only when Meta Tech Partner is approved |
 
-4. Click **Restart**. Open `https://yourdomain/` and sign in at `/#/login` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
-5. **Admin panel:** avatar menu (top right) → *Admin panel*, or go to `/#/admin/general`. Set brand name, logo, support details, plans, payment gateways and tutorial videos.
+4. Click **Restart**. Open `https://yourdomain/` (the public website), then sign in at `https://yourdomain/app#/login` with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+5. **Admin panel:** avatar menu (top right) → *Admin panel*, or go to `/app#/admin/general`. Set brand name, logo, plans, payment gateways, tutorial videos and **Admin → Website** (all public pages, menu, footer, blog).
 6. Turn on **HTTPS** (AutoSSL / Let's Encrypt) before entering any real tokens.
 
 ## 2. Connect WhatsApp (webhook)
@@ -64,3 +64,6 @@ Put nginx/Caddy in front for HTTPS.
 * **503 with no `[boot]` line at all**: the start command is wrong. It must be `node server/boot.js` (cPanel: startup file `app.cjs`).
 * **Wrong port**: do not set `PORT` yourself; the host provides it.
 * Set `DEBUG_BOOT=1` temporarily to show the real error on the web page, then remove it.
+
+## 7. Using your own domain for the website
+The public website lives at `/` of the app, so point your domain (e.g. `blueskyagency.site`) at this app and set `PUBLIC_URL` to it. If that domain currently hosts another site (for example a PHP/HTML copy), switch the domain over only after you have checked the new site; you can first use a subdomain such as `app.blueskyagency.site`.

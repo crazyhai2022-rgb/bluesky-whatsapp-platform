@@ -226,6 +226,22 @@ CREATE TABLE IF NOT EXISTS uploads (
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, project_id INTEGER, action TEXT, detail TEXT, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS site_pages (
+  slug TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text',   -- home | contact | blog | text
+  path TEXT NOT NULL UNIQUE, nav_label TEXT, in_nav INTEGER NOT NULL DEFAULT 0, nav_order INTEGER NOT NULL DEFAULT 0,
+  footer_group TEXT NOT NULL DEFAULT '',          -- '' | quick | resources | legal
+  footer_order INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 1, system INTEGER NOT NULL DEFAULT 0,
+  meta_title TEXT, meta_description TEXT, content TEXT NOT NULL DEFAULT '{}', updated_at TEXT
+);
+CREATE TABLE IF NOT EXISTS blog_posts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, category TEXT, excerpt TEXT,
+  content TEXT NOT NULL DEFAULT '', author TEXT, cover_url TEXT, published INTEGER NOT NULL DEFAULT 1,
+  published_at TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT, subject TEXT, message TEXT,
+  status TEXT NOT NULL DEFAULT 'new', ip TEXT, created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS referral_codes (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, code TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS referrals (
   id INTEGER PRIMARY KEY AUTOINCREMENT, referrer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

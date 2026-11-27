@@ -180,6 +180,7 @@ export default function (app) {
     const audience = ctx.body.audience || { type: 'all' };
     const n = audienceContacts(ctx.project.id, audience).length;
     if (!n) throw badRequest('No subscribed contacts match this audience');
+    checkLimit(ctx.project.id, 'campaigns_month');
     const need = wa.countVars(tpl.body);
     const variables = (ctx.body.variables || []).slice(0, need);
     if (variables.length < need || variables.some((v) => !v)) throw badRequest(`Choose a value for each of the ${need} template variable(s)`);
@@ -317,6 +318,7 @@ export default function (app) {
   };
   app.post('/api/flows', inProject, perm('flows.manage'), (ctx) => {
     const f = flowBody(ctx.body, ctx.project.id);
+    checkLimit(ctx.project.id, 'flows');
     return { id: Number(q.run('INSERT INTO flows(project_id,name,trigger_type,trigger_value,steps,active,created_at) VALUES(?,?,?,?,?,?,?)', ctx.project.id, f.name, f.trigger_type, f.trigger_value, f.steps, f.active, now()).lastInsertRowid) };
   });
   app.put('/api/flows/:id', inProject, perm('flows.manage'), (ctx) => {
@@ -352,6 +354,7 @@ export default function (app) {
   };
   app.post('/api/chatbot/rules', inProject, perm('flows.manage'), (ctx) => {
     const b = ruleBody(ctx.body);
+    checkLimit(ctx.project.id, 'bot_replies');
     const mediaUrl = b.media_url?.startsWith('/uploads/') ? `${(process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '')}${b.media_url}` : b.media_url || null;
     return { id: Number(q.run('INSERT INTO chatbot_rules(project_id,keywords,match_type,reply,media_url,active,priority,created_at) VALUES(?,?,?,?,?,?,?,?)', ctx.project.id, b.keywords.trim(), b.match_type || 'contains', b.reply, mediaUrl, b.active === false ? 0 : 1, parseInt(b.priority || 0, 10) || 0, now()).lastInsertRowid) };
   });

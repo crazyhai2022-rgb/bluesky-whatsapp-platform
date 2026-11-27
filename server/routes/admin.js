@@ -31,7 +31,12 @@ export default function (app) {
       if (!Array.isArray(b.footer_links)) throw badRequest('footer_links must be a list');
       b.footer_links = b.footer_links.filter((l) => l.label && l.url).map((l) => ({ label: String(l.label).slice(0, 40), url: String(l.url) }));
     }
-    for (const k of ['white_label', 'tax_enabled', 'prices_include_tax', 'tech_partner_enabled']) if (b[k] !== undefined) b[k] = !!b[k];
+    for (const k of ['white_label', 'tax_enabled', 'prices_include_tax', 'tech_partner_enabled', 'site_enabled', 'floating_whatsapp']) if (b[k] !== undefined) b[k] = !!b[k];
+    for (const k of ['site_primary', 'site_bg']) if (b[k] !== undefined && !/^#[0-9a-fA-F]{6}$/.test(b[k])) throw badRequest('Website colours must be hex values like #2f6bff');
+    for (const k of ['social_facebook', 'social_x', 'social_instagram', 'social_linkedin', 'social_youtube']) if (b[k]) { b[k] = String(b[k]).trim(); if (!isHttpUrl(b[k])) throw badRequest('Social links must start with https://'); }
+    if (b.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.contact_email)) throw badRequest('Contact email looks invalid');
+    if (b.contact_whatsapp !== undefined) { b.contact_whatsapp = String(b.contact_whatsapp).replace(/\D/g, ''); if (b.contact_whatsapp && !/^\d{8,15}$/.test(b.contact_whatsapp)) throw badRequest('WhatsApp number must be 8 to 15 digits with the country code'); }
+    for (const k of ['site_title', 'site_description', 'footer_about', 'footer_copyright', 'footer_powered', 'floating_message', 'contact_phone', 'contact_address', 'site_login_label', 'site_cta_label']) if (b[k] !== undefined) b[k] = String(b[k]).slice(0, 400);
     if (b.tax_rate !== undefined) { b.tax_rate = Number(b.tax_rate); if (!(b.tax_rate >= 0 && b.tax_rate <= 100)) throw badRequest('Tax rate must be between 0 and 100'); }
     setSettings(b);
     audit(ctx.user.id, null, 'admin.settings', Object.keys(b));

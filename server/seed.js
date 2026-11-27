@@ -6,6 +6,7 @@ import { hashPassword, encrypt, DATA_DIR } from './lib/crypto.js';
 import { now, rand } from './lib/util.js';
 import { setPS } from './lib/core.js';
 import { TUTORIAL_PAGES } from './routes/admin.js';
+import { insertPlans } from './site-seed.js';
 
 export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@blueskyagency.site';
 const PROD = process.env.NODE_ENV === 'production';
@@ -22,13 +23,7 @@ const PLACEHOLDER_VIDEO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
 export function seedBase() {
   tx(() => {
     q.run('INSERT INTO users(name,email,password_hash,is_admin,created_at) VALUES(?,?,?,1,?)', 'Platform Admin', ADMIN_EMAIL, hashPassword(ADMIN_PASSWORD), now());
-    const plans = [
-      ['Starter', 'starter', 'Try the platform with core features', 0, 0, 0, { projects: 1, messages: 1000, contacts: 500, team_members: 2, templates: 5 }, ['Shared team inbox', 'Campaigns & templates', 'Keyword chatbot', 'CSV import / export'], 1],
-      ['Growth', 'growth', 'For growing businesses', 999, 2699, 9999, { projects: 3, messages: 20000, contacts: 10000, team_members: 5, templates: 25 }, ['Everything in Starter', 'Automation flows', 'Shopify & WooCommerce', 'AI bot replies'], 0],
-      ['Pro', 'pro', 'For teams and agencies', 2499, 6999, 24999, { projects: 10, messages: 100000, contacts: 100000, team_members: 20, templates: 100 }, ['Everything in Growth', 'Role-based permissions', 'Priority support', 'API access'], 0],
-      ['Enterprise', 'enterprise', 'No limits', 5999, 16999, 59999, { projects: -1, messages: -1, contacts: -1, team_members: -1, templates: -1 }, ['Unlimited everything', 'Dedicated onboarding', 'Custom integrations'], 0],
-    ];
-    plans.forEach((p, i) => q.run('INSERT INTO plans(name,slug,tagline,price_monthly,price_quarterly,price_yearly,limits,features,trial_days,visible,is_default,sort_order,created_at) VALUES(?,?,?,?,?,?,?,?,0,1,?,?,?)', p[0], p[1], p[2], p[3], p[4], p[5], JSON.stringify(p[6]), JSON.stringify(p[7]), p[8], i, now()));
+    insertPlans();
     const gw = [
       ['razorpay', 'Razorpay', 'domestic', ['UPI', 'Cards', 'Netbanking', 'Wallets']],
       ['cashfree', 'Cashfree', 'domestic', ['UPI', 'Cards', 'Netbanking', 'Wallets']],
@@ -64,11 +59,11 @@ export function seedDemo() {
     // sandbox WhatsApp connection: token starts with MOCK so nothing reaches Meta
     q.run(`INSERT INTO wa_config(project_id,mode,app_id,app_secret,access_token,business_account_id,phone_number_id,verify_token,status,status_message,display_phone,verified_name,quality_rating,webhook_verified_at,last_checked_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       pid, 'cloud_api', '300000000000001', encrypt('mock_app_secret'), encrypt('MOCK_demo_token'), '200000000000001', '100000000000001', 'bsa_demo_verify', 'connected', 'Connected', '+91 90000 00000', 'Demo Store (sandbox)', 'GREEN', now(), now(), now());
-    // demo project is on the Growth plan (paid, yearly) so limits are roomy; the empty project below has no plan yet
-    const growth = q.get(`SELECT * FROM plans WHERE slug='growth'`);
-    q.run('INSERT INTO subscriptions(project_id,plan_id,cycle,status,started_at,ends_at,amount) VALUES(?,?,?,?,?,?,?)', pid, growth.id, 'yearly', 'active', iso(30 * D), iso(-335 * D), 11798.82);
-    const payId = Number(q.run(`INSERT INTO payments(project_id,user_id,plan_id,cycle,gateway,mode,subtotal,tax,total,currency,status,provider_payment_id,created_at,paid_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, pid, owner, growth.id, 'yearly', 'razorpay', 'test', 9999, 1799.82, 11798.82, 'INR', 'paid', 'test_seed', iso(30 * D), iso(30 * D)).lastInsertRowid);
-    q.run('INSERT INTO invoices(number,project_id,payment_id,plan_name,cycle,subtotal,tax,total,currency,gateway,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', `BSA-${new Date().getFullYear()}-00001`, pid, payId, 'Growth', 'yearly', 9999, 1799.82, 11798.82, 'INR', 'razorpay', iso(30 * D));
+    // demo project is on the Professional plan (paid, yearly) so limits are roomy; the empty project below has no plan yet
+    const growth = q.get(`SELECT * FROM plans WHERE slug='professional'`);
+    q.run('INSERT INTO subscriptions(project_id,plan_id,cycle,status,started_at,ends_at,amount) VALUES(?,?,?,?,?,?,?)', pid, growth.id, 'yearly', 'active', iso(30 * D), iso(-335 * D), 11313.84);
+    const payId = Number(q.run(`INSERT INTO payments(project_id,user_id,plan_id,cycle,gateway,mode,subtotal,tax,total,currency,status,provider_payment_id,created_at,paid_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, pid, owner, growth.id, 'yearly', 'razorpay', 'test', 9588, 1725.84, 11313.84, 'INR', 'paid', 'test_seed', iso(30 * D), iso(30 * D)).lastInsertRowid);
+    q.run('INSERT INTO invoices(number,project_id,payment_id,plan_name,cycle,subtotal,tax,total,currency,gateway,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', `BSA-${new Date().getFullYear()}-00001`, pid, payId, 'Professional', 'yearly', 9588, 1725.84, 11313.84, 'INR', 'razorpay', iso(30 * D));
     // second, empty project to test the "setup pending" experience
     const p2 = Number(q.run('INSERT INTO projects(owner_id,name,description,created_at) VALUES(?,?,?,?)', owner, 'New Project (empty)', 'Empty project: use it to walk through onboarding', iso(1 * D)).lastInsertRowid);
     q.run(`INSERT INTO project_members(project_id,user_id,role,created_at) VALUES(?,?,?,?)`, p2, owner, 'owner', now());

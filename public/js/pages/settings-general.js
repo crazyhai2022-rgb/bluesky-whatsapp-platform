@@ -1,6 +1,6 @@
 import { get, post, put, del, store } from '../api.js';
 import { S, can, navigate, hooks } from '../state.js';
-import { h, mount, btn, input, textarea, field, pageHead, toast, openModal, loading, notice, badge, cap } from '../ui.js';
+import { h, mount, btn, input, passwordField, textarea, field, pageHead, toast, openModal, loading, notice, badge, cap } from '../ui.js';
 
 export default async function render({ el }) {
   mount(el, loading());
@@ -10,7 +10,7 @@ export default async function render({ el }) {
   const canEdit = can('settings.manage');
   const name = input({ value: p.name, disabled: !canEdit }), desc = textarea({ value: p.description || '', disabled: !canEdit, rows: 2 }), cc = input({ value: S.project.default_country_code || '91', disabled: !canEdit, style: { maxWidth: '100px' } });
   const pn = input({ value: S.user.name }), pp = input({ value: S.user.phone || '' });
-  const cur = input({ type: 'password', autocomplete: 'current-password' }), nw = input({ type: 'password', autocomplete: 'new-password' });
+  const cur = passwordField({ autocomplete: 'current-password' }), nw = passwordField({ autocomplete: 'new-password' });
   mount(el, pageHead({ title: 'General Settings', subtitle: 'Project details, your profile and password.', tutorial: 'settings-general' }),
     h('div', { class: 'grid g2' },
       h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Project'), badge(cap(S.role), 'info')), h('div', { class: 'card-b' }, field('Project name', name), field('Description', desc), field('Default country code', cc, { hint: 'Applied to phone numbers entered without a country code.' }),

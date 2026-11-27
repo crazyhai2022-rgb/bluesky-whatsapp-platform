@@ -22,6 +22,18 @@ export const SETTING_DEFAULTS = {
   company_address: '',
   tax_enabled: true, tax_label: 'GST', tax_rate: 18, tax_number: '', prices_include_tax: false,
   currency: 'INR',
+  // ----- public website (managed in Admin → Website)
+  popular_plan: 'professional',             // plan slug that gets the MOST POPULAR badge on the pricing section
+  site_enabled: true,                       // false = "/" sends visitors straight to the app sign-in
+  site_primary: '#2f6bff', site_bg: '#030714',
+  site_login_label: 'Log in', site_cta_label: 'Get Started',
+  contact_email: 'info@BlueSkyAge.in', contact_phone: '+91 9507196648', contact_address: 'Patna, Boring Road,', contact_whatsapp: '919507196648',
+  footer_about: 'WhatsApp Business API Platform - Send bulk messages, automate replies, manage team inbox',
+  footer_copyright: '© {year} BlueSky Agency. All rights reserved.', footer_powered: 'Powered by Official WhatsApp Business API',
+  social_facebook: '', social_x: '', social_instagram: '', social_linkedin: '', social_youtube: '',
+  floating_whatsapp: true, floating_message: 'Hi! I want to know more about BlueSky Agency',
+  site_title: 'BlueSky Agency - WhatsApp Business API Platform - Send bulk messages, automate replies, manage team inbox',
+  site_description: 'Official WhatsApp Business API platform: bulk broadcasts, AI chatbot, team inbox, campaigns and templates.',
   referral_rate: 20, // % of a referred customer's first payment credited to the referrer's wallet
   tech_partner_enabled: false, // flip on (Admin → General) once Meta approves Tech Partner status
   meta_app_id: '', meta_config_id: '', // platform-level Meta app (needed only for Tech Partner / Embedded Signup; secret goes in META_APP_SECRET env)
@@ -86,14 +98,19 @@ export function usage(projectId) {
     team_members: q.val('SELECT COUNT(*) FROM project_members WHERE project_id=?', projectId),
     messages: q.val(`SELECT COUNT(*) FROM messages WHERE project_id=? AND direction='out' AND status!='failed' AND created_at>=?`, projectId, monthStart()),
     campaigns: q.val('SELECT COUNT(*) FROM campaigns WHERE project_id=?', projectId),
+    campaigns_month: q.val('SELECT COUNT(*) FROM campaigns WHERE project_id=? AND created_at>=?', projectId, monthStart()),
+    bot_replies: q.val('SELECT COUNT(*) FROM chatbot_rules WHERE project_id=?', projectId),
+    flows: q.val('SELECT COUNT(*) FROM flows WHERE project_id=?', projectId),
+    collaborators: q.val(`SELECT COUNT(*) FROM project_members WHERE project_id=? AND role!='owner'`, projectId),
   };
 }
-const LIMIT_LABELS = { contacts: 'contacts', templates: 'templates', team_members: 'team members', messages: 'messages this month', projects: 'projects' };
+const LIMIT_LABELS = { contacts: 'contacts', templates: 'templates', team_members: 'team members', messages: 'messages this month', projects: 'projects', campaigns_month: 'campaigns per month', bot_replies: 'bot replies', flows: 'bot flows' };
+const USAGE_KEY = { team_members: 'collaborators' };
 export function checkLimit(projectId, key, adding = 1) {
   const { plan } = projectPlan(projectId);
   const limit = plan?.limits?.[key];
   if (limit === undefined || limit === null || limit < 0) return;
-  const used = usage(projectId)[key] ?? 0;
+  const used = usage(projectId)[USAGE_KEY[key] || key] ?? 0;
   if (used + adding > limit) {
     throw new HttpError(402, `Your ${plan.name} plan allows ${limit} ${LIMIT_LABELS[key] || key}. Upgrade your plan in My Subscription to add more.`, { limit, used, plan: plan.name });
   }

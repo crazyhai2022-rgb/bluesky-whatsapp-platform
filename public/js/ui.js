@@ -95,6 +95,17 @@ export function btn(label, opts = {}) {
 }
 export const iconBtn = (name, title, onClick, kind = 'ghost') => btn('', { icon: name, kind: `icon ${kind}`, title, aria: title, onClick });
 export const input = (props = {}) => h('input', { class: 'input', type: 'text', ...props });
+/** Password input with a show/hide eye button. The returned node still exposes .value / .focus() like a plain input. */
+export function passwordField(props = {}) {
+  const i = h('input', { class: 'input', type: 'password', autocomplete: 'current-password', ...props });
+  const eye = h('button', { type: 'button', class: 'eye', 'aria-label': 'Show password', 'aria-pressed': 'false', title: 'Show / hide password' }, icon('eye', 'sm'));
+  eye.addEventListener('click', () => { const show = i.type === 'password'; i.type = show ? 'text' : 'password'; eye.replaceChildren(icon(show ? 'eyeoff' : 'eye', 'sm')); eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); eye.setAttribute('aria-pressed', String(show)); });
+  const w = h('div', { class: 'pw-wrap' }, i, eye);
+  Object.defineProperty(w, 'value', { get: () => i.value, set: (v) => { i.value = v; } });
+  w.focus = () => i.focus();
+  w.inputEl = i;
+  return w;
+}
 export const textarea = (props = {}) => h('textarea', { class: 'input', ...props });
 export function select(options, value, props = {}) {
   const s = h('select', { class: 'input', ...props }, options.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return h('option', { value: v, selected: String(v) === String(value) }, l); }));
