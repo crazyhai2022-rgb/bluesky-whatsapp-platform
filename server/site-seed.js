@@ -671,6 +671,11 @@ export function seedSite() {
 
 // One-time rebrand of databases created before the rename (BlueSky Agency -> Code of X). Idempotent.
 export function migrateBrand() {
+  // v2: drop the old blue website colours saved by the first release so the green theme applies
+  if (!q.get(`SELECT 1 FROM settings WHERE key='migrated_theme1'`)) {
+    q.run(`DELETE FROM settings WHERE key IN ('site_bg','site_primary','site_accent','site_theme')`);
+    q.run(`INSERT OR REPLACE INTO settings (key, value) VALUES ('migrated_theme1', '"1"')`);
+  }
   if (q.get(`SELECT 1 FROM settings WHERE key='migrated_codeofx'`)) return;
   const fix = (t) => typeof t === 'string' ? t.replace(/BlueSky Agency/g, 'Code of X').replace(/BLUESKY AGENCY/g, 'CODE OF X').replace(/blueskyagency\.site/g, 'codeofx.com') : t;
   const touch = (table, cols, key) => { for (const r of q.all(`SELECT * FROM ${table}`)) { const next = cols.map((c) => fix(r[c])); if (cols.some((c, i) => next[i] !== r[c])) q.run(`UPDATE ${table} SET ${cols.map((c) => c + '=?').join(',')} WHERE ${key}=?`, ...next, r[key]); } };
