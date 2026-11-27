@@ -226,6 +226,7 @@ CREATE TABLE IF NOT EXISTS uploads (
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, project_id INTEGER, action TEXT, detail TEXT, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hidden_tutorials (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, page_key TEXT NOT NULL, PRIMARY KEY (user_id, page_key));
 CREATE TABLE IF NOT EXISTS site_pages (
   slug TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'text',   -- home | contact | blog | text
   path TEXT NOT NULL UNIQUE, nav_label TEXT, in_nav INTEGER NOT NULL DEFAULT 0, nav_order INTEGER NOT NULL DEFAULT 0,

@@ -182,7 +182,16 @@ export default function (app) {
   /* ---------- tutorials (read) ---------- */
   app.get('/api/tutorials', authed, (ctx) => {
     const rows = q.all('SELECT * FROM tutorials WHERE active=1 ' + (ctx.query.page ? 'AND page_key=? ' : '') + 'ORDER BY sort_order,id', ...(ctx.query.page ? [ctx.query.page] : []));
-    return { tutorials: rows.map((t) => ({ id: t.id, page_key: t.page_key, title: t.title, description: t.description, language: t.language, video_id: youtubeId(t.youtube_url) })) };
+    const hidden = q.all('SELECT page_key FROM hidden_tutorials WHERE user_id=?', ctx.user.id).map((r) => r.page_key);
+    return { hidden, tutorials: rows.map((t) => ({ id: t.id, page_key: t.page_key, title: t.title, description: t.description, language: t.language, video_id: youtubeId(t.youtube_url) })) };
+  });
+  // a hidden tutorial stays hidden for this user (on every device) until they bring it back themselves
+  app.post('/api/tutorials/hide', authed, (ctx) => {
+    const key = String(ctx.body.page_key || '').slice(0, 60);
+    if (!/^[a-z0-9_\-\/]+$/i.test(key)) throw new HttpError(400, 'Invalid page');
+    if (ctx.body.hidden) q.run('INSERT OR IGNORE INTO hidden_tutorials(user_id,page_key) VALUES(?,?)', ctx.user.id, key);
+    else q.run('DELETE FROM hidden_tutorials WHERE user_id=? AND page_key=?', ctx.user.id, key);
+    return { ok: true };
   });
 
   /* ---------- uploads (logos, media, photos) ---------- */

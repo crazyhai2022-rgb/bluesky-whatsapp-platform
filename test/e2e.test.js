@@ -592,3 +592,14 @@ test('admin website CMS: edit home sections, text pages, block unsafe links and 
   const s2 = (await api('GET', '/api/public/site')).body.site;
   assert.equal(s2.contact_whatsapp, '911111111111'); assert.equal(s2.social_instagram, 'https://instagram.com/bsa'); assert.equal(s2.site_primary, '#ff6600');
 });
+
+test('hidden tutorials stay hidden for that user until they show them again', async () => {
+  const get = async (t) => (await api('GET', '/api/tutorials?page=inbox', { token: t })).body;
+  assert.deepEqual((await get(tok.agent)).hidden, []);
+  assert.equal((await api('POST', '/api/tutorials/hide', { token: tok.agent, body: { page_key: 'inbox', hidden: true } })).status, 200);
+  assert.deepEqual((await get(tok.agent)).hidden, ['inbox']);
+  assert.deepEqual((await get(tok.viewer)).hidden, [], 'other users are unaffected');
+  assert.equal((await api('POST', '/api/tutorials/hide', { token: tok.agent, body: { page_key: 'bad key!', hidden: true } })).status, 400);
+  await api('POST', '/api/tutorials/hide', { token: tok.agent, body: { page_key: 'inbox', hidden: false } });
+  assert.deepEqual((await get(tok.agent)).hidden, []);
+});

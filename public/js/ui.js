@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { get, uploadFile, ApiError } from './api.js';
+import { get, post, uploadFile, ApiError } from './api.js';
 
 /* ---------- DOM builder (always uses textContent, so user data can never inject HTML) ---------- */
 export function h(tag, props, ...children) {
@@ -168,14 +168,17 @@ function tutorialParts(pageKey) {
   const card = h('div', { class: 'tutorial hidden', 'data-tutorial': pageKey });
   const showBtn = h('button', { class: 'help-toggle hidden', title: 'Show the tutorial video for this page', onClick: () => setHidden(false) }, icon('video2', 'sm'), 'Show tutorial');
   let videos = [];
-  function setHidden(v) { const s = hiddenSet(); v ? s.add(pageKey) : s.delete(pageKey); saveHidden(s); sync(); }
+  let hid = false;
+  function setHidden(v) { hid = v; sync(); post('/api/tutorials/hide', { page_key: pageKey, hidden: v }, { noProject: true }).catch(() => {}); }
   function sync() {
-    const hid = hiddenSet().has(pageKey);
     card.classList.toggle('hidden', hid || !videos.length);
     showBtn.classList.toggle('hidden', !hid || !videos.length);
   }
-  get(`/api/tutorials?page=${encodeURIComponent(pageKey)}`, { noProject: true, silent401: true }).then(({ tutorials }) => {
+  get(`/api/tutorials?page=${encodeURIComponent(pageKey)}`, { noProject: true, silent401: true }).then(({ tutorials, hidden }) => {
     videos = tutorials;
+    hid = (hidden || []).includes(pageKey);
+    if (!hid && hiddenSet().has(pageKey)) { hid = true; post('/api/tutorials/hide', { page_key: pageKey, hidden: true }, { noProject: true }).catch(() => {}); } // carry over what was hidden before this change
+    const old = hiddenSet(); if (old.delete(pageKey)) saveHidden(old);
     if (!videos.length) return;
     mount(card,
       h('div', { class: 'thumbs' }, videos.slice(0, 3).map((v) => h('button', { class: 'thumb', title: `Play: ${v.title}`, 'aria-label': `Play: ${v.title}`, onClick: () => openVideo(v) },
