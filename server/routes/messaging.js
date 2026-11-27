@@ -1,0 +1,372 @@
+import { q } from '../lib/db.js';
+import { inProject, perm } from '../lib/auth.js';
+import { now, required, badRequest, notFound, parseJson, normalizePhone, validPhone, isHttpUrl, HttpError } from '../lib/util.js';
+import { checkLimit, getWa } from '../lib/core.js';
+import * as wa from '../lib/wa.js';
+import { queueOut, processQueue, windowOpen, startCampaign, audienceContacts, runFlow, matchRule, handleInbound, upsertContact, personalize } from '../lib/engine.js';
+
+/* ---------- starter templates (the "Example Template" gallery) ---------- */
+export const EXAMPLES = [
+  { id: 'welcome', industry: 'General', title: 'Welcome message', category: 'UTILITY', name: 'welcome_message', body: 'Hi {{1}}, welcome to {{2}}! Reply to this message any time and our team will help you.', sample_values: ['Priya', 'BlueSky Agency'], buttons: [{ type: 'QUICK_REPLY', text: 'Talk to us' }] },
+  { id: 'offer', industry: 'Ecommerce', title: 'Limited-time offer', category: 'MARKETING', name: 'limited_time_offer', header_type: 'IMAGE', body: 'Hi {{1}}, get {{2}}% off on all orders today with code {{3}}. Offer ends tonight.', footer: 'Reply STOP to opt out', sample_values: ['Priya', '20', 'SAVE20'], buttons: [{ type: 'URL', text: 'Shop now', url: 'https://example.com/shop' }] },
+  { id: 'order_confirm', industry: 'Ecommerce', title: 'Order confirmation', category: 'UTILITY', name: 'order_confirmation', body: 'Hi {{1}}, your order #{{2}} is confirmed. We will notify you when it ships.', sample_values: ['Priya', '10234'], buttons: [] },
+  { id: 'shipping', industry: 'Ecommerce', title: 'Shipping update', category: 'UTILITY', name: 'order_shipped', body: 'Good news {{1}}! Order #{{2}} has shipped. Track it here: {{3}}', sample_values: ['Priya', '10234', 'https://example.com/track/10234'], buttons: [] },
+  { id: 'appointment', industry: 'Services', title: 'Appointment reminder', category: 'UTILITY', name: 'appointment_reminder', body: 'Hello {{1}}, this is a reminder of your appointment on {{2}} at {{3}}. Reply YES to confirm.', sample_values: ['Priya', '3 Dec', '4:00 PM'], buttons: [{ type: 'QUICK_REPLY', text: 'Yes, confirm' }, { type: 'QUICK_REPLY', text: 'Reschedule' }] },
+  { id: 'webinar', industry: 'Webinar', title: 'Event invitation', category: 'MARKETING', name: 'event_invitation', body: 'Hi {{1}}, you are invited to our live session on {{2}} at {{3}}. Seats are limited.', footer: 'Reply STOP to opt out', sample_values: ['Priya', '3 Dec', '3 PM'], buttons: [{ type: 'URL', text: 'Book your slot', url: 'https://example.com/event' }] },
+  { id: 'otp', industry: 'Banking', title: 'Verification code', category: 'AUTHENTICATION', name: 'verification_code', body: 'Your verification code is {{1}}. Do not share it with anyone.', sample_values: ['482913'], buttons: [] },
+  { id: 'feedback', industry: 'Services', title: 'Feedback request', category: 'MARKETING', name: 'feedback_request', body: 'Hi {{1}}, thanks for choosing us! How was your experience? Your feedback helps us improve.', footer: 'Reply STOP to opt out', sample_values: ['Priya'], buttons: [{ type: 'QUICK_REPLY', text: 'Great' }, { type: 'QUICK_REPLY', text: 'Could be better' }] },
+];
+
+const tplView = (t) => ({ ...t, buttons: parseJson(t.buttons, []), sample_values: parseJson(t.sample_values, []), variables: wa.countVars(t.body) });
+
+function validateTemplate(b) {
+  required(b, ['name', 'body']);
+  const name = String(b.name).trim();
+  if (!/^[a-z0-9_]{1,512}$/.test(name)) throw badRequest('Template name may only use lowercase letters, numbers and underscores');
+  if (!['MARKETING', 'UTILITY', 'AUTHENTICATION'].includes(b.category || 'MARKETING')) throw badRequest('Invalid category');
+  if (b.body.length > 1024) throw badRequest('Body can be at most 1024 characters');
+  if (b.footer && b.footer.length > 60) throw badRequest('Footer can be at most 60 characters');
+  const header = b.header_type || 'NONE';
+  if (!['NONE', 'TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'].includes(header)) throw badRequest('Invalid header type');
+  if (header === 'TEXT' && (!b.header_text || b.header_text.length > 60)) throw badRequest('Header text is required (max 60 characters)');
+  if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(header) && !b.header_media_url) throw badRequest(`Add a ${header.toLowerCase()} for the header (upload a file or paste a public URL)`);
+  if (b.header_media_url && !String(b.header_media_url).startsWith('/uploads/') && !isHttpUrl(b.header_media_url)) throw badRequest('Header media must be an uploaded file or a public URL');
+  const n = wa.countVars(b.body);
+  const nums = [...b.body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => +m[1]);
+  for (let i = 1; i <= n; i++) if (!nums.includes(i)) throw badRequest(`Variables must be numbered in order ({{1}}, {{2}}, …). {{${i}}} is missing.`);
+  if (/^\s*\{\{|\{\{\d+\}\}\s*$/.test(b.body)) throw badRequest('Meta rejects templates that start or end with a variable. Add some text before/after it.');
+  const buttons = (b.buttons || []).filter((x) => x.text);
+  if (buttons.length > 10) throw badRequest('At most 10 buttons');
+  for (const bt of buttons) {
+    if (bt.text.length > 25) throw badRequest('Button text can be at most 25 characters');
+    if (bt.type === 'URL' && !isHttpUrl(bt.url)) throw badRequest(`Button "${bt.text}" needs a valid URL`);
+    if (bt.type === 'PHONE_NUMBER' && !/^\+?\d{8,15}$/.test(String(bt.phone_number || '').replace(/[\s-]/g, ''))) throw badRequest(`Button "${bt.text}" needs a phone number with country code`);
+  }
+  return { name, category: b.category || 'MARKETING', language: b.language || 'en', header_type: header, header_text: header === 'TEXT' ? b.header_text : null, header_media_url: ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(header) ? b.header_media_url : null, body: b.body, footer: b.footer || null, buttons, sample_values: (b.sample_values || []).map(String), n };
+}
+
+export default function (app) {
+  /* ================= templates ================= */
+  app.get('/api/templates/examples', inProject, () => ({ examples: EXAMPLES }));
+  app.get('/api/templates', inProject, (ctx) => {
+    const where = ['project_id=?'], p = [ctx.project.id];
+    if (ctx.query.status) { where.push('status=?'); p.push(ctx.query.status.toUpperCase()); }
+    if (ctx.query.search) { where.push('(name LIKE ? OR body LIKE ?)'); p.push(`%${ctx.query.search}%`, `%${ctx.query.search}%`); }
+    const rows = q.all(`SELECT * FROM templates WHERE ${where.join(' AND ')} ORDER BY id DESC`, ...p).map(tplView);
+    const counts = Object.fromEntries(q.all('SELECT status AS k, COUNT(*) AS n FROM templates WHERE project_id=? GROUP BY status', ctx.project.id).map((r) => [r.k, r.n]));
+    return { templates: rows, counts };
+  });
+
+  app.post('/api/templates', inProject, perm('templates.manage'), async (ctx) => {
+    const t = validateTemplate(ctx.body);
+    if (q.get('SELECT 1 FROM templates WHERE project_id=? AND name=? AND language=?', ctx.project.id, t.name, t.language)) throw new HttpError(409, 'A template with this name and language already exists');
+    checkLimit(ctx.project.id, 'templates');
+    const r = q.run('INSERT INTO templates(project_id,name,category,language,header_type,header_text,header_media_url,body,footer,buttons,sample_values,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      ctx.project.id, t.name, t.category, t.language, t.header_type, t.header_text, t.header_media_url, t.body, t.footer, JSON.stringify(t.buttons), JSON.stringify(t.sample_values), 'DRAFT', now(), now());
+    const id = Number(r.lastInsertRowid);
+    if (ctx.body.submit === false) return { id, status: 'DRAFT' };
+    return submit(ctx, id);
+  });
+
+  async function submit(ctx, id) {
+    const row = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', id, ctx.project.id);
+    const cfg = getWa(ctx.project.id);
+    if (!cfg || cfg.status === 'not_configured') return { id, status: 'DRAFT', warning: 'Saved as draft. Connect WhatsApp (Settings → WhatsApp Configuration) to submit it to Meta.' };
+    try {
+      const r = await wa.submitTemplate(cfg, { ...row, buttons: parseJson(row.buttons, []), sample_values: parseJson(row.sample_values, []) });
+      q.run('UPDATE templates SET status=?, meta_template_id=?, rejection_reason=NULL, updated_at=? WHERE id=?', r.status, r.id, now(), id);
+      return { id, status: r.status };
+    } catch (e) {
+      return { id, status: 'DRAFT', warning: `Saved as draft, but Meta did not accept it: ${e.message}` };
+    }
+  }
+  app.post('/api/templates/:id/submit', inProject, perm('templates.manage'), async (ctx) => {
+    const t = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!t) throw notFound('Template not found');
+    if (!['DRAFT', 'REJECTED'].includes(t.status)) throw badRequest(`A ${t.status} template cannot be resubmitted`);
+    return submit(ctx, t.id);
+  });
+
+  app.put('/api/templates/:id', inProject, perm('templates.manage'), (ctx) => {
+    const cur = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!cur) throw notFound('Template not found');
+    if (!['DRAFT', 'REJECTED'].includes(cur.status)) throw badRequest('Only draft or rejected templates can be edited. Create a new template instead.');
+    const t = validateTemplate({ ...ctx.body, language: cur.language });
+    q.run('UPDATE templates SET name=?,category=?,header_type=?,header_text=?,header_media_url=?,body=?,footer=?,buttons=?,sample_values=?,status=?,meta_template_id=NULL,updated_at=? WHERE id=?', t.name, t.category, t.header_type, t.header_text, t.header_media_url, t.body, t.footer, JSON.stringify(t.buttons), JSON.stringify(t.sample_values), 'DRAFT', now(), cur.id);
+    return { ok: true };
+  });
+
+  app.delete('/api/templates/:id', inProject, perm('templates.manage'), async (ctx) => {
+    const t = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!t) throw notFound('Template not found');
+    if (q.get(`SELECT 1 FROM campaigns WHERE template_id=? AND status IN ('scheduled','running')`, t.id)) throw badRequest('This template is used by an active campaign');
+    if (t.meta_template_id && !String(t.meta_template_id).startsWith('MOCK')) { try { await wa.deleteTemplate(getWa(ctx.project.id), t.name); } catch (e) { throw new HttpError(502, `Could not delete on Meta: ${e.message}`); } }
+    q.run('DELETE FROM campaigns WHERE template_id=? AND status IN (?,?,?)', t.id, 'draft', 'cancelled', 'completed');
+    try { q.run('DELETE FROM templates WHERE id=?', t.id); } catch { throw badRequest('This template is still referenced by campaigns. Delete those campaigns first.'); }
+    return { ok: true };
+  });
+
+  /** Sync: pulls statuses/new templates from Meta. In test mode, moves PENDING → APPROVED (names containing "reject" → REJECTED). */
+  app.post('/api/templates/sync', inProject, perm('templates.manage'), async (ctx) => {
+    const cfg = getWa(ctx.project.id);
+    if (!cfg || cfg.status === 'not_configured') throw badRequest('Connect WhatsApp first (Settings → WhatsApp Configuration)');
+    const pid = ctx.project.id;
+    const remote = await wa.fetchTemplates(cfg);
+    const res = { added: 0, updated: 0, approved: 0 };
+    if (remote === null) {
+      for (const t of q.all(`SELECT * FROM templates WHERE project_id=? AND status='PENDING'`, pid)) {
+        const rej = t.name.includes('reject');
+        q.run('UPDATE templates SET status=?, rejection_reason=?, updated_at=? WHERE id=?', rej ? 'REJECTED' : 'APPROVED', rej ? 'Test mode: name contains "reject"' : null, now(), t.id);
+        res.updated++; if (!rej) res.approved++;
+      }
+      return res;
+    }
+    for (const m of remote) {
+      const t = wa.metaToLocal(m);
+      const ex = q.get('SELECT * FROM templates WHERE project_id=? AND name=? AND language=?', pid, t.name, t.language);
+      if (ex) {
+        q.run('UPDATE templates SET status=?, category=?, meta_template_id=?, rejection_reason=?, updated_at=? WHERE id=?', t.status, t.category, t.meta_template_id, t.rejection_reason, now(), ex.id);
+        if (ex.status !== t.status) res.updated++;
+      } else {
+        try { checkLimit(pid, 'templates'); } catch { continue; }
+        q.run('INSERT INTO templates(project_id,name,category,language,header_type,header_text,header_media_url,body,footer,buttons,status,meta_template_id,rejection_reason,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+          pid, t.name, t.category, t.language, t.header_type, t.header_text, t.header_media_url, t.body, t.footer, t.buttons, t.status, t.meta_template_id, t.rejection_reason, now(), now());
+        res.added++;
+      }
+      if (t.status === 'APPROVED') res.approved++;
+    }
+    return res;
+  });
+
+  app.post('/api/templates/:id/send-test', inProject, perm('templates.manage'), async (ctx) => {
+    const t = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!t) throw notFound('Template not found');
+    if (t.status !== 'APPROVED') throw badRequest('Only APPROVED templates can be sent');
+    required(ctx.body, ['to']);
+    const phone = normalizePhone(ctx.body.to, ctx.project.default_country_code);
+    if (!validPhone(phone)) throw badRequest('Enter a valid phone number with country code');
+    const vars = (ctx.body.vars || []).map(String);
+    if (vars.length < wa.countVars(t.body)) throw badRequest(`This template needs ${wa.countVars(t.body)} variable value(s)`);
+    const { contact } = upsertContact(ctx.project.id, phone, null, 'test');
+    const id = queueOut(ctx.project.id, contact, { type: 'template', template_name: t.name, body: wa.fillTemplate(t.body, vars), payload: { vars }, source: 'api', sent_by: ctx.user.id });
+    await processQueue();
+    return { message: q.get('SELECT id,status,error FROM messages WHERE id=?', id) };
+  });
+
+  /* ================= campaigns ================= */
+  const stats = (id) => Object.fromEntries(q.all('SELECT status AS k, COUNT(*) AS n FROM messages WHERE campaign_id=? GROUP BY status', id).map((r) => [r.k, r.n]));
+  const cView = (c) => {
+    const s = stats(c.id);
+    const queued = (s.queued || 0) + (s.sending || 0);
+    return { ...c, audience: parseJson(c.audience, {}), variables: parseJson(c.variables, []), stats: { queued, sent: (s.sent || 0) + (s.delivered || 0) + (s.read || 0), delivered: (s.delivered || 0) + (s.read || 0), read: s.read || 0, failed: s.failed || 0 } };
+  };
+  app.get('/api/campaigns', inProject, (ctx) => ({
+    campaigns: q.all(`SELECT c.*, t.name AS template_name FROM campaigns c JOIN templates t ON t.id=c.template_id WHERE c.project_id=? ORDER BY c.id DESC`, ctx.project.id).map(cView),
+  }));
+  app.get('/api/campaigns/:id', inProject, (ctx) => {
+    const c = q.get(`SELECT c.*, t.name AS template_name, t.body AS template_body FROM campaigns c JOIN templates t ON t.id=c.template_id WHERE c.id=? AND c.project_id=?`, ctx.params.id, ctx.project.id);
+    if (!c) throw notFound('Campaign not found');
+    return { campaign: cView(c), messages: q.all(`SELECT m.id,m.phone,m.status,m.error,m.updated_at,c.name AS contact_name FROM messages m LEFT JOIN contacts c ON c.id=m.contact_id WHERE m.campaign_id=? ORDER BY m.id LIMIT 200`, c.id) };
+  });
+  app.post('/api/campaigns/preview-audience', inProject, (ctx) => ({ count: audienceContacts(ctx.project.id, ctx.body.audience).length, total_contacts: q.val('SELECT COUNT(*) FROM contacts WHERE project_id=?', ctx.project.id) }));
+
+  app.post('/api/campaigns', inProject, perm('campaigns.manage'), (ctx) => {
+    required(ctx.body, ['name', 'template_id']);
+    const tpl = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', ctx.body.template_id, ctx.project.id);
+    if (!tpl) throw notFound('Template not found');
+    if (tpl.status !== 'APPROVED') throw badRequest(`Template "${tpl.name}" is ${tpl.status}. Only APPROVED templates can be used in campaigns.`);
+    const cfg = getWa(ctx.project.id);
+    if (!cfg || cfg.status !== 'connected') throw badRequest('Connect and verify WhatsApp before sending campaigns (Settings → WhatsApp Configuration)');
+    const audience = ctx.body.audience || { type: 'all' };
+    const n = audienceContacts(ctx.project.id, audience).length;
+    if (!n) throw badRequest('No subscribed contacts match this audience');
+    const need = wa.countVars(tpl.body);
+    const variables = (ctx.body.variables || []).slice(0, need);
+    if (variables.length < need || variables.some((v) => !v)) throw badRequest(`Choose a value for each of the ${need} template variable(s)`);
+    let status = 'draft', scheduled = null;
+    if (ctx.body.schedule_at) {
+      scheduled = new Date(ctx.body.schedule_at);
+      if (Number.isNaN(+scheduled)) throw badRequest('Invalid schedule time');
+      if (scheduled.getTime() < Date.now() + 30000) throw badRequest('Schedule time must be in the future');
+      status = 'scheduled'; scheduled = scheduled.toISOString();
+    }
+    const r = q.run('INSERT INTO campaigns(project_id,name,template_id,audience,variables,status,scheduled_at,total,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)', ctx.project.id, ctx.body.name.trim(), tpl.id, JSON.stringify(audience), JSON.stringify(variables), status, scheduled, n, ctx.user.id, now());
+    const id = Number(r.lastInsertRowid);
+    if (ctx.body.send_now) startCampaign(id);
+    return { id, status: q.get('SELECT status FROM campaigns WHERE id=?', id).status, audience_size: n };
+  });
+  app.post('/api/campaigns/:id/start', inProject, perm('campaigns.manage'), (ctx) => {
+    const c = q.get('SELECT * FROM campaigns WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!c) throw notFound('Campaign not found');
+    if (!['draft', 'scheduled'].includes(c.status)) throw badRequest(`A ${c.status} campaign cannot be started`);
+    return { queued: startCampaign(c.id) };
+  });
+  app.post('/api/campaigns/:id/cancel', inProject, perm('campaigns.manage'), (ctx) => {
+    const c = q.get('SELECT * FROM campaigns WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!c) throw notFound('Campaign not found');
+    if (!['scheduled', 'running', 'draft'].includes(c.status)) throw badRequest('Only draft, scheduled or running campaigns can be cancelled');
+    q.run(`UPDATE messages SET status='failed', error='Campaign cancelled', updated_at=? WHERE campaign_id=? AND status='queued'`, now(), c.id);
+    q.run(`UPDATE campaigns SET status='cancelled', completed_at=? WHERE id=?`, now(), c.id);
+    return { ok: true };
+  });
+  app.delete('/api/campaigns/:id', inProject, perm('campaigns.manage'), (ctx) => {
+    const c = q.get('SELECT * FROM campaigns WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!c) throw notFound('Campaign not found');
+    if (c.status === 'running') throw badRequest('Cancel the campaign before deleting it');
+    q.run('UPDATE messages SET campaign_id=NULL WHERE campaign_id=?', c.id);
+    q.run('DELETE FROM campaigns WHERE id=?', c.id);
+    return { ok: true };
+  });
+
+  /* ================= inbox ================= */
+  app.get('/api/inbox/conversations', inProject, perm('inbox.view'), (ctx) => {
+    const where = ['project_id=?', 'last_message_at IS NOT NULL'], p = [ctx.project.id];
+    const f = ctx.query.filter;
+    if (f === 'unread') where.push('unread>0');
+    if (f === 'mine') { where.push('assigned_to=?'); p.push(ctx.user.id); }
+    if (f === 'unassigned') where.push('assigned_to IS NULL');
+    if (f === 'replied') where.push(`EXISTS (SELECT 1 FROM messages m WHERE m.contact_id=contacts.id AND m.direction='out' AND m.source='agent')`);
+    if (ctx.query.search) { where.push('(name LIKE ? OR phone LIKE ?)'); p.push(`%${ctx.query.search}%`, `%${ctx.query.search}%`); }
+    const rows = q.all(`SELECT id,name,phone,photo_url,last_message_at,last_message_preview,unread,assigned_to,bot_paused,blocked,last_inbound_at FROM contacts WHERE ${where.join(' AND ')} ORDER BY last_message_at DESC LIMIT 200`, ...p);
+    return { conversations: rows.map((c) => ({ ...c, window_open: windowOpen(c), bot_paused: !!c.bot_paused, blocked: !!c.blocked })), unread_total: q.val('SELECT COUNT(*) FROM contacts WHERE project_id=? AND unread>0', ctx.project.id) };
+  });
+
+  app.get('/api/inbox/conversations/:id', inProject, perm('inbox.view'), (ctx) => {
+    const c = q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!c) throw notFound('Conversation not found');
+    q.run('UPDATE contacts SET unread=0 WHERE id=?', c.id);
+    const messages = q.all(`SELECT id,direction,type,body,media_url,template_name,status,source,error,created_at FROM messages WHERE contact_id=? ORDER BY id DESC LIMIT 150`, c.id).reverse();
+    const orders = q.all('SELECT id,status,total,currency,items,created_at FROM orders WHERE contact_id=? ORDER BY id DESC LIMIT 5', c.id).map((o) => ({ ...o, items: parseJson(o.items, []) }));
+    return { contact: { ...c, tags: parseJson(c.tags, []), blocked: !!c.blocked, bot_paused: !!c.bot_paused, window_open: windowOpen(c) }, messages, orders, quick_replies: parseJson(q.get(`SELECT value FROM project_settings WHERE project_id=? AND key='automation'`, ctx.project.id)?.value, {}).quick_replies || [] };
+  });
+
+  app.post('/api/inbox/conversations/:id/messages', inProject, perm('inbox.reply'), async (ctx) => {
+    const c = q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!c) throw notFound('Conversation not found');
+    if (c.blocked) throw badRequest('This contact is blocked. Unblock to reply.');
+    const b = ctx.body;
+    let id;
+    if (b.template_id) {
+      const t = q.get('SELECT * FROM templates WHERE id=? AND project_id=? AND status=?', b.template_id, ctx.project.id, 'APPROVED');
+      if (!t) throw badRequest('Choose an APPROVED template');
+      const vars = (b.vars || []).map(String);
+      if (vars.length < wa.countVars(t.body)) throw badRequest(`This template needs ${wa.countVars(t.body)} variable value(s)`);
+      id = queueOut(ctx.project.id, c, { type: 'template', template_name: t.name, body: wa.fillTemplate(t.body, vars), payload: { vars }, sent_by: ctx.user.id });
+    } else {
+      if (!windowOpen(c)) throw new HttpError(422, 'More than 24 hours since this customer last wrote. WhatsApp only allows an approved template now. Use the template button.', { code: 'WINDOW_CLOSED' });
+      if (b.media_url) {
+        const type = ['image', 'video', 'document', 'audio'].includes(b.type) ? b.type : 'image';
+        const abs = b.media_url.startsWith('/uploads/') ? `${(process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '')}${b.media_url}` : b.media_url;
+        if (!isHttpUrl(abs)) throw badRequest('Media must be an uploaded file or a public URL');
+        id = queueOut(ctx.project.id, c, { type, media_url: abs, body: b.text || null, sent_by: ctx.user.id });
+      } else {
+        if (!b.text || !String(b.text).trim()) throw badRequest('Type a message first');
+        if (String(b.text).length > 4096) throw badRequest('Message is too long (max 4096 characters)');
+        id = queueOut(ctx.project.id, c, { body: personalize(String(b.text).trim(), c), sent_by: ctx.user.id });
+      }
+    }
+    await processQueue();
+    return { message: q.get('SELECT id,direction,type,body,media_url,template_name,status,source,error,created_at FROM messages WHERE id=?', id) };
+  });
+
+  app.put('/api/inbox/conversations/:id', inProject, perm('inbox.reply'), (ctx) => {
+    const c = q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!c) throw notFound('Conversation not found');
+    const b = ctx.body;
+    if (b.assigned_to !== undefined && b.assigned_to !== null && !q.get('SELECT 1 FROM project_members WHERE project_id=? AND user_id=?', ctx.project.id, b.assigned_to)) throw badRequest('That person is not on the team');
+    const tags = b.tags === undefined ? c.tags : JSON.stringify([...new Set((Array.isArray(b.tags) ? b.tags : []).map((t) => String(t).trim()).filter(Boolean))].slice(0, 20));
+    q.run('UPDATE contacts SET assigned_to=?, bot_paused=?, blocked=?, tags=?, notes=?, name=? WHERE id=?',
+      b.assigned_to === undefined ? c.assigned_to : b.assigned_to, b.bot_paused === undefined ? c.bot_paused : b.bot_paused ? 1 : 0, b.blocked === undefined ? c.blocked : b.blocked ? 1 : 0, tags, b.notes === undefined ? c.notes : b.notes, b.name === undefined ? c.name : b.name, c.id);
+    return { ok: true };
+  });
+
+  /** Test helper: pretend a customer sent a message (sandbox/test-mode projects only). */
+  app.post('/api/inbox/simulate', inProject, perm('inbox.reply'), async (ctx) => {
+    const cfg = getWa(ctx.project.id);
+    if (!wa.isMock(cfg)) throw new HttpError(409, 'Simulated messages are only available in test mode (access token starting with MOCK). Send a real WhatsApp message to your number instead.');
+    required(ctx.body, ['phone', 'text']);
+    const phone = normalizePhone(ctx.body.phone, ctx.project.default_country_code);
+    if (!validPhone(phone)) throw badRequest('Enter a valid phone number');
+    const c = await handleInbound({ projectId: ctx.project.id, phone, name: ctx.body.name, text: String(ctx.body.text).slice(0, 1000) });
+    await processQueue();
+    return { contact_id: c?.id };
+  });
+
+  /* ================= automation flows ================= */
+  const STEP_TYPES = ['send_text', 'send_image', 'send_template', 'wait', 'add_tag', 'assign_agent', 'pause_bot'];
+  function cleanSteps(steps, pid) {
+    if (!Array.isArray(steps) || !steps.length) throw badRequest('Add at least one step to the flow');
+    if (steps.length > 20) throw badRequest('A flow can have at most 20 steps');
+    return steps.map((s, i) => {
+      if (!STEP_TYPES.includes(s.type)) throw badRequest(`Step ${i + 1}: unknown type`);
+      if (s.type === 'send_text' && !String(s.text || '').trim()) throw badRequest(`Step ${i + 1}: message text is required`);
+      if (s.type === 'send_image' && !s.media_url) throw badRequest(`Step ${i + 1}: add an image`);
+      if (s.type === 'send_template' && !q.get('SELECT 1 FROM templates WHERE id=? AND project_id=?', s.template_id, pid)) throw badRequest(`Step ${i + 1}: choose a template`);
+      if (s.type === 'wait' && !(Number(s.seconds) > 0)) throw badRequest(`Step ${i + 1}: wait time must be greater than 0 seconds`);
+      if (s.type === 'add_tag' && !String(s.tag || '').trim()) throw badRequest(`Step ${i + 1}: tag name is required`);
+      return s;
+    });
+  }
+  const flowView = (f) => ({ ...f, steps: parseJson(f.steps, []), active: !!f.active });
+  app.get('/api/flows', inProject, (ctx) => ({ flows: q.all('SELECT * FROM flows WHERE project_id=? ORDER BY id DESC', ctx.project.id).map(flowView) }));
+  const flowBody = (b, pid) => {
+    required(b, ['name', 'trigger_type']);
+    if (!['keyword', 'any_message', 'new_contact'].includes(b.trigger_type)) throw badRequest('Invalid trigger');
+    if (b.trigger_type === 'keyword' && !String(b.trigger_value || '').trim()) throw badRequest('Enter at least one trigger keyword (comma separated)');
+    return { name: b.name.trim(), trigger_type: b.trigger_type, trigger_value: b.trigger_type === 'keyword' ? b.trigger_value.trim() : null, steps: JSON.stringify(cleanSteps(b.steps, pid)), active: b.active === false ? 0 : 1 };
+  };
+  app.post('/api/flows', inProject, perm('flows.manage'), (ctx) => {
+    const f = flowBody(ctx.body, ctx.project.id);
+    return { id: Number(q.run('INSERT INTO flows(project_id,name,trigger_type,trigger_value,steps,active,created_at) VALUES(?,?,?,?,?,?,?)', ctx.project.id, f.name, f.trigger_type, f.trigger_value, f.steps, f.active, now()).lastInsertRowid) };
+  });
+  app.put('/api/flows/:id', inProject, perm('flows.manage'), (ctx) => {
+    if (!q.get('SELECT 1 FROM flows WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id)) throw notFound('Flow not found');
+    const f = flowBody(ctx.body, ctx.project.id);
+    q.run('UPDATE flows SET name=?,trigger_type=?,trigger_value=?,steps=?,active=? WHERE id=?', f.name, f.trigger_type, f.trigger_value, f.steps, f.active, ctx.params.id);
+    return { ok: true };
+  });
+  app.post('/api/flows/:id/toggle', inProject, perm('flows.manage'), (ctx) => {
+    q.run('UPDATE flows SET active=1-active WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    return { active: !!q.get('SELECT active FROM flows WHERE id=?', ctx.params.id)?.active };
+  });
+  app.delete('/api/flows/:id', inProject, perm('flows.manage'), (ctx) => { q.run('DELETE FROM flows WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id); return { ok: true }; });
+  /** Dry-run: shows exactly what the flow would send, without sending. */
+  app.post('/api/flows/:id/test', inProject, perm('flows.manage'), async (ctx) => {
+    const f = q.get('SELECT * FROM flows WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!f) throw notFound('Flow not found');
+    const contact = ctx.body.contact_id ? q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.body.contact_id, ctx.project.id) : { id: 0, name: 'Test Customer', phone: '910000000000', city: 'Mumbai' };
+    return { log: await runFlow(ctx.project.id, contact, f, { dryRun: true }) };
+  });
+
+  /* ================= chatbot rules ================= */
+  const ruleView = (r) => ({ ...r, active: !!r.active });
+  app.get('/api/chatbot/rules', inProject, (ctx) => ({
+    rules: q.all('SELECT * FROM chatbot_rules WHERE project_id=? ORDER BY priority DESC, id', ctx.project.id).map(ruleView),
+    stats: { replies: q.val(`SELECT COUNT(*) FROM messages WHERE project_id=? AND source IN ('bot','flow','ai')`, ctx.project.id), rule_hits: q.val('SELECT COALESCE(SUM(hits),0) FROM chatbot_rules WHERE project_id=?', ctx.project.id) },
+  }));
+  const ruleBody = (b) => {
+    required(b, ['keywords', 'reply']);
+    if (!['exact', 'contains', 'starts_with'].includes(b.match_type || 'contains')) throw badRequest('Invalid match type');
+    if (b.media_url && !String(b.media_url).startsWith('/uploads/') && !isHttpUrl(b.media_url)) throw badRequest('Media must be an uploaded image or a public URL');
+    return b;
+  };
+  app.post('/api/chatbot/rules', inProject, perm('flows.manage'), (ctx) => {
+    const b = ruleBody(ctx.body);
+    const mediaUrl = b.media_url?.startsWith('/uploads/') ? `${(process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '')}${b.media_url}` : b.media_url || null;
+    return { id: Number(q.run('INSERT INTO chatbot_rules(project_id,keywords,match_type,reply,media_url,active,priority,created_at) VALUES(?,?,?,?,?,?,?,?)', ctx.project.id, b.keywords.trim(), b.match_type || 'contains', b.reply, mediaUrl, b.active === false ? 0 : 1, parseInt(b.priority || 0, 10) || 0, now()).lastInsertRowid) };
+  });
+  app.put('/api/chatbot/rules/:id', inProject, perm('flows.manage'), (ctx) => {
+    const b = ruleBody(ctx.body);
+    const mediaUrl = b.media_url?.startsWith('/uploads/') ? `${(process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '')}${b.media_url}` : b.media_url || null;
+    q.run('UPDATE chatbot_rules SET keywords=?,match_type=?,reply=?,media_url=?,active=?,priority=? WHERE id=? AND project_id=?', b.keywords.trim(), b.match_type || 'contains', b.reply, mediaUrl, b.active === false ? 0 : 1, parseInt(b.priority || 0, 10) || 0, ctx.params.id, ctx.project.id);
+    return { ok: true };
+  });
+  app.delete('/api/chatbot/rules/:id', inProject, perm('flows.manage'), (ctx) => { q.run('DELETE FROM chatbot_rules WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id); return { ok: true }; });
+  app.post('/api/chatbot/test', inProject, (ctx) => {
+    const text = String(ctx.body.text || '');
+    const flow = q.all('SELECT * FROM flows WHERE project_id=? AND active=1', ctx.project.id).find((f) => f.trigger_type === 'any_message' || (f.trigger_type === 'keyword' && matchRule({ keywords: f.trigger_value, match_type: 'contains' }, text)));
+    if (flow) return { matched: 'flow', name: flow.name };
+    const rule = q.all('SELECT * FROM chatbot_rules WHERE project_id=? AND active=1 ORDER BY priority DESC, id', ctx.project.id).find((r) => matchRule(r, text));
+    return rule ? { matched: 'rule', name: rule.keywords, reply: personalize(rule.reply, { name: 'Test Customer' }) } : { matched: null };
+  });
+}

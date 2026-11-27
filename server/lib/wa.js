@@ -1,0 +1,163 @@
+import crypto from 'node:crypto';
+import { HttpError, rand } from './util.js';
+
+const GRAPH = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v21.0'}`;
+
+/** Test mode: tokens that start with MOCK (or WA_MOCK=1) never touch Meta. */
+export const isMock = (cfg) => process.env.WA_MOCK === '1' || String(cfg?.access_token || '').startsWith('MOCK');
+
+async function graph(cfg, method, pathname, { body, query } = {}) {
+  const url = new URL(`${GRAPH}/${pathname}`);
+  for (const [k, v] of Object.entries(query || {})) url.searchParams.set(k, v);
+  let res;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${cfg.access_token}`, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (e) {
+    throw new HttpError(502, `Could not reach WhatsApp Cloud API (${e.cause?.code || e.message}). Check your server's internet access.`);
+  }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const er = json.error || {};
+    throw new HttpError(502, `WhatsApp API: ${er.error_user_msg || er.message || res.statusText}`, { code: er.code, subcode: er.error_subcode, type: er.type });
+  }
+  return json;
+}
+
+export async function verifyConnection(cfg) {
+  if (isMock(cfg)) {
+    return { display_phone: '+91 90000 00000', verified_name: 'Test Business (sandbox)', quality_rating: 'GREEN', mock: true };
+  }
+  if (!cfg.access_token || !cfg.phone_number_id) throw new HttpError(400, 'Access Token and Phone Number ID are required');
+  const phone = await graph(cfg, 'GET', cfg.phone_number_id, { query: { fields: 'display_phone_number,verified_name,quality_rating,code_verification_status' } });
+  if (cfg.business_account_id) {
+    // confirms the token can also read the WABA (needed for templates)
+    await graph(cfg, 'GET', cfg.business_account_id, { query: { fields: 'id,name' } });
+  }
+  return { display_phone: phone.display_phone_number, verified_name: phone.verified_name, quality_rating: phone.quality_rating };
+}
+
+export async function sendRaw(cfg, to, payload) {
+  if (isMock(cfg)) return { id: 'wamid.MOCK' + rand(10), mock: true };
+  const r = await graph(cfg, 'POST', `${cfg.phone_number_id}/messages`, { body: { messaging_product: 'whatsapp', to, ...payload } });
+  return { id: r.messages?.[0]?.id };
+}
+export const sendText = (cfg, to, body) => sendRaw(cfg, to, { type: 'text', text: { body, preview_url: true } });
+export const sendMedia = (cfg, to, kind, link, caption) =>
+  sendRaw(cfg, to, { type: kind, [kind]: { link, ...(caption && kind !== 'audio' ? { caption } : {}) } });
+
+/** Build the "components" array for a template send, from stored template + variable values. */
+export function buildComponents(tpl, vars = []) {
+  const comps = [];
+  if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(tpl.header_type) && tpl.header_media_url) {
+    const k = tpl.header_type.toLowerCase();
+    comps.push({ type: 'header', parameters: [{ type: k, [k]: { link: tpl.header_media_url } }] });
+  }
+  if (vars.length) comps.push({ type: 'body', parameters: vars.map((v) => ({ type: 'text', text: String(v ?? '') || '-' })) });
+  return comps;
+}
+export const sendTemplate = (cfg, to, tpl, vars) =>
+  sendRaw(cfg, to, { type: 'template', template: { name: tpl.name, language: { code: tpl.language }, components: buildComponents(tpl, vars) } });
+
+export const countVars = (text) => { const m = String(text || '').match(/\{\{(\d+)\}\}/g) || []; return m.length ? Math.max(...m.map((x) => +x.replace(/\D/g, ''))) : 0; };
+export const fillTemplate = (text, vars) => String(text || '').replace(/\{\{(\d+)\}\}/g, (_, n) => vars[n - 1] ?? '');
+
+/* ---------- templates ---------- */
+export async function fetchTemplates(cfg) {
+  if (isMock(cfg)) return null; // caller keeps local templates and simulates status movement
+  if (!cfg.business_account_id) throw new HttpError(400, 'Business Account ID is required to sync templates');
+  const out = [];
+  let next = `${cfg.business_account_id}/message_templates`;
+  let query = { limit: '100', fields: 'id,name,status,category,language,components,rejected_reason' };
+  for (let i = 0; i < 10 && next; i++) {
+    const r = await graph(cfg, 'GET', next, { query });
+    out.push(...(r.data || []));
+    const n = r.paging?.next;
+    if (!n) break;
+    const u = new URL(n);
+    next = u.pathname.replace(/^\/v[\d.]+\//, '');
+    query = Object.fromEntries(u.searchParams);
+    delete query.access_token;
+  }
+  return out;
+}
+
+export function metaToLocal(t) {
+  const get = (type) => (t.components || []).find((c) => c.type === type);
+  const h = get('HEADER'), b = get('BODY'), f = get('FOOTER'), bt = get('BUTTONS');
+  return {
+    name: t.name, language: t.language, category: t.category, status: t.status, meta_template_id: t.id,
+    rejection_reason: t.rejected_reason && t.rejected_reason !== 'NONE' ? t.rejected_reason : null,
+    header_type: h ? h.format : 'NONE', header_text: h?.format === 'TEXT' ? h.text : null,
+    header_media_url: h?.example?.header_handle?.[0] || null,
+    body: b?.text || '', footer: f?.text || null,
+    buttons: JSON.stringify((bt?.buttons || []).map((x) => ({ type: x.type, text: x.text, url: x.url, phone_number: x.phone_number }))),
+  };
+}
+
+export async function submitTemplate(cfg, tpl) {
+  if (isMock(cfg)) return { id: 'MOCK' + rand(6), status: 'PENDING' };
+  if (!cfg.business_account_id) throw new HttpError(400, 'Business Account ID is required to submit templates');
+  const components = [];
+  if (tpl.header_type === 'TEXT' && tpl.header_text) components.push({ type: 'HEADER', format: 'TEXT', text: tpl.header_text });
+  if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(tpl.header_type)) {
+    const handle = await uploadSampleMedia(cfg, tpl.header_media_url);
+    components.push({ type: 'HEADER', format: tpl.header_type, example: { header_handle: [handle] } });
+  }
+  const n = countVars(tpl.body);
+  const samples = tpl.sample_values?.length ? tpl.sample_values : Array.from({ length: n }, (_, i) => `Sample ${i + 1}`);
+  components.push({ type: 'BODY', text: tpl.body, ...(n ? { example: { body_text: [samples.slice(0, n)] } } : {}) });
+  if (tpl.footer) components.push({ type: 'FOOTER', text: tpl.footer });
+  if (tpl.buttons?.length) {
+    components.push({
+      type: 'BUTTONS',
+      buttons: tpl.buttons.map((b) =>
+        b.type === 'URL' ? { type: 'URL', text: b.text, url: b.url } :
+        b.type === 'PHONE_NUMBER' ? { type: 'PHONE_NUMBER', text: b.text, phone_number: b.phone_number } :
+        { type: 'QUICK_REPLY', text: b.text }),
+    });
+  }
+  const r = await graph(cfg, 'POST', `${cfg.business_account_id}/message_templates`, { body: { name: tpl.name, language: tpl.language, category: tpl.category, components } });
+  return { id: r.id, status: r.status || 'PENDING' };
+}
+
+/** Resumable Upload API: Meta needs a file handle (not a URL) as the template header example. */
+async function uploadSampleMedia(cfg, url) {
+  if (!cfg.app_id) throw new HttpError(400, 'WhatsApp App ID is required to upload template media samples');
+  if (!url) throw new HttpError(400, 'Add a header media file or URL first');
+  let fileRes;
+  try { fileRes = await fetch(url, { signal: AbortSignal.timeout(20000) }); } catch { throw new HttpError(400, 'Could not download the header media from its URL'); }
+  if (!fileRes.ok) throw new HttpError(400, 'Header media URL is not reachable');
+  const buf = Buffer.from(await fileRes.arrayBuffer());
+  const type = fileRes.headers.get('content-type')?.split(';')[0] || 'application/octet-stream';
+  const s = await graph(cfg, 'POST', `${cfg.app_id}/uploads`, { query: { file_length: String(buf.length), file_type: type } });
+  const up = await fetch(`${GRAPH}/${s.id}`, { method: 'POST', headers: { Authorization: `OAuth ${cfg.access_token}`, file_offset: '0' }, body: buf, signal: AbortSignal.timeout(60000) });
+  const j = await up.json().catch(() => ({}));
+  if (!up.ok || !j.h) throw new HttpError(502, `Media upload to Meta failed: ${j.error?.message || up.statusText}`);
+  return j.h;
+}
+
+export async function deleteTemplate(cfg, name) {
+  if (isMock(cfg)) return;
+  await graph(cfg, 'DELETE', `${cfg.business_account_id}/message_templates`, { query: { name } });
+}
+
+/** Subscribe our Meta app to the WABA so webhooks flow (best effort). */
+export async function subscribeApp(cfg) {
+  if (isMock(cfg) || !cfg.business_account_id) return { ok: true };
+  await graph(cfg, 'POST', `${cfg.business_account_id}/subscribed_apps`);
+  return { ok: true };
+}
+
+export function verifySignature(rawBody, header, appSecret) {
+  if (!appSecret) return false;
+  const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
+  const a = Buffer.from(String(header || '')), b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+export { graph };

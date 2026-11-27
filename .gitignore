@@ -1,0 +1,6 @@
+data/
+node_modules/
+.env
+.claude/
+.DS_Store
+*.log

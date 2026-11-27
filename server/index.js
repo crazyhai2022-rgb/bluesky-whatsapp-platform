@@ -1,0 +1,36 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import './lib/db.js';
+import { createApp } from './lib/http.js';
+import { startWorkers } from './lib/engine.js';
+import { q } from './lib/db.js';
+import { UPLOAD_DIR } from './routes/account.js';
+import account from './routes/account.js';
+import admin from './routes/admin.js';
+import billing from './routes/billing.js';
+import settings from './routes/settings.js';
+import webhooks from './routes/webhooks.js';
+import workspace from './routes/workspace.js';
+import messaging from './routes/messaging.js';
+import commerce from './routes/commerce.js';
+import { seedBase } from './seed.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export function buildServer() {
+  const { app, server } = createApp({ publicDir: path.join(ROOT, 'public'), uploadsDir: UPLOAD_DIR });
+  app.get('/api/health', () => ({ ok: true, time: new Date().toISOString() }));
+  for (const mod of [account, admin, billing, settings, webhooks, workspace, messaging, commerce]) mod(app);
+  return server;
+}
+
+// First run: create plans, gateways, tutorials and the admin account (idempotent)
+if (!q.get('SELECT 1 FROM users LIMIT 1')) seedBase();
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 3000);
+  const server = buildServer();
+  startWorkers();
+  server.listen(port, () => console.log(`BlueSky Agency platform running on http://localhost:${port}`));
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
+}

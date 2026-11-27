@@ -1,0 +1,16 @@
+{
+  "name": "bluesky-whatsapp-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BlueSky Agency - WhatsApp Business & Automation platform",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node server/index.js",
+    "start:prod": "NODE_ENV=production node server/boot.js",
+    "dev": "node --watch server/index.js",
+    "seed": "node server/seed.js",
+    "seed:reset": "node server/seed.js --reset",
+    "test": "node --test test/e2e.test.js"
+  }
+}

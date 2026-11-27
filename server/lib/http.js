@@ -1,0 +1,125 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { HttpError } from './util.js';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
+};
+const MAX_BODY = 14 * 1024 * 1024; // base64 uploads up to ~10MB files
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; " +
+    "script-src 'self' https://checkout.razorpay.com https://sdk.cashfree.com https://connect.facebook.net; " +
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://api.razorpay.com https://checkout.razorpay.com https://sdk.cashfree.com https://www.facebook.com https://web.facebook.com; " +
+    "connect-src 'self' https://lumberjack.razorpay.com https://api.razorpay.com https://sdk.cashfree.com https://api.cashfree.com https://graph.facebook.com; object-src 'none'; base-uri 'self'",
+};
+
+export function createApp({ publicDir, uploadsDir }) {
+  const routes = [];
+  const add = (method) => (pattern, ...handlers) => {
+    const keys = [];
+    const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)')) + '/?$');
+    routes.push({ method, re, keys, handlers });
+  };
+  const app = { get: add('GET'), post: add('POST'), put: add('PUT'), patch: add('PATCH'), delete: add('DELETE') };
+
+  function send(res, status, data, headers = {}) {
+    if (res.headersSent) return;
+    const isBuf = Buffer.isBuffer(data) || typeof data === 'string';
+    const body = isBuf ? data : JSON.stringify(data);
+    res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': isBuf ? 'text/plain; charset=utf-8' : 'application/json', ...headers });
+    res.end(body);
+  }
+
+  function readBody(req) {
+    return new Promise((resolve, reject) => {
+      let size = 0; const chunks = [];
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > MAX_BODY) { reject(new HttpError(413, 'Request too large')); req.destroy(); return; }
+        chunks.push(c);
+      });
+      req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      req.on('error', reject);
+    });
+  }
+
+  function serveFile(res, file, extraHeaders = {}) {
+    const ext = path.extname(file).toLowerCase();
+    const stat = fs.statSync(file);
+    res.writeHead(200, {
+      ...SECURITY_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': stat.size,
+      'Cache-Control': ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=300', ...extraHeaders,
+    });
+    fs.createReadStream(file).pipe(res);
+  }
+
+  function safeJoin(root, rel) {
+    const p = path.normalize(path.join(root, decodeURIComponent(rel)));
+    return p.startsWith(root + path.sep) || p === root ? p : null;
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const pathname = url.pathname;
+    try {
+      if (pathname.startsWith('/api/') || pathname.startsWith('/webhooks/')) {
+        const route = routes.find((r) => r.method === req.method && r.re.test(pathname));
+        if (!route) {
+          if (routes.some((r) => r.re.test(pathname))) throw new HttpError(405, 'Method not allowed');
+          throw new HttpError(404, 'Endpoint not found');
+        }
+        const m = pathname.match(route.re);
+        const params = {}; route.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+        let raw = '', body = {};
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+          raw = await readBody(req);
+          if (raw) {
+            try { body = JSON.parse(raw); } catch { throw new HttpError(400, 'Invalid JSON body'); }
+          }
+        }
+        const ctx = { req, res, url, query: Object.fromEntries(url.searchParams), params, body, raw, ip: process.env.TRUST_PROXY === '1' ? ((req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress) : req.socket.remoteAddress };
+        let result;
+        for (const h of route.handlers) {
+          result = await h(ctx);
+          if (ctx.sent) return;
+        }
+        if (ctx.rawResponse) return send(res, 200, ctx.rawResponse.body, { 'Content-Type': ctx.rawResponse.type, ...(ctx.rawResponse.headers || {}) });
+        return send(res, 200, result === undefined ? { ok: true } : result);
+      }
+
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
+
+      if (pathname.startsWith('/uploads/')) {
+        const file = safeJoin(uploadsDir, pathname.slice('/uploads/'.length));
+        if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) throw new HttpError(404, 'File not found');
+        const ext = path.extname(file).toLowerCase();
+        // Never render uploaded SVG/HTML inline from our origin
+        const dangerous = ['.svg', '.html', '.htm', '.js'].includes(ext);
+        return serveFile(res, file, dangerous ? { 'Content-Disposition': 'attachment', 'Content-Type': 'application/octet-stream' } : {});
+      }
+
+      let file = safeJoin(publicDir, pathname === '/' ? 'index.html' : pathname.slice(1));
+      if (file && fs.existsSync(file) && fs.statSync(file).isFile()) return serveFile(res, file);
+      if (path.extname(pathname)) throw new HttpError(404, 'File not found');
+      return serveFile(res, path.join(publicDir, 'index.html')); // SPA fallback
+    } catch (err) {
+      const status = err.status || 500;
+      if (status >= 500) console.error('[error]', req.method, pathname, err);
+      if (pathname.startsWith('/api/') || pathname.startsWith('/webhooks/')) {
+        return send(res, status, { error: status >= 500 ? 'Something went wrong on our side. Please try again.' : err.message, details: err.details });
+      }
+      return send(res, status, status === 404 ? 'Not found' : err.message);
+    }
+  });
+
+  return { app, server };
+}
