@@ -223,11 +223,11 @@ select.input option { background: var(--surface); color: var(--ink); }
 
 /* Liquid: frosted glass over soft colour light, in the spirit of "liquid glass" interfaces */
 :root[data-theme="liquid"] body { background: #121514; }
-:root[data-theme="liquid"] body::before { content: ""; position: fixed; inset: -12%; z-index: -1; pointer-events: none; filter: blur(34px);
+:root[data-theme="liquid"] body::before { content: ""; position: fixed; inset: -12%; z-index: -1; pointer-events: none; transform: translateZ(0); will-change: transform;
   background: radial-gradient(38% 34% at 12% 18%, rgba(24,176,125,.42), transparent 70%), radial-gradient(34% 30% at 84% 12%, rgba(110,120,118,.38), transparent 70%), radial-gradient(40% 34% at 72% 90%, rgba(24,176,125,.26), transparent 70%), radial-gradient(36% 32% at 6% 88%, rgba(160,168,166,.22), transparent 70%); }
-:root[data-theme="liquid"] .card, :root[data-theme="liquid"] .tutorial, :root[data-theme="liquid"] .inbox, :root[data-theme="liquid"] .modal, :root[data-theme="liquid"] .dropdown-menu,
-:root[data-theme="liquid"] .sidebar, :root[data-theme="liquid"] .topbar, :root[data-theme="liquid"] .footer, :root[data-theme="liquid"] .example, :root[data-theme="liquid"] .overlay { -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
-:root[data-theme="liquid"] .card, :root[data-theme="liquid"] .tutorial, :root[data-theme="liquid"] .inbox, :root[data-theme="liquid"] .example { box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 10px 30px rgba(0,0,0,.28); }
+:root[data-theme="liquid"] .modal, :root[data-theme="liquid"] .dropdown-menu, :root[data-theme="liquid"] .sidebar, :root[data-theme="liquid"] .topbar { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:root[data-theme="liquid"] .card, :root[data-theme="liquid"] .tutorial, :root[data-theme="liquid"] .inbox, :root[data-theme="liquid"] .example { background: rgba(255,255,255,.07); }
+:root[data-theme="liquid"] .card, :root[data-theme="liquid"] .tutorial, :root[data-theme="liquid"] .inbox, :root[data-theme="liquid"] .example { box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 4px 14px rgba(0,0,0,.25); }
 :root[data-theme="liquid"] .sidebar, :root[data-theme="liquid"] .topbar, :root[data-theme="liquid"] .footer { background: rgba(255,255,255,.055); }
 :root[data-theme="liquid"] .modal { background: rgba(22,28,48,.78); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), var(--shadow); }
 :root[data-theme="liquid"] .modal-f { background: rgba(255,255,255,.04); }
@@ -455,3 +455,8 @@ table.t td { padding: 12px 16px; }
 .topbar-brand img.brand-wide { height: 46px; width: auto; }
 
 .auth-side .brandrow img.auth-logo { width: auto; height: 60px; max-width: 220px; background: #fff; border-radius: 14px; padding: 6px 12px; object-fit: contain; }
+
+/* smoothness: skip painting off-screen lists, keep transitions cheap */
+:root[data-theme="liquid"] .overlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-theme="liquid"] .card, :root[data-theme="liquid"] .btn, :root[data-theme="liquid"] .nav a { transition: background-color .15s, border-color .15s; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
