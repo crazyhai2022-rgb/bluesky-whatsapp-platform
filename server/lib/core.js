@@ -6,9 +6,9 @@ import { now, parseJson, HttpError, monthStart } from './util.js';
 export const SETTING_DEFAULTS = {
   brand_name: 'Code of X',
   tagline: 'WhatsApp Business & Automation',
-  logo_url: '/brand/logo.png',             // full logo (website header, sign-in page, invoices)
-  mark_url: '/brand/mark.png',             // square icon (app side menu)
-  favicon_url: '/brand/favicon.png',
+  logo_url: '/brand/logo-v2.png',             // full logo (website header, sign-in page, invoices)
+  mark_url: '/brand/mark-v2.png',             // square icon (app side menu)
+  favicon_url: '/brand/favicon-v2.png',
   logo_hide_name: true,                    // the logo already carries the lettering, so the website does not repeat the name next to it
   accent_color: '#0b5d52',
   support_email: 'info@BlueSkyAge.in',      // existing real mailbox; change to your new address in Admin → General & Branding

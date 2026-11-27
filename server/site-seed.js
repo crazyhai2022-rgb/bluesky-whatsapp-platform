@@ -670,7 +670,12 @@ export function seedSite() {
 }
 
 // One-time rebrand of databases created before the rename (BlueSky Agency -> Code of X). Idempotent.
+function fixLogoPaths() {
+  // v3: stored logo paths from earlier releases point at cached files; move them to the -v2 versions
+  for (const k of ['logo', 'mark', 'favicon']) { const r = q.get('SELECT value FROM settings WHERE key=?', k + '_url'); if (r && JSON.parse(r.value || '""') === `/brand/${k}.png`) q.run('UPDATE settings SET value=? WHERE key=?', JSON.stringify(`/brand/${k}-v2.png`), k + '_url'); }
+}
 export function migrateBrand() {
+  fixLogoPaths();
   // v2: drop the old blue website colours saved by the first release so the green theme applies
   if (!q.get(`SELECT 1 FROM settings WHERE key='migrated_theme1'`)) {
     q.run(`DELETE FROM settings WHERE key IN ('site_bg','site_primary','site_accent','site_theme')`);
