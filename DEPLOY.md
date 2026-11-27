@@ -1,7 +1,7 @@
 # Deploying on shared hosting (cPanel) or a server
 
 ## 0. Check this first: Node version
-The app uses Node's built-in SQLite, so it needs **Node.js 22.5 or newer** (22 LTS or 24 recommended). No database server and no `npm install` are needed.
+The app uses Node's built-in SQLite, so it needs **Node.js 22.13 or newer** (latest 22.x or 24 recommended; 22.5–22.12 need a flag and will NOT work). No database server and no `npm install` are needed.
 Ask your host (copy-paste message below). If the panel only offers Node 18/20, shared hosting cannot run this; use a small VPS, Render, Railway or Fly.io with the included `Dockerfile` instead.
 
 > **Message for hosting support:** "Please enable **Node.js 22 (or newer)** for my account via *Setup Node.js App* (CloudLinux/Passenger), allow a persistent writable folder for a SQLite file, and keep the app running (no idle shutdown). Also confirm outbound HTTPS to graph.facebook.com is allowed and that inbound HTTPS webhooks to my domain are not blocked by a firewall/ModSecurity."
@@ -56,3 +56,11 @@ Put nginx/Caddy in front for HTTPS.
 * Admin → Payment Gateways: keep **Test** mode until one small real payment works end to end.
 * Replace the placeholder tutorial videos.
 * Do one real WhatsApp send with Meta's `hello_world` template (Settings → WhatsApp Configuration → *Send test message*).
+
+## 6. Troubleshooting a 503 / blank page
+* Open the app's **runtime logs** in the hosting panel. The first line starts with `[boot]` and shows the Node version, `PORT` and `DATA_DIR`.
+* **"Node … is too old"**: pick Node 22 (latest) or 24 and redeploy.
+* **"crashed while starting"**: `DATA_DIR` must be a real, writable folder outside the app folder (create it in File Manager first).
+* **503 with no `[boot]` line at all**: the start command is wrong. It must be `node server/boot.js` (cPanel: startup file `app.cjs`).
+* **Wrong port**: do not set `PORT` yourself; the host provides it.
+* Set `DEBUG_BOOT=1` temporarily to show the real error on the web page, then remove it.

@@ -1,13 +1,13 @@
 # BlueSky Agency: WhatsApp Business & Automation platform
 
-Multi-project WhatsApp SaaS: shared inbox, template campaigns, automation flows, chatbot + AI replies, orders (Shopify / WooCommerce), team roles, subscriptions with GST invoicing, and a white-label admin panel. Zero npm dependencies: Node 22.5+ (built-in `node:sqlite`) and a vanilla-JS front end.
+Multi-project WhatsApp SaaS: shared inbox, template campaigns, automation flows, chatbot + AI replies, orders (Shopify / WooCommerce), team roles, subscriptions with GST invoicing, and a white-label admin panel. Zero npm dependencies: Node 22.13+ (built-in `node:sqlite`) and a vanilla-JS front end.
 
 > **Deploying?** See [DEPLOY.md](DEPLOY.md) (cPanel / shared hosting, Docker, environment variables, webhook setup).
 
 ## 1. Run it
 
 ```bash
-node -v            # must be 22.5 or newer
+node -v            # must be 22.13 or newer
 cp .env.example .env   # optional; every value has a sensible default
 npm start          # http://localhost:3000   (first start creates data/app.db and seeds it)
 npm test           # 22 end-to-end API tests on a throw-away database
