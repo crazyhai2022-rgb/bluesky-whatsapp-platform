@@ -128,7 +128,7 @@ async function settingsTab(box) {
 async function blogTab(box) {
   const { posts } = await get('/api/admin/site/blog');
   const edit = async (id) => {
-    const m = id ? (await get(`/api/admin/site/blog/${id}`)).post : { title: '', slug: '', category: '', author: 'BlueSky Agency Team', excerpt: '', content: '', cover_url: '', published: true, published_at: new Date().toISOString() };
+    const m = id ? (await get(`/api/admin/site/blog/${id}`)).post : { title: '', slug: '', category: '', author: 'Code of X Team', excerpt: '', content: '', cover_url: '', published: true, published_at: new Date().toISOString() };
     const prev = h('div', { class: 'card-b', style: { border: '1px solid var(--line)', borderRadius: '8px', maxHeight: '240px', overflow: 'auto' } }), paint = () => mount(prev, renderMarkup(m.content));
     openModal({ title: id ? 'Edit article' : 'New article', size: 'xl', body: h('div', {},
       h('div', { class: 'grid g2' }, field('Title', input({ value: m.title, onInput: (e) => (m.title = e.target.value) })), field('URL name', input({ value: m.slug, placeholder: 'made from the title if empty', onInput: (e) => (m.slug = e.target.value) }), { hint: 'Article address: /blog/your-url-name' })),

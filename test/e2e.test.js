@@ -33,17 +33,17 @@ before(async () => {
   server = mod.buildServer();
   await new Promise((r) => server.listen(0, r));
   base = `http://localhost:${server.address().port}`;
-  tok.demo = await login('demo@blueskyagency.site', 'Demo@12345');
-  tok.agent = await login('agent@blueskyagency.site', 'Agent@12345');
-  tok.viewer = await login('viewer@blueskyagency.site', 'Viewer@12345');
-  tok.admin = await login('admin@blueskyagency.site', 'ChangeMe@123');
+  tok.demo = await login('demo@codeofx.com', 'Demo@12345');
+  tok.agent = await login('agent@codeofx.com', 'Agent@12345');
+  tok.viewer = await login('viewer@codeofx.com', 'Viewer@12345');
+  tok.admin = await login('admin@codeofx.com', 'ChangeMe@123');
 });
 after(() => { server?.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 let demoPid, emptyPid;
 
 test('auth: wrong password rejected, valid login works, protected routes need a token', async () => {
-  assert.equal((await api('POST', '/api/auth/login', { body: { email: 'demo@blueskyagency.site', password: 'nope' } })).status, 401);
+  assert.equal((await api('POST', '/api/auth/login', { body: { email: 'demo@codeofx.com', password: 'nope' } })).status, 401);
   assert.equal((await api('GET', '/api/projects')).status, 401);
   const r = await api('GET', '/api/projects', { token: tok.demo });
   assert.equal(r.status, 200);
@@ -296,7 +296,7 @@ test('billing: GST math, test-mode checkout activates plan and issues invoice; f
   assert.equal((await api('POST', '/api/billing/confirm', { ...P, body: { payment_id: co.body.payment_id, outcome: 'failure' } })).body.status, 'failed');
   const co2 = await api('POST', '/api/billing/checkout', { ...P, body: { plan_id: growth.id, cycle: 'yearly', gateway: 'razorpay' } });
   const ok = await api('POST', '/api/billing/confirm', { ...P, body: { payment_id: co2.body.payment_id } });
-  assert.equal(ok.body.status, 'paid'); assert.match(ok.body.invoice, /^BSA-\d{4}-\d{5}$/);
+  assert.equal(ok.body.status, 'paid'); assert.match(ok.body.invoice, /^COX-\d{4}-\d{5}$/);
   const after = (await api('GET', '/api/billing/overview', P)).body;
   assert.equal(after.current.plan.name, 'Professional'); assert.equal(after.current.hasSubscription, true);
   assert.equal((await api('GET', '/api/dashboard', P)).body.setup.steps[2].done, true);
@@ -321,12 +321,12 @@ test('admin: protected, branding saved & public, users, plans, gateways masked, 
   assert.equal(s.status, 200);
   const pub = (await api('GET', '/api/public/config')).body;
   assert.equal(pub.brand.name, 'Acme Msgs'); assert.equal(pub.brand.white_label, true);
-  await api('PUT', '/api/admin/settings', { token: tok.admin, body: { brand_name: 'BlueSky Agency', accent_color: '#1f6feb', white_label: false } });
+  await api('PUT', '/api/admin/settings', { token: tok.admin, body: { brand_name: 'Code of X', accent_color: '#1f6feb', white_label: false } });
   const users = (await api('GET', '/api/admin/users', { token: tok.admin })).body.users;
   assert.ok(users.length >= 5);
-  const demoU = users.find((u) => u.email === 'demo@blueskyagency.site');
+  const demoU = users.find((u) => u.email === 'demo@codeofx.com');
   assert.equal((await api('PUT', `/api/admin/users/${demoU.id}`, { token: tok.admin, body: { status: 'suspended' } })).status, 200);
-  assert.equal((await api('POST', '/api/auth/login', { body: { email: 'demo@blueskyagency.site', password: 'Demo@12345' } })).status, 403);
+  assert.equal((await api('POST', '/api/auth/login', { body: { email: 'demo@codeofx.com', password: 'Demo@12345' } })).status, 403);
   assert.equal((await api('GET', '/api/projects', { token: tok.demo })).status, 401, 'existing sessions of suspended users stop working');
   await api('PUT', `/api/admin/users/${demoU.id}`, { token: tok.admin, body: { status: 'active' } });
   // gateways
@@ -382,7 +382,7 @@ test('integrations: shopify sandbox connect → sync orders; api key sends messa
   q.run('UPDATE contacts SET last_inbound_at=? WHERE id=?', new Date().toISOString(), c.id);
   const sent = await api('POST', '/api/v1/messages', { headers: { Authorization: `Bearer ${key}` }, body: { to: c.phone, text: 'API hello' } });
   assert.equal(sent.status, 200, JSON.stringify(sent.body));
-  assert.equal((await api('POST', '/api/v1/messages', { headers: { Authorization: 'Bearer bsa_live_wrong' }, body: { to: c.phone, text: 'x' } })).status, 401);
+  assert.equal((await api('POST', '/api/v1/messages', { headers: { Authorization: 'Bearer cox_live_wrong' }, body: { to: c.phone, text: 'x' } })).status, 401);
 });
 
 test('AI bot: key required to enable, test endpoint works in sandbox, fallback replies when no rule matches', async () => {
@@ -443,7 +443,7 @@ test('tags: list with counts, rename/merge and delete', async () => {
 
 test('invite & earn: referral code, reward on first payment, wallet pays the next plan', async () => {
   const me = await api('GET', '/api/referral', { token: tok.demo });
-  assert.match(me.body.code, /^BSA-[A-Z]{3}-[A-Z0-9]{6}$/);
+  assert.match(me.body.code, /^COX-[A-Z]{3}-[A-Z0-9]{6}$/);
   assert.equal(me.body.rate, 20);
   // a friend signs up with the code
   const reg = await api('POST', '/api/auth/register', { body: { name: 'Friend Person', email: 'friend@example.com', password: 'longenough1', ref: me.body.code } });
@@ -453,7 +453,7 @@ test('invite & earn: referral code, reward on first payment, wallet pays the nex
   let ref = (await api('GET', '/api/referral', { token: tok.demo })).body;
   assert.equal(ref.stats.referred, 1); assert.equal(ref.stats.paid, 0); assert.equal(ref.wallet, 0);
   // self-referral and unknown codes are ignored
-  assert.equal((await api('POST', '/api/auth/register', { body: { name: 'Nobody', email: 'nobody@example.com', password: 'longenough1', ref: 'BSA-XXX-NOPE00' } })).status, 200);
+  assert.equal((await api('POST', '/api/auth/register', { body: { name: 'Nobody', email: 'nobody@example.com', password: 'longenough1', ref: 'COX-XXX-NOPE00' } })).status, 200);
   // friend pays for Professional yearly (₹9,588 + GST): referrer earns 20% of the pre-tax amount
   const growth = (await api('GET', '/api/billing/overview', fp)).body.plans.find((p) => p.name === 'Professional');
   const co = await api('POST', '/api/billing/checkout', { ...fp, body: { plan_id: growth.id, cycle: 'yearly', gateway: 'razorpay' } });
@@ -538,7 +538,7 @@ test('public website: site data, pages, blog, sitemap/robots, meta tags for craw
   const sm = await fetch(base + '/sitemap.xml'); assert.match(await sm.text(), /<loc>.*\/blog\/whatsapp-chatbot-vs-human-support<\/loc>/);
   assert.match(await (await fetch(base + '/robots.txt')).text(), /Disallow: \/app/);
   const html = await (await fetch(base + '/blog/common-whatsapp-api-mistakes-india')).text();
-  assert.match(html, /<title>5 Common WhatsApp API Mistakes Indian Businesses Make \| BlueSky Agency<\/title>/); assert.match(html, /og:title/);
+  assert.match(html, /<title>5 Common WhatsApp API Mistakes Indian Businesses Make \| Code of X<\/title>/); assert.match(html, /og:title/);
   assert.equal((await fetch(base + '/app')).status, 200);
   // contact form
   const c = { name: 'Visitor', email: 'v@example.com', subject: 'Hello', message: 'I need pricing details' };

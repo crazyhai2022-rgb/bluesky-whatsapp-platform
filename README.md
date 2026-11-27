@@ -1,4 +1,4 @@
-# BlueSky Agency: WhatsApp Business & Automation platform
+# Code of X: WhatsApp Business & Automation platform
 
 Multi-project WhatsApp SaaS: shared inbox, template campaigns, automation flows, chatbot + AI replies, orders (Shopify / WooCommerce), team roles, subscriptions with GST invoicing, and a white-label admin panel. Zero npm dependencies: Node 22.13+ (built-in `node:sqlite`) and a vanilla-JS front end.
 
@@ -19,7 +19,7 @@ Environment variables (`.env.example` lists them; export them or use `node --env
 | Variable | Purpose |
 |---|---|
 | `PORT` | HTTP port (default 3000) |
-| `PUBLIC_URL` | Public base URL used for webhook callback URLs and uploaded media links. **Must be https and reachable by Meta in production**, e.g. `https://blueskyagency.site` |
+| `PUBLIC_URL` | Public base URL used for webhook callback URLs and uploaded media links. **Must be https and reachable by Meta in production**, e.g. `https://codeofx.com` |
 | `SESSION_SECRET` | Signs login tokens and derives the key that encrypts stored API credentials (AES-256-GCM). Set a long random value in production. If unset, one is generated into `data/secret.key`. **Losing it makes saved tokens unreadable.** |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Platform admin created on first run |
 | `SEED_DEMO` | `1` (default) adds the demo project and sample data, `0` for a clean production start |
@@ -31,10 +31,10 @@ Environment variables (`.env.example` lists them; export them or use `node --env
 
 | Role | Email | Password |
 |---|---|---|
-| Platform admin | `admin@blueskyagency.site` | `ChangeMe@123` (or `ADMIN_PASSWORD`) |
-| Project owner | `demo@blueskyagency.site` | `Demo@12345` |
-| Agent | `agent@blueskyagency.site` | `Agent@12345` |
-| Viewer | `viewer@blueskyagency.site` | `Viewer@12345` |
+| Platform admin | `admin@codeofx.com` | `ChangeMe@123` (or `ADMIN_PASSWORD`) |
+| Project owner | `demo@codeofx.com` | `Demo@12345` |
+| Agent | `agent@codeofx.com` | `Agent@12345` |
+| Viewer | `viewer@codeofx.com` | `Viewer@12345` |
 
 The **Demo Store** project is on the Growth plan with a *sandbox* WhatsApp connection (token `MOCK_…`): 30 contacts, 6 templates, 3 campaigns, 30 days of message history, flows, chatbot rules, orders. **New Project (empty)** is blank so you can walk through onboarding.
 
@@ -46,7 +46,7 @@ Avatar menu (top right) → **Appearance**: **Light** (default), **Dark**, **Liq
 
 | Address | What it is |
 |---|---|
-| `/` | **Public website** (Home, Features, Pricing, About, Contact, Blog, legal pages), content copied from blueskyagency.site and editable in Admin → Website |
+| `/` | **Public website** (Home, Features, Pricing, About, Contact, Blog, legal pages), content copied from codeofx.com and editable in Admin → Website |
 | `/app#/register` | **Sign-up**: name, email, password (with show/hide eye), WhatsApp number, company, country, state, industry, website, terms. Your **first project is created automatically from the company name** and you land on its dashboard |
 | `/app#/login` | Sign-in |
 | `/app#/…` | The application (dashboard, inbox, admin…) |
@@ -85,7 +85,7 @@ The sidebar follows the ChatMitra layout: a dark green icon rail (click the ☰ 
 
 Old direct links such as `#/flows`, `#/logs`, `#/orders`, `#/shopify`, `#/qr`, `#/settings/ai` still work and land on the right tab.
 
-**Invite & Earn:** every user gets a code (`BSA-XXX-XXXXXX`). A friend who registers through `#/register?ref=CODE` and makes a first successful payment credits the referrer's wallet with 20% of the pre-tax amount (`referral_rate` setting). The wallet is spent at checkout (*Use wallet balance*) and can cover a payment fully or partly.
+**Invite & Earn:** every user gets a code (`COX-XXX-XXXXXX`). A friend who registers through `#/register?ref=CODE` and makes a first successful payment credits the referrer's wallet with 20% of the pre-tax amount (`referral_rate` setting). The wallet is spent at checkout (*Use wallet balance*) and can cover a payment fully or partly.
 
 ### Uploads (logos, media, photos)
 
@@ -116,7 +116,7 @@ Webhook POSTs are rejected unless the `X-Hub-Signature-256` matches your App Sec
 
 ## 5. Test every workflow (about 20 minutes, no external accounts needed)
 
-Sign in as `demo@blueskyagency.site` and open **Demo Store** unless stated.
+Sign in as `demo@codeofx.com` and open **Demo Store** unless stated.
 
 1. **Quick Start / empty project.** Projects → *New Project (empty)* → *Continue Setup*. Dashboard shows 0 of 3 and **no trial banner**.
 2. **Save Cloud API keys + verify.** Settings → WhatsApp Configuration → fill any numbers, Access Token `MOCK_anything` → Save → *Verify connection*. Checklist shows each check; status becomes Connected, topbar shows *API Status: Connected*, Quick Start step 1 ticks.
@@ -128,7 +128,7 @@ Sign in as `demo@blueskyagency.site` and open **Demo Store** unless stated.
 8. **AI bot.** AI Chatbot → AI Bot Settings → key `MOCK_x` → enable → Save. Simulate a message no rule matches: an "(AI test mode)" reply appears. Type `agent` to see hand-off pause the bot.
 9. **Role permissions.** Sign out; sign in as `viewer@…` (cannot add contacts, reply, open Team or Settings) and `agent@…` (inbox, contacts, no Team/Billing). Owner: Team Management → Permissions to override per person.
 10. **Plan limits.** Admin → Plans & Pricing → edit Growth → Contacts limit to the current count → add a contact: blocked with an upgrade message. Restore afterwards.
-11. **Subscription checkout.** *New Project (empty)* → My Subscription → Choose plan → Razorpay (test mode) → Pay → *Simulate successful payment*. Plan activates, usage bars appear, invoice `BSA-…` appears under Invoices (View → Print). Manual transfer: pay → Admin → Payment Gateways → *Mark paid*.
+11. **Subscription checkout.** *New Project (empty)* → My Subscription → Choose plan → Razorpay (test mode) → Pay → *Simulate successful payment*. Plan activates, usage bars appear, invoice `COX-…` appears under Invoices (View → Print). Manual transfer: pay → Admin → Payment Gateways → *Mark paid*.
 12. **Trial only when configured.** No plan shows a trial by default. Admin → Plans → set *Free trial (days)* on a plan, and a "Start N-day free trial" button appears on that plan.
 13. **Tutorial cards.** On any page click *Hide tutorial*, reload (stays hidden), click *Show tutorial*. Admin → Tutorial Videos → change a video link; the page card updates.
 14. **Branding.** Admin → General & Branding → change name, accent colour, upload a logo → Save: sidebar, login page and tab title update immediately.
@@ -166,7 +166,7 @@ test/e2e.test.js     26 API workflow tests
 
 ## 8. Content notes
 * Home-page numbers (10K+ users, 50M+ messages, 99.9% uptime, 6+ years), customer reviews and the dashboard preview numbers were copied from the existing website. Check that you can stand behind them, or edit them in Admin → Website.
-* Blog articles and the website text mentioned "Digitpic", another company's web address and phone number; they were replaced with BlueSky Agency details. Policy pages had an unfilled "Add your official business email" line, now filled with the contact email.
+* Blog articles and the website text mentioned "Digitpic", another company's web address and phone number; they were replaced with Code of X details. Policy pages had an unfilled "Add your official business email" line, now filled with the contact email.
 * The old pricing mentioned "Contact Custom Fields", Google Sheets and Zapier, which this platform does not have, so they are not shown.
 
 ## 9. Logo and colours

@@ -190,7 +190,7 @@ export default function (app) {
     return v ? { prefix: JSON.parse(v).prefix, created_at: JSON.parse(v).created_at } : null;
   };
   app.post('/api/integrations/api-key', inProject, perm('integrations.manage'), (ctx) => {
-    const key = 'bsa_live_' + rand(20);
+    const key = 'cox_live_' + rand(20);
     const hash = crypto.createHash('sha256').update(key).digest('hex');
     q.run(`INSERT INTO project_settings(project_id,key,value) VALUES(?,'api_key',?) ON CONFLICT(project_id,key) DO UPDATE SET value=excluded.value`, ctx.project.id, JSON.stringify({ hash, prefix: key.slice(0, 13) + '…', created_at: now() }));
     return { api_key: key, note: 'Copy this key now. It will not be shown again.' };
@@ -198,7 +198,7 @@ export default function (app) {
   /* send a text through the API key (inside the 24h window) */
   app.post('/api/v1/messages', async (ctx) => {
     const key = (ctx.req.headers.authorization || '').replace(/^Bearer\s+/, '');
-    if (!key.startsWith('bsa_live_')) throw new HttpError(401, 'Missing API key');
+    if (!/^(cox|bsa)_live_/.test(key)) throw new HttpError(401, 'Missing API key');
     const hash = crypto.createHash('sha256').update(key).digest('hex');
     const row = q.all(`SELECT project_id, value FROM project_settings WHERE key='api_key'`).find((r) => safeEq(JSON.parse(r.value).hash, hash));
     if (!row) throw new HttpError(401, 'Invalid API key');

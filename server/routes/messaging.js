@@ -7,7 +7,7 @@ import { queueOut, processQueue, windowOpen, startCampaign, audienceContacts, ru
 
 /* ---------- starter templates (the "Example Template" gallery) ---------- */
 export const EXAMPLES = [
-  { id: 'welcome', industry: 'General', title: 'Welcome message', category: 'UTILITY', name: 'welcome_message', body: 'Hi {{1}}, welcome to {{2}}! Reply to this message any time and our team will help you.', sample_values: ['Priya', 'BlueSky Agency'], buttons: [{ type: 'QUICK_REPLY', text: 'Talk to us' }] },
+  { id: 'welcome', industry: 'General', title: 'Welcome message', category: 'UTILITY', name: 'welcome_message', body: 'Hi {{1}}, welcome to {{2}}! Reply to this message any time and our team will help you.', sample_values: ['Priya', 'Code of X'], buttons: [{ type: 'QUICK_REPLY', text: 'Talk to us' }] },
   { id: 'offer', industry: 'Ecommerce', title: 'Limited-time offer', category: 'MARKETING', name: 'limited_time_offer', header_type: 'IMAGE', body: 'Hi {{1}}, get {{2}}% off on all orders today with code {{3}}. Offer ends tonight.', footer: 'Reply STOP to opt out', sample_values: ['Priya', '20', 'SAVE20'], buttons: [{ type: 'URL', text: 'Shop now', url: 'https://example.com/shop' }] },
   { id: 'order_confirm', industry: 'Ecommerce', title: 'Order confirmation', category: 'UTILITY', name: 'order_confirmation', body: 'Hi {{1}}, your order #{{2}} is confirmed. We will notify you when it ships.', sample_values: ['Priya', '10234'], buttons: [] },
   { id: 'shipping', industry: 'Ecommerce', title: 'Shipping update', category: 'UTILITY', name: 'order_shipped', body: 'Good news {{1}}! Order #{{2}} has shipped. Track it here: {{3}}', sample_values: ['Priya', '10234', 'https://example.com/track/10234'], buttons: [] },

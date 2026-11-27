@@ -3,13 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BlueSky Agency</title>
+  <title>Code of X</title>
   <meta name="description" content="WhatsApp Business &amp; Automation platform">
   <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="/brand/favicon.png">
+  <style>
+    .boot{position:fixed;inset:0;display:grid;place-items:center;background:#fff;z-index:9999}
+    .boot-in{display:flex;flex-direction:column;align-items:center;gap:22px}
+    .boot img{width:132px;height:auto;animation:bootp 1.6s ease-in-out infinite}
+    .boot i{width:34px;height:3px;border-radius:3px;background:#dbe6e3;position:relative;overflow:hidden;width:96px}
+    .boot i::after{content:"";position:absolute;inset:0;width:40%;background:#18b07d;border-radius:3px;animation:bootb 1.1s ease-in-out infinite}
+    @keyframes bootp{50%{transform:scale(1.06);opacity:.85}}
+    @keyframes bootb{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+    @media (prefers-color-scheme:dark){html[data-theme="dark"] .boot,html[data-theme="liquid"] .boot{background:#151514}}
+    html[data-theme="dark"] .boot,html[data-theme="liquid"] .boot{background:#151514}
+    html[data-theme="dark"] .boot img,html[data-theme="liquid"] .boot img{background:#fff;border-radius:18px;padding:10px 14px}
+  </style>
   <script src="/js/theme.js"></script>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root"><div class="boot" role="status" aria-label="Loading"><div class="boot-in"><img src="/brand/logo.png" alt="Code of X"><i></i></div></div></div>
   <noscript>This site needs JavaScript to run.</noscript>
   <script src="/js/entry.js"></script>
 </body>

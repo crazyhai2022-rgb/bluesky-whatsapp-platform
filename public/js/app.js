@@ -54,7 +54,7 @@ function applyBrand() {
 const navMode = () => (window.innerWidth <= 800 ? 'full' : localStorage.getItem('bsa.nav') === 'full' ? 'full' : 'rail');
 const applyNavMode = () => { if (shell?.app) shell.app.dataset.nav = navMode(); };
 window.addEventListener('resize', applyNavMode);
-const brandMark = () => (S.brand.logo_url ? [h('img', { src: S.brand.logo_url, alt: '' }), h('span', { class: 'bname' }, S.brand.name)] : [h('span', { class: 'mark' }, S.brand.name[0].toUpperCase()), h('span', { class: 'bname' }, S.brand.name)]);
+const brandMark = () => ((S.brand.mark_url || S.brand.logo_url) ? [h('img', { class: 'brand-img', src: S.brand.mark_url || S.brand.logo_url, alt: '' }), h('span', { class: 'bname' }, S.brand.name)] : [h('span', { class: 'mark' }, S.brand.name[0].toUpperCase()), h('span', { class: 'bname' }, S.brand.name)]);
 export async function loadBrand() { const { brand } = await get('/api/public/config', { noProject: true, silent401: true }); S.brand = brand; applyBrand(); }
 
 /* ------------------------------------------------------------------ theme picker */
@@ -212,7 +212,7 @@ function renderTopbar() {
 function renderFooter() {
   const b = S.brand;
   mount(shell.foot, h('span', {}, `© ${new Date().getFullYear()} ${b.name}`), (b.footer_links || []).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, l.label)),
-    !b.white_label ? h('span', { class: 'right' }, 'Powered by BlueSky Agency') : null);
+    !b.white_label ? h('span', { class: 'right' }, 'Powered by Code of X') : null);
 }
 
 async function refreshStatus() {
@@ -334,7 +334,7 @@ async function route() {
 const wrapTables = () => document.querySelectorAll('table.t').forEach((t) => { if (!t.parentElement.classList.contains('table-wrap')) { const w = h('div', { class: 'table-wrap' }); t.replaceWith(w); w.append(t); } });
 new MutationObserver(wrapTables).observe(document.body, { childList: true, subtree: true });
 window.addEventListener('hashchange', route);
-loadBrand().catch(() => { S.brand = { name: 'BlueSky Agency', accent_color: '#0b5d52', footer_links: [] }; }).then(route);
+loadBrand().catch(() => { S.brand = { name: 'Code of X', accent_color: '#0b5d52', footer_links: [] }; }).then(route);
 setInterval(() => { if (S.project && store.token && !document.hidden) refreshStatus(); }, 30000);
 export function refreshChrome() { if (shell) { renderSidebar(); renderTopbar(); renderFooter(); } }
 export { logout, switchProject };

@@ -4,35 +4,38 @@ import { now, parseJson, HttpError, monthStart } from './util.js';
 
 /* ---------- platform settings (Admin → General & Branding) ---------- */
 export const SETTING_DEFAULTS = {
-  brand_name: 'BlueSky Agency',
+  brand_name: 'Code of X',
   tagline: 'WhatsApp Business & Automation',
-  logo_url: '/brand/logo.svg',
-  favicon_url: '/brand/logo.svg',
+  logo_url: '/brand/logo.png',             // full logo (website header, sign-in page, invoices)
+  mark_url: '/brand/mark.png',             // square icon (app side menu)
+  favicon_url: '/brand/favicon.png',
+  logo_hide_name: true,                    // the logo already carries the lettering, so the website does not repeat the name next to it
   accent_color: '#0b5d52',
-  support_email: 'support@blueskyagency.site',
+  support_email: 'info@BlueSkyAge.in',      // existing real mailbox; change to your new address in Admin → General & Branding
   support_phone: '',
-  website_url: 'https://blueskyagency.site',
+  website_url: 'https://codeofx.com',
   footer_links: [
-    { label: 'Terms', url: 'https://blueskyagency.site/terms' },
-    { label: 'Privacy', url: 'https://blueskyagency.site/privacy' },
-    { label: 'Help Center', url: 'https://blueskyagency.site/help' },
+    { label: 'Terms', url: 'https://codeofx.com/terms' },
+    { label: 'Privacy', url: 'https://codeofx.com/privacy' },
+    { label: 'Help Center', url: 'https://codeofx.com/help' },
   ],
-  white_label: false, // true = hide "Powered by BlueSky Agency" and platform credits
-  company_name: 'BlueSky Agency',
+  white_label: false, // true = hide "Powered by Code of X" and platform credits
+  company_name: 'Code of X',
   company_address: '',
   tax_enabled: true, tax_label: 'GST', tax_rate: 18, tax_number: '', prices_include_tax: false,
   currency: 'INR',
   // ----- public website (managed in Admin → Website)
   popular_plan: 'professional',             // plan slug that gets the MOST POPULAR badge on the pricing section
   site_enabled: true,                       // false = "/" sends visitors straight to the app sign-in
-  site_primary: '#2f6bff', site_bg: '#030714',
+  site_theme: 'green',                      // green (deep green + mint, default) | dark (charcoal)
+  site_primary: '#0b5d52', site_accent: '#18b07d', site_bg: '',   // empty background = the theme's own
   site_login_label: 'Log in', site_cta_label: 'Get Started',
   contact_email: 'info@BlueSkyAge.in', contact_phone: '+91 9507196648', contact_address: 'Patna, Boring Road,', contact_whatsapp: '919507196648',
   footer_about: 'WhatsApp Business API Platform - Send bulk messages, automate replies, manage team inbox',
-  footer_copyright: '© {year} BlueSky Agency. All rights reserved.', footer_powered: 'Powered by Official WhatsApp Business API',
+  footer_copyright: '© {year} Code of X. All rights reserved.', footer_powered: 'Powered by Official WhatsApp Business API',
   social_facebook: '', social_x: '', social_instagram: '', social_linkedin: '', social_youtube: '',
-  floating_whatsapp: true, floating_message: 'Hi! I want to know more about BlueSky Agency',
-  site_title: 'BlueSky Agency - WhatsApp Business API Platform - Send bulk messages, automate replies, manage team inbox',
+  floating_whatsapp: true, floating_message: 'Hi! I want to know more about Code of X',
+  site_title: 'Code of X - WhatsApp Business API Platform - Send bulk messages, automate replies, manage team inbox',
   site_description: 'Official WhatsApp Business API platform: bulk broadcasts, AI chatbot, team inbox, campaigns and templates.',
   referral_rate: 20, // % of a referred customer's first payment credited to the referrer's wallet
   tech_partner_enabled: false, // flip on (Admin → General) once Meta approves Tech Partner status
@@ -135,7 +138,7 @@ export function referralCode(userId) {
     const u = q.get('SELECT name FROM users WHERE id=?', userId);
     const base = String(u?.name || 'USER').replace(/[^a-z]/gi, '').toUpperCase().slice(0, 3).padEnd(3, 'X');
     for (let i = 0; i < 20; i++) {
-      const code = `BSA-${base}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      const code = `COX-${base}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
       try { q.run('INSERT INTO referral_codes(user_id, code) VALUES(?,?)', userId, code); r = { code }; break; } catch { /* collision, retry */ }
     }
   }

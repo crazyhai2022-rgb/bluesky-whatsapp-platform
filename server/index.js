@@ -14,7 +14,7 @@ import workspace from './routes/workspace.js';
 import messaging from './routes/messaging.js';
 import commerce from './routes/commerce.js';
 import site, { htmlTransform } from './routes/site.js';
-import { seedSite, migratePlans } from './site-seed.js';
+import { seedSite, migratePlans, migrateBrand } from './site-seed.js';
 import { seedBase } from './seed.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,12 +29,13 @@ export function buildServer() {
 // First run: create plans, gateways, tutorials and the admin account (idempotent)
 if (!q.get('SELECT 1 FROM users LIMIT 1')) seedBase();
 migratePlans(); // first-release databases: swap in the website's pricing plans (only if nobody subscribed yet)
+migrateBrand();
 seedSite(); // fills the website pages and blog when empty; never overwrites admin edits
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);
   const server = buildServer();
   startWorkers();
-  server.listen(port, () => console.log(`BlueSky Agency platform running on http://localhost:${port}`));
+  server.listen(port, () => console.log(`Code of X platform running on http://localhost:${port}`));
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
 }

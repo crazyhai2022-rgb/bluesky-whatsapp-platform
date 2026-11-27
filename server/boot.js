@@ -8,7 +8,7 @@ console.log(`[boot] node ${process.version} · NODE_ENV=${process.env.NODE_ENV |
 
 function failSafe(publicMessage, detail) {
   console.error(`[boot] FAILED: ${publicMessage}${detail ? `\n${detail}` : ''}`);
-  const body = `BlueSky Agency could not start.\n\n${publicMessage}\n${process.env.DEBUG_BOOT === '1' && detail ? `\nDetails (DEBUG_BOOT=1):\n${detail}\n` : '\nSee the application log for details (or set DEBUG_BOOT=1 to show them here).\n'}`;
+  const body = `Code of X could not start.\n\n${publicMessage}\n${process.env.DEBUG_BOOT === '1' && detail ? `\nDetails (DEBUG_BOOT=1):\n${detail}\n` : '\nSee the application log for details (or set DEBUG_BOOT=1 to show them here).\n'}`;
   http.createServer((req, res) => { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(body); }).listen(port, () => console.error(`[boot] diagnostic page listening on ${port}`));
 }
 
@@ -21,7 +21,7 @@ if (major < 22 || (major === 22 && minor < 13)) {
     const server = buildServer();
     startWorkers();
     server.on('error', (e) => failSafe('The web server could not listen on its port.', String(e.stack || e)));
-    server.listen(port, () => console.log(`[boot] BlueSky Agency platform listening on ${port}`));
+    server.listen(port, () => console.log(`[boot] Code of X platform listening on ${port}`));
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
   } catch (e) {
     failSafe('The app crashed while starting (often a data folder that does not exist or is not writable: check the DATA_DIR variable).', String(e.stack || e));

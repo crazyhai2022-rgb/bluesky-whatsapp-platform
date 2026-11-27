@@ -45,7 +45,7 @@ export default function (app) {
     const s = getSettings();
     const plans = q.all('SELECT * FROM plans WHERE visible=1 ORDER BY sort_order,id').map(parsePlan);
     return {
-      brand: { name: s.brand_name, tagline: s.tagline, logo_url: s.logo_url, favicon_url: s.favicon_url, accent_color: s.accent_color, support_email: s.support_email, support_phone: s.support_phone, website_url: s.website_url, footer_links: s.footer_links, white_label: s.white_label },
+      brand: { name: s.brand_name, tagline: s.tagline, logo_url: s.logo_url, mark_url: s.mark_url, favicon_url: s.favicon_url, accent_color: s.accent_color, support_email: s.support_email, support_phone: s.support_phone, website_url: s.website_url, footer_links: s.footer_links, white_label: s.white_label },
       plans: plans.map((p) => ({ id: p.id, name: p.name, price_monthly: p.price_monthly })),
     };
   });
@@ -56,7 +56,7 @@ export default function (app) {
     const r = q.run('INSERT INTO projects(owner_id,name,description,default_country_code,created_at) VALUES(?,?,?,?,?)', userId, name, description || null, String(countryCode || '91').replace(/\D/g, '') || '91', now());
     const id = Number(r.lastInsertRowid);
     q.run(`INSERT INTO project_members(project_id,user_id,role,created_at) VALUES(?,?,'owner',?)`, id, userId, now());
-    q.run('INSERT INTO wa_config(project_id,verify_token,updated_at) VALUES(?,?,?)', id, 'bsa_' + rand(12), now());
+    q.run('INSERT INTO wa_config(project_id,verify_token,updated_at) VALUES(?,?,?)', id, 'cox_' + rand(12), now());
     audit(userId, id, 'project.create', { name });
     return id;
   };

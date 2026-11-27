@@ -1,9 +1,9 @@
 {
-  "name": "bluesky-whatsapp-platform",
+  "name": "codeofx-whatsapp-platform",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "BlueSky Agency - WhatsApp Business & Automation platform",
+  "description": "Code of X - WhatsApp Business & Automation platform",
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node server/index.js",

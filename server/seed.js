@@ -8,13 +8,13 @@ import { setPS } from './lib/core.js';
 import { TUTORIAL_PAGES } from './routes/admin.js';
 import { insertPlans } from './site-seed.js';
 
-export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@blueskyagency.site';
+export const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@codeofx.com';
 const PROD = process.env.NODE_ENV === 'production';
 const GENERATED = !process.env.ADMIN_PASSWORD && PROD;
 // Production never uses a well-known password: set ADMIN_PASSWORD, or a random one is generated and printed once.
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || (PROD ? crypto.randomBytes(9).toString('base64url') : 'ChangeMe@123');
-const DEMO = { email: 'demo@blueskyagency.site', password: 'Demo@12345' };
-const AGENT = { email: 'agent@blueskyagency.site', password: 'Agent@12345' };
+const DEMO = { email: 'demo@codeofx.com', password: 'Demo@12345' };
+const AGENT = { email: 'agent@codeofx.com', password: 'Agent@12345' };
 
 /* placeholder tutorial video: replace from Admin → Tutorial Videos */
 const PLACEHOLDER_VIDEO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
@@ -50,7 +50,7 @@ export function seedDemo() {
     const mkUser = (name, email, pw) => Number(q.run('INSERT INTO users(name,email,password_hash,created_at) VALUES(?,?,?,?)', name, email, hashPassword(pw), now()).lastInsertRowid);
     const owner = mkUser('Demo Owner', DEMO.email, DEMO.password);
     const agent = mkUser('Priya Agent', AGENT.email, AGENT.password);
-    const viewer = mkUser('Vikram Viewer', 'viewer@blueskyagency.site', 'Viewer@12345');
+    const viewer = mkUser('Vikram Viewer', 'viewer@codeofx.com', 'Viewer@12345');
 
     const pid = Number(q.run('INSERT INTO projects(owner_id,name,description,created_at) VALUES(?,?,?,?)', owner, 'Demo Store', 'Sample project with test data (sandbox WhatsApp connection)', iso(40 * D)).lastInsertRowid);
     q.run(`INSERT INTO project_members(project_id,user_id,role,created_at) VALUES(?,?,?,?)`, pid, owner, 'owner', now());
@@ -63,11 +63,11 @@ export function seedDemo() {
     const growth = q.get(`SELECT * FROM plans WHERE slug='professional'`);
     q.run('INSERT INTO subscriptions(project_id,plan_id,cycle,status,started_at,ends_at,amount) VALUES(?,?,?,?,?,?,?)', pid, growth.id, 'yearly', 'active', iso(30 * D), iso(-335 * D), 11313.84);
     const payId = Number(q.run(`INSERT INTO payments(project_id,user_id,plan_id,cycle,gateway,mode,subtotal,tax,total,currency,status,provider_payment_id,created_at,paid_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, pid, owner, growth.id, 'yearly', 'razorpay', 'test', 9588, 1725.84, 11313.84, 'INR', 'paid', 'test_seed', iso(30 * D), iso(30 * D)).lastInsertRowid);
-    q.run('INSERT INTO invoices(number,project_id,payment_id,plan_name,cycle,subtotal,tax,total,currency,gateway,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', `BSA-${new Date().getFullYear()}-00001`, pid, payId, 'Professional', 'yearly', 9588, 1725.84, 11313.84, 'INR', 'razorpay', iso(30 * D));
+    q.run('INSERT INTO invoices(number,project_id,payment_id,plan_name,cycle,subtotal,tax,total,currency,gateway,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', `COX-${new Date().getFullYear()}-00001`, pid, payId, 'Professional', 'yearly', 9588, 1725.84, 11313.84, 'INR', 'razorpay', iso(30 * D));
     // second, empty project to test the "setup pending" experience
     const p2 = Number(q.run('INSERT INTO projects(owner_id,name,description,created_at) VALUES(?,?,?,?)', owner, 'New Project (empty)', 'Empty project: use it to walk through onboarding', iso(1 * D)).lastInsertRowid);
     q.run(`INSERT INTO project_members(project_id,user_id,role,created_at) VALUES(?,?,?,?)`, p2, owner, 'owner', now());
-    q.run('INSERT INTO wa_config(project_id,verify_token,updated_at) VALUES(?,?,?)', p2, 'bsa_' + rand(12), now());
+    q.run('INSERT INTO wa_config(project_id,verify_token,updated_at) VALUES(?,?,?)', p2, 'cox_' + rand(12), now());
 
     // groups & contacts
     const groups = ['VIP Customers', 'Newsletter', 'Leads'].map((n) => Number(q.run('INSERT INTO groups_(project_id,name,description,created_at) VALUES(?,?,?,?)', pid, n, null, now()).lastInsertRowid));

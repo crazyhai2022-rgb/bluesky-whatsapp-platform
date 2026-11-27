@@ -7,23 +7,23 @@ Ask your host (copy-paste message below). If the panel only offers Node 18/20, s
 > **Message for hosting support:** "Please enable **Node.js 22 (or newer)** for my account via *Setup Node.js App* (CloudLinux/Passenger), allow a persistent writable folder for a SQLite file, and keep the app running (no idle shutdown). Also confirm outbound HTTPS to graph.facebook.com is allowed and that inbound HTTPS webhooks to my domain are not blocked by a firewall/ModSecurity."
 
 ## 1. cPanel steps
-1. Upload this project to a folder **outside** `public_html`, e.g. `/home/USER/bluesky` (File Manager → upload the zip → Extract, or `git clone` over SSH).
+1. Upload this project to a folder **outside** `public_html`, e.g. `/home/USER/codeofx` (File Manager → upload the zip → Extract, or `git clone` over SSH).
 2. cPanel → **Setup Node.js App** → *Create Application*:
    * Node.js version: **22+**
    * Application mode: **Production**
-   * Application root: `bluesky`
-   * Application URL: your domain (e.g. `blueskyagency.site`)
+   * Application root: `codeofx`
+   * Application URL: your domain (e.g. `codeofx.com`)
    * Application startup file: **`app.cjs`**
 3. Add these **environment variables** in the same screen:
 
 | Name | Value |
 |---|---|
 | `NODE_ENV` | `production` |
-| `PUBLIC_URL` | `https://blueskyagency.site` (your real https domain, no trailing slash) |
+| `PUBLIC_URL` | `https://codeofx.com` (your real https domain, no trailing slash) |
 | `SESSION_SECRET` | a long random string (40+ characters). **Never change it later**, or saved tokens become unreadable |
 | `ADMIN_EMAIL` | your admin login email |
 | `ADMIN_PASSWORD` | a strong password (if you skip it, a random one is printed once in the app log on first start) |
-| `DATA_DIR` | `/home/USER/bluesky-data` (a folder **outside** the app folder and outside `public_html`; create it and make sure it is writable) |
+| `DATA_DIR` | `/home/USER/codeofx-data` (a folder **outside** the app folder and outside `public_html`; create it and make sure it is writable) |
 | `TRUST_PROXY` | `1` |
 | `META_APP_SECRET` | only when Meta Tech Partner is approved |
 
@@ -44,10 +44,10 @@ Payment webhooks (if you go live): `https://yourdomain/webhooks/payments/razorpa
 
 ## 4. Docker / VPS alternative
 ```bash
-docker build -t bluesky .
-docker run -d --name bluesky -p 3000:3000 -v bluesky-data:/data \
+docker build -t codeofx .
+docker run -d --name codeofx -p 3000:3000 -v codeofx-data:/data \
   -e PUBLIC_URL=https://yourdomain -e SESSION_SECRET=change-me-long-random \
-  -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD='StrongPassword!1' -e TRUST_PROXY=1 bluesky
+  -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD='StrongPassword!1' -e TRUST_PROXY=1 codeofx
 ```
 Put nginx/Caddy in front for HTTPS.
 
@@ -66,4 +66,4 @@ Put nginx/Caddy in front for HTTPS.
 * Set `DEBUG_BOOT=1` temporarily to show the real error on the web page, then remove it.
 
 ## 7. Using your own domain for the website
-The public website lives at `/` of the app, so point your domain (e.g. `blueskyagency.site`) at this app and set `PUBLIC_URL` to it. If that domain currently hosts another site (for example a PHP/HTML copy), switch the domain over only after you have checked the new site; you can first use a subdomain such as `app.blueskyagency.site`.
+The public website lives at `/` of the app, so point your domain (e.g. `codeofx.com`) at this app and set `PUBLIC_URL` to it. If that domain currently hosts another site (for example a PHP/HTML copy), switch the domain over only after you have checked the new site; you can first use a subdomain such as `app.codeofx.com`.

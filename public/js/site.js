@@ -40,8 +40,8 @@ function go(url) {
 /* ------------------------------------------------------------------ chrome */
 function logo() {
   const b = SITE.brand, words = b.name.trim().split(/\s+/);
-  return h('a', { class: 's-logo', href: '/', 'aria-label': `${b.name} home` }, b.logo_url ? h('img', { src: b.logo_url, alt: '' }) : h('span', { class: 'mk' }, b.name[0].toUpperCase()),
-    h('span', {}, h('b', {}, words[0]), words.length > 1 ? ` ${words.slice(1).join(' ')}` : ''));
+  return h('a', { class: 's-logo', href: '/', 'aria-label': `${b.name} home` }, b.logo_url ? h('img', { src: b.logo_url, alt: b.hide_name ? b.name : '' }) : h('span', { class: 'mk' }, b.name[0].toUpperCase()),
+    b.hide_name && b.logo_url ? null : h('span', {}, h('b', {}, words[0]), words.length > 1 ? ` ${words.slice(1).join(' ')}` : ''));
 }
 function nav() {
   const path = location.pathname.replace(/\/+$/, '') || '/';
@@ -208,7 +208,8 @@ async function boot() {
   try { SITE = await getJson('/api/public/site'); }
   catch { mount(root, h('div', { class: 'empty-s' }, 'The site is temporarily unavailable. Please try again in a minute.')); return; }
   const s = SITE.site, r = document.documentElement.style;
-  r.setProperty('--sp', s.site_primary || '#2f6bff'); r.setProperty('--sbg', s.site_bg || '#030714');
+  document.documentElement.dataset.site = s.site_theme === 'dark' ? 'dark' : 'green';
+  r.setProperty('--sp', s.site_primary || '#0b5d52'); r.setProperty('--sacc', s.site_accent || '#18b07d'); if (s.site_bg) r.setProperty('--sbg', s.site_bg);
   if (SITE.brand.favicon_url) { let l = document.querySelector('link[rel=icon]'); if (!l) { l = h('link', { rel: 'icon' }); document.head.append(l); } l.href = SITE.brand.favicon_url; }
   view = h('main', { id: 'main' });
   mount(root, nav(), view, footer(), fab());

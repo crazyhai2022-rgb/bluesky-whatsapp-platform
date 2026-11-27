@@ -26,13 +26,14 @@ export default function (app) {
     const b = ctx.body;
     if (b.accent_color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(b.accent_color)) throw badRequest('Accent color must be a hex value like #1f6feb');
     if (b.brand_name !== undefined && !String(b.brand_name).trim()) throw badRequest('Brand name cannot be empty');
-    for (const k of ['logo_url', 'favicon_url', 'website_url']) if (b[k] && !String(b[k]).startsWith('/uploads/') && !isHttpUrl(b[k])) throw badRequest(`${k} must be a valid URL or an uploaded file`);
+    for (const k of ['logo_url', 'mark_url', 'favicon_url', 'website_url']) if (b[k] && !String(b[k]).startsWith('/uploads/') && !isHttpUrl(b[k])) throw badRequest(`${k} must be a valid URL or an uploaded file`);
     if (b.footer_links !== undefined) {
       if (!Array.isArray(b.footer_links)) throw badRequest('footer_links must be a list');
       b.footer_links = b.footer_links.filter((l) => l.label && l.url).map((l) => ({ label: String(l.label).slice(0, 40), url: String(l.url) }));
     }
-    for (const k of ['white_label', 'tax_enabled', 'prices_include_tax', 'tech_partner_enabled', 'site_enabled', 'floating_whatsapp']) if (b[k] !== undefined) b[k] = !!b[k];
-    for (const k of ['site_primary', 'site_bg']) if (b[k] !== undefined && !/^#[0-9a-fA-F]{6}$/.test(b[k])) throw badRequest('Website colours must be hex values like #2f6bff');
+    for (const k of ['white_label', 'tax_enabled', 'prices_include_tax', 'tech_partner_enabled', 'site_enabled', 'floating_whatsapp', 'logo_hide_name']) if (b[k] !== undefined) b[k] = !!b[k];
+    for (const k of ['site_primary', 'site_accent', 'site_bg']) if (b[k] !== undefined && b[k] !== '' && !/^#[0-9a-fA-F]{6}$/.test(b[k])) throw badRequest('Website colours must be hex values like #0b5d52');
+    if (b.site_theme !== undefined && !['green', 'dark'].includes(b.site_theme)) throw badRequest('Website theme must be green or dark');
     for (const k of ['social_facebook', 'social_x', 'social_instagram', 'social_linkedin', 'social_youtube']) if (b[k]) { b[k] = String(b[k]).trim(); if (!isHttpUrl(b[k])) throw badRequest('Social links must start with https://'); }
     if (b.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(b.contact_email)) throw badRequest('Contact email looks invalid');
     if (b.contact_whatsapp !== undefined) { b.contact_whatsapp = String(b.contact_whatsapp).replace(/\D/g, ''); if (b.contact_whatsapp && !/^\d{8,15}$/.test(b.contact_whatsapp)) throw badRequest('WhatsApp number must be 8 to 15 digits with the country code'); }
@@ -237,7 +238,7 @@ export function markPaid(payment, providerPaymentId) {
     }
     const plan = q.get('SELECT name FROM plans WHERE id=?', payment.plan_id);
     const n = q.val('SELECT COUNT(*) FROM invoices') + 1;
-    const number = `BSA-${new Date().getFullYear()}-${String(n).padStart(5, '0')}`;
+    const number = `COX-${new Date().getFullYear()}-${String(n).padStart(5, '0')}`;
     q.run('INSERT INTO invoices(number,project_id,payment_id,plan_name,cycle,subtotal,tax,total,currency,gateway,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', number, payment.project_id, payment.id, plan.name, payment.cycle, payment.subtotal, payment.tax, Math.round((payment.total + (payment.wallet_used || 0)) * 100) / 100, payment.currency, payment.wallet_used > 0 && payment.gateway !== 'wallet' ? `${payment.gateway} + wallet` : payment.gateway, now());
     return number;
   });

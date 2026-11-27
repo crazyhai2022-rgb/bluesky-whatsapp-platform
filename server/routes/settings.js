@@ -58,7 +58,7 @@ export default function (app) {
   }));
 
   app.post('/api/settings/whatsapp/regenerate-verify-token', inProject, perm('settings.manage'), (ctx) => {
-    q.run('UPDATE wa_config SET verify_token=?, webhook_verified_at=NULL WHERE project_id=?', 'bsa_' + rand(12), ctx.project.id);
+    q.run('UPDATE wa_config SET verify_token=?, webhook_verified_at=NULL WHERE project_id=?', 'cox_' + rand(12), ctx.project.id);
     return { whatsapp: waView(ctx.project.id, ctx.project) };
   });
 

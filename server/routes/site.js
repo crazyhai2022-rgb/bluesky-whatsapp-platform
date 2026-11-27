@@ -45,9 +45,9 @@ export function siteSummary() {
   const nav = pages.filter((p) => p.in_nav).sort((a, b) => a.nav_order - b.nav_order).map((p) => ({ label: p.nav_label || p.title, path: p.link }));
   const footer = {};
   for (const g of ['quick', 'resources', 'legal']) footer[g] = pages.filter((p) => p.footer_group === g).sort((a, b) => a.footer_order - b.footer_order).map((p) => ({ label: p.nav_label || p.title, path: p.link }));
-  const pick = ['site_enabled', 'site_primary', 'site_bg', 'site_login_label', 'site_cta_label', 'contact_email', 'contact_phone', 'contact_address', 'contact_whatsapp', 'footer_about', 'footer_copyright', 'footer_powered', 'social_facebook', 'social_x', 'social_instagram', 'social_linkedin', 'social_youtube', 'floating_whatsapp', 'floating_message', 'popular_plan', 'site_title', 'site_description'];
+  const pick = ['site_enabled', 'site_theme', 'site_primary', 'site_accent', 'site_bg', 'site_login_label', 'site_cta_label', 'contact_email', 'contact_phone', 'contact_address', 'contact_whatsapp', 'footer_about', 'footer_copyright', 'footer_powered', 'social_facebook', 'social_x', 'social_instagram', 'social_linkedin', 'social_youtube', 'floating_whatsapp', 'floating_message', 'popular_plan', 'site_title', 'site_description'];
   return {
-    brand: { name: s.brand_name, tagline: s.tagline, logo_url: s.logo_url, favicon_url: s.favicon_url, accent_color: s.accent_color, white_label: s.white_label },
+    brand: { name: s.brand_name, tagline: s.tagline, logo_url: s.logo_url, mark_url: s.mark_url, favicon_url: s.favicon_url, accent_color: s.accent_color, white_label: s.white_label, hide_name: !!s.logo_hide_name },
     site: Object.fromEntries(pick.map((k) => [k, s[k]])),
     nav, footer, currency: s.currency,
     plans: q.all('SELECT * FROM plans WHERE visible=1 ORDER BY sort_order,id').map(parsePlan).map((p) => ({ id: p.id, slug: p.slug, name: p.name, tagline: p.tagline, price_monthly: p.price_monthly, price_quarterly: p.price_quarterly, price_yearly: p.price_yearly, limits: p.limits, features: p.features })),
