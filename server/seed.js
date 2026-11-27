@@ -32,7 +32,7 @@ export function seedBase() {
     ];
     gw.forEach((g, i) => q.run('INSERT INTO gateways(key,name,scope,methods,enabled,mode,sort_order) VALUES(?,?,?,?,0,?,?)', g[0], g[1], g[2], JSON.stringify(g[3]), 'test', i));
     TUTORIAL_PAGES.forEach((p, i) =>
-      q.run('INSERT INTO tutorials(page_key,title,description,youtube_url,language,sort_order,active,created_at) VALUES(?,?,?,?,?,?,1,?)', p.key, `How ${p.label} works`, `A short walkthrough of ${p.label}. (Placeholder video: replace it in Admin → Tutorial Videos.)`, PLACEHOLDER_VIDEO, 'English', i, now()));
+      q.run('INSERT INTO tutorials(page_key,title,description,youtube_url,language,sort_order,active,created_at) VALUES(?,?,?,?,?,?,1,?)', p.key, `How ${p.label} works`, `A short walkthrough of ${p.label}.`, PLACEHOLDER_VIDEO, 'English', i, now()));
   });
   console.log(`[seed] Created admin ${ADMIN_EMAIL}${GENERATED ? `  (generated password, shown once: ${ADMIN_PASSWORD})` : ''}`);
   if ((process.env.SEED_DEMO ?? (PROD ? '0' : '1')) === '1') seedDemo();

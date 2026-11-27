@@ -671,6 +671,7 @@ export function seedSite() {
 
 // One-time rebrand of databases created before the rename (BlueSky Agency -> Code of X). Idempotent.
 function fixLogoPaths() {
+  q.run("UPDATE tutorials SET description=replace(description, ' (Placeholder video: replace it in Admin → Tutorial Videos.)', '') WHERE description LIKE '%Placeholder video%'");
   // v3: stored logo paths from earlier releases point at cached files; move them to the -v2 versions
   for (const k of ['logo', 'mark', 'favicon']) { const r = q.get('SELECT value FROM settings WHERE key=?', k + '_url'); if (r && JSON.parse(r.value || '""') === `/brand/${k}.png`) q.run('UPDATE settings SET value=? WHERE key=?', JSON.stringify(`/brand/${k}-v2.png`), k + '_url'); }
 }
