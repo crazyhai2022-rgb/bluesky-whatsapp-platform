@@ -255,12 +255,13 @@ async function projectsView(el) {
     projects.length ? h('div', { class: 'grid g3' }, projects.map(card)) : h('div', { class: 'card' }, empty({ title: 'No projects yet', text: 'Create your first project, then connect your WhatsApp number.', actions: [btn('Create New Project', { kind: 'primary', icon: 'plus', onClick: () => createProjectDialog(openProject) })] })));
 }
 function createProjectDialog(onCreated) {
-  const name = input({ placeholder: 'e.g. Acme Store' }), desc = textarea({ placeholder: 'Optional notes', style: { minHeight: '60px' } }), cc = input({ value: '91', style: { maxWidth: '100px' } });
-  openModal({ title: 'Create new project', body: h('div', {}, field('Project name', name), field('Description', desc), field('Default country code', cc, { hint: 'Used when contacts are added without a country code (91 = India).' }),
+  const name = input({ placeholder: 'e.g. Acme Store' }), industry = select([['', 'Select category'], ...INDUSTRIES.map((x) => [x, x])], '');
+  openModal({ title: 'Create new project', body: h('div', {}, field('Project name', name), field('What does your company do?', industry),
     h('div', { class: 'notice info' }, icon('info'), 'No trial or plan is applied automatically. After creating the project, follow the Quick Start steps: connect WhatsApp, add templates and contacts, then choose a plan.')),
     actions: [{ label: 'Cancel' }, { label: 'Create project', primary: true, onClick: async () => {
       if (!name.value.trim()) { toast('Enter a project name', 'err'); return false; }
-      const r = await post('/api/projects', { name: name.value, description: desc.value, default_country_code: cc.value }, { noProject: true });
+      if (!industry.value) { toast('Select a category', 'err'); return false; }
+      const r = await post('/api/projects', { name: name.value, industry: industry.value }, { noProject: true });
       toast('Project created', 'ok'); await onCreated(r.project);
     } }] });
 }

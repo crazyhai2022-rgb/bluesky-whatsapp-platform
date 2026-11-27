@@ -156,7 +156,11 @@ export default function (app) {
     const best = q.all(`SELECT id FROM projects WHERE owner_id=?`, ctx.user.id).map((p) => projectPlan(p.id).plan?.limits?.projects ?? lim);
     const allowed = best.length ? Math.max(...best.map((x) => (x < 0 ? Infinity : x ?? Infinity))) : lim ?? Infinity;
     if (!ctx.user.is_admin && owned >= allowed) throw new HttpError(402, `Your plan allows ${allowed} project(s). Upgrade a project's plan to create more.`);
-    const id = tx(() => createProjectFor(ctx.user.id, ctx.body.name.trim(), ctx.body.description, ctx.body.default_country_code));
+    const id = tx(() => {
+      const pid = createProjectFor(ctx.user.id, ctx.body.name.trim(), ctx.body.description, ctx.body.default_country_code);
+      if (ctx.body.industry) setPS(pid, 'business_profile', { company: ctx.body.name.trim(), industry: String(ctx.body.industry).slice(0, 80) });
+      return pid;
+    });
     return { project: projectCard(q.get('SELECT * FROM projects WHERE id=?', id), ctx.user.id) };
   });
 
