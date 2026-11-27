@@ -54,7 +54,11 @@ function applyBrand() {
 const navMode = () => (window.innerWidth <= 800 ? 'full' : localStorage.getItem('bsa.nav') === 'full' ? 'full' : 'rail');
 const applyNavMode = () => { if (shell?.app) shell.app.dataset.nav = navMode(); };
 window.addEventListener('resize', applyNavMode);
-const brandMark = () => ((S.brand.mark_url || S.brand.logo_url) ? [h('img', { class: 'brand-img', src: S.brand.mark_url || S.brand.logo_url, alt: '' }), h('span', { class: 'bname' }, S.brand.name)] : [h('span', { class: 'mark' }, S.brand.name[0].toUpperCase()), h('span', { class: 'bname' }, S.brand.name)]);
+const brandMark = (wide) => {
+  const b = S.brand;
+  if (wide && b.logo_url) return [h('img', { class: 'brand-wide', src: b.logo_url, alt: b.name })];
+  return (b.mark_url || b.logo_url) ? [h('img', { class: 'brand-img', src: b.mark_url || b.logo_url, alt: b.name })] : [h('span', { class: 'mark' }, b.name[0].toUpperCase()), h('span', { class: 'bname' }, b.name)];
+};
 export async function loadBrand() { const { brand } = await get('/api/public/config', { noProject: true, silent401: true }); S.brand = brand; applyBrand(); }
 
 /* ------------------------------------------------------------------ theme picker */
@@ -85,7 +89,7 @@ function authShell(title, subtitle, form, foot) {
   const b = S.brand;
   mount(document.getElementById('root'), h('div', { class: 'auth2' },
     h('aside', { class: 'auth-side' },
-      h('div', { class: 'brandrow' }, h('a', { class: 'b', href: '/', style: { textDecoration: 'none' } }, b.logo_url ? h('img', { src: b.logo_url, alt: '' }) : null, b.name), h('small', {}, 'Official Meta Cloud API')),
+      h('div', { class: 'brandrow' }, h('a', { class: 'b', href: '/', style: { textDecoration: 'none' } }, b.logo_url ? h('img', { class: 'auth-logo', src: b.logo_url, alt: b.name }) : b.name), h('small', {}, 'Official Meta Cloud API')),
       h('div', { class: 'hero-card' }, h('div', { class: 'kicker' }, 'WHATSAPP BUSINESS API'), h('h2', {}, 'Start messaging your customers on WhatsApp'), h('p', {}, 'Create your account, connect your WhatsApp Business number and send your first campaign today.')),
       h('div', { class: 'tiles' }, TILES.map(([ic, t, d]) => h('div', { class: 'tile' }, h('div', { class: 'ti' }, icon(ic, 'sm')), h('div', {}, h('b', {}, t), h('span', {}, d)))))),
     h('main', { class: 'auth-main' }, h('a', { class: 'back', href: '/' }, icon('back', 'sm'), `Back to ${b.name} website`), h('h1', {}, title), h('p', { class: 'sub' }, subtitle), form, foot)));
@@ -201,7 +205,7 @@ function renderTopbar() {
   }
   const phone = S.brand.support_phone;
   mount(shell.topbar,
-    bare ? h('a', { class: 'topbar-brand', href: '#/projects' }, brandMark()) : h('button', { class: 'btn icon ghost menu-btn', 'aria-label': 'Toggle menu', title: 'Expand / collapse menu', onClick: () => { if (window.innerWidth <= 800) shell.sidebar.classList.toggle('open'); else { localStorage.setItem('bsa.nav', navMode() === 'full' ? 'rail' : 'full'); applyNavMode(); } } }, icon('menu')), pdd,
+    bare ? h('a', { class: 'topbar-brand', href: '#/projects' }, brandMark(true)) : h('button', { class: 'btn icon ghost menu-btn', 'aria-label': 'Toggle menu', title: 'Expand / collapse menu', onClick: () => { if (window.innerWidth <= 800) shell.sidebar.classList.toggle('open'); else { localStorage.setItem('bsa.nav', navMode() === 'full' ? 'rail' : 'full'); applyNavMode(); } } }, icon('menu')), pdd,
     S.project && !bare ? h('div', { class: 'chips' }, statusChip('API Status', apiLabel, apiKind, 'info'), statusChip('Conversations', String(st?.unread ?? 0), st?.unread ? 'warn' : '', 'message'), statusChip('Quality', st?.quality || 'N/A', st?.quality === 'GREEN' ? 'ok' : '', 'zap'),
       h('button', { class: 'btn icon ghost', 'aria-label': 'Refresh status', title: 'Refresh status', onClick: refreshStatus }, icon('refresh', 'sm'))) : null,
     h('div', { class: 'right row gap-12' },
