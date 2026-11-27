@@ -8,7 +8,7 @@ export const SETTING_DEFAULTS = {
   tagline: 'WhatsApp Business & Automation',
   logo_url: '/brand/logo-v2.png',             // full logo (website header, sign-in page, invoices)
   mark_url: '/brand/mark-v2.png',             // square icon (app side menu)
-  favicon_url: '/brand/favicon-v2.png',
+  favicon_url: '/brand/favicon-v3.png',
   logo_hide_name: true,                    // the logo already carries the lettering, so the website does not repeat the name next to it
   accent_color: '#0b5d52',
   support_email: 'info@BlueSkyAge.in',      // existing real mailbox; change to your new address in Admin → General & Branding
