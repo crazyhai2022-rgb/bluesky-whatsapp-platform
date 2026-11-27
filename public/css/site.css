@@ -192,3 +192,6 @@ details.q p { margin: 0 0 20px; color: var(--smut); }
 /* paint only what is on screen */
 section.sec, .steps-s, .about, .faq, .s-foot { content-visibility: auto; contain-intrinsic-size: 1px 700px; }
 .card-s, .plan-s { transition: border-color .2s, transform .2s; }
+
+.chip-i img.bi { width: 30px; height: 30px; object-fit: contain; flex: none; }
+.fab img { width: 30px; height: 30px; }

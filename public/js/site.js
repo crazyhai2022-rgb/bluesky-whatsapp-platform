@@ -67,7 +67,7 @@ function footer() {
 }
 function fab() {
   if (!SITE.site.floating_whatsapp || !digits(SITE.site.contact_whatsapp)) return null;
-  return h('a', { class: 'fab', href: waLink(), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Chat on WhatsApp', title: 'Chat on WhatsApp' }, icon('chat'));
+  return h('a', { class: 'fab', href: waLink(), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Chat on WhatsApp', title: 'Chat on WhatsApp' }, h('img', { src: '/brand/int/whatsapp-white.svg', alt: '', width: 30, height: 30 }));
 }
 
 /* ------------------------------------------------------------------ home sections */
@@ -90,7 +90,9 @@ const SECTIONS = {
   },
   stats: (s) => h('section', { class: 'stats', id: s.id || undefined }, h('div', { class: 'wrap' }, h('div', { class: 'grid-s' }, (s.items || []).map((i) => h('div', { class: 'stat' }, h('b', {}, i.value), h('small', {}, i.label)))))),
   integrations(s) {
-    const items = (s.items || []), tile = (n) => h('span', { class: 'chip-i' }, h('i', {}, n[0].toUpperCase()), n);
+    const ICONS = { shopify: 'shopify', woocommerce: 'woocommerce', stripe: 'stripe', razorpay: 'razorpay', webhook: 'webhooks', 'rest api': 'api', api: 'api', whatsapp: 'whatsapp' };
+    const iconFor = (n) => { const k = Object.keys(ICONS).find((x) => n.toLowerCase().includes(x)); return k ? `/brand/int/${ICONS[k]}.svg` : null; };
+    const items = (s.items || []), tile = (n) => { const src = iconFor(n); return h('span', { class: 'chip-i' }, src ? h('img', { class: 'bi', src, alt: '', loading: 'lazy' }) : h('i', {}, n[0].toUpperCase()), n); };
     return h('section', { class: 'integ', id: s.id || undefined }, h('h3', {}, s.title), h('div', { class: 'marquee' }, items.map(tile), items.map(tile)));
   },
   features: (s) => wrapSec('features', s, head(s), h('div', { class: 'grid-s' }, (s.items || []).map((i) => h('div', { class: 'card-s' }, h('div', { class: 'ico' }, icon(i.icon || 'zap')), h('h3', {}, i.title), h('p', {}, i.text))))),
