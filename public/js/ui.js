@@ -58,9 +58,10 @@ export async function copyText(text, label = 'Copied') {
 let toasts;
 export function toast(msg, kind = '') {
   if (!toasts) { toasts = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' }); document.body.append(toasts); }
-  const t = h('div', { class: `toast ${kind}` }, msg);
+  const upgrade = kind === 'err' && /upgrade/i.test(String(msg));
+  const t = h('div', { class: `toast ${kind}` }, msg, upgrade ? h('button', { class: 'toast-act', onClick: () => { location.hash = '#/subscription'; t.remove(); } }, 'Upgrade plan') : null);
   toasts.append(t);
-  setTimeout(() => t.remove(), kind === 'err' ? 7000 : 3500);
+  setTimeout(() => t.remove(), upgrade ? 12000 : kind === 'err' ? 7000 : 3500);
 }
 export function openModal({ title, body, actions = [], size = '', onClose }) {
   const prevFocus = document.activeElement;
