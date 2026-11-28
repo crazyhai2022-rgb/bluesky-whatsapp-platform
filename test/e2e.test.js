@@ -103,8 +103,12 @@ test('WhatsApp config: validation, save, secrets are masked, verify connection, 
   assert.equal(t.body.whatsapp.status, 'connected');
   assert.ok(t.body.checks.some((c) => c.name.includes('Webhook') && !c.ok), 'webhook check reports not verified yet');
   const dash = (await api('GET', '/api/dashboard', P)).body;
-  assert.equal(dash.setup.steps[0].done, true);
-  assert.equal(dash.setup.current, 1);
+  const by = (k) => dash.setup.steps.find((x) => x.key === k);
+  assert.equal(by('credentials').done, true, 'credentials are saved');
+  assert.equal(by('webhook').done, false, 'webhook not verified yet');
+  assert.equal(by('whatsapp').done, true, 'connection verified');
+  assert.equal(dash.setup.steps[dash.setup.current].key, 'webhook');
+  assert.equal(dash.setup.steps.at(-1).key, 'complete'); assert.equal(dash.setup.free, true);
 });
 
 test('webhook: GET verification handshake and signed POST (real, non-mock config)', async () => {
@@ -299,7 +303,7 @@ test('billing: GST math, test-mode checkout activates plan and issues invoice; f
   assert.equal(ok.body.status, 'paid'); assert.match(ok.body.invoice, /^COX-\d{4}-\d{5}$/);
   const after = (await api('GET', '/api/billing/overview', P)).body;
   assert.equal(after.current.plan.name, 'Professional'); assert.equal(after.current.hasSubscription, true);
-  assert.equal((await api('GET', '/api/dashboard', P)).body.setup.steps[2].done, true);
+  { const su = (await api('GET', '/api/dashboard', P)).body.setup; assert.equal(su.steps.find((x) => x.key === 'plan').done, true); assert.equal(su.free, false); }
   const inv = (await api('GET', '/api/billing/invoices', P)).body.invoices;
   assert.equal(inv.length, 1);
   assert.equal((await api('GET', `/api/billing/invoices/${inv[0].id}`, P)).body.invoice.plan_name, 'Professional');
@@ -690,4 +694,21 @@ test('ready-made automations: seeded, a project can copy one into its flows, onl
   await api('PUT', `/api/admin/example-flows/${id}`, { token: tok.admin, body: { ...ok.body.flow, active: false } });
   assert.ok(!(await api('GET', '/api/flows/examples', A)).body.examples.some((x) => x.id === id), 'hidden automations disappear');
   await api('DELETE', `/api/admin/example-flows/${id}`, { token: tok.admin });
+});
+
+test('WhatsApp profile names are picked up for contacts without a name, and never overwrite one you set', async () => {
+  const pid = (await api('GET', '/api/projects', { token: tok.demo })).body.projects.find((x) => /demo/i.test(x.name)).id;
+  const A = { token: tok.demo, project: pid };
+  const phone = '919811100999';
+  const made = await api('POST', '/api/contacts', { ...A, body: { phone } });   // added from Live Chat without a name
+  assert.equal(made.status, 200);
+  const nameOf = async () => (await api('GET', `/api/inbox/conversations/${made.body.id}`, A)).body.contact.name;
+  assert.ok(!(await nameOf()));
+  assert.equal((await api('POST', '/api/inbox/simulate', { ...A, body: { phone, name: 'Ravi Kumar', text: 'hello' } })).status, 200);
+  assert.equal(await nameOf(), 'Ravi Kumar', 'profile name is detected from the first message');
+  await api('POST', '/api/inbox/simulate', { ...A, body: { phone, name: 'Different Name', text: 'hi again' } });
+  assert.equal(await nameOf(), 'Ravi Kumar', 'an existing name is not overwritten');
+  await api('PUT', `/api/inbox/conversations/${made.body.id}`, { ...A, body: { name: 'Ravi (Delhi)' } });
+  assert.equal(await nameOf(), 'Ravi (Delhi)', 'agents can edit the name');
+  assert.equal((await api('POST', '/api/contacts', { ...A, body: { phone } })).status, 409, 'duplicate numbers are refused');
 });

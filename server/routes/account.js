@@ -19,24 +19,31 @@ export function projectCard(p, userId) {
   return { id: p.id, name: p.name, description: p.description, status: p.status, created_at: p.created_at, role: m?.role, setup };
 }
 
-/** The 3 onboarding steps shown in Quick Start. */
+/** The onboarding steps shown in Quick Start: WhatsApp API in four small steps, content, payment, then "setup complete". */
 export function setupProgress(pid) {
   const wa = getWa(pid);
-  const step1 = !!wa && wa.status === 'connected';
+  const has = (v) => !!String(v || '').trim();
+  const creds = !!wa && has(wa.app_id) && has(wa.app_secret) && has(wa.access_token) && has(wa.business_account_id) && has(wa.phone_number_id);
+  const webhook = !!wa?.webhook_verified_at;
+  const connected = !!wa && wa.status === 'connected';
+  const tested = q.val(`SELECT COUNT(*) FROM messages WHERE project_id=? AND direction='out' AND status IN ('sent','delivered','read')`, pid) > 0;
   const tpl = q.val('SELECT COUNT(*) FROM templates WHERE project_id=?', pid);
   const ct = q.val('SELECT COUNT(*) FROM contacts WHERE project_id=?', pid);
   const au = q.val('SELECT COUNT(*) FROM flows WHERE project_id=?', pid) + q.val('SELECT COUNT(*) FROM chatbot_rules WHERE project_id=?', pid);
-  const { hasSubscription } = projectPlan(pid);
+  const { plan, hasSubscription } = projectPlan(pid);
   const steps = [
-    { key: 'whatsapp', title: 'WhatsApp Cloud API / Account setup', done: step1, route: '/settings/whatsapp',
-      hint: 'Add your Facebook Developer credentials and verify the webhook.' },
-    { key: 'content', title: 'Templates, contacts & automation', done: tpl > 0 && ct > 0 && au > 0, route: tpl === 0 ? '/templates' : ct === 0 ? '/contacts' : '/flows',
+    { key: 'credentials', title: 'Add WhatsApp API credentials', short: 'Credentials', done: creds, route: '/settings/whatsapp', hint: 'Enter your App ID, App Secret, Access Token, Messaging Account ID and Phone Number ID, then press Save.' },
+    { key: 'webhook', title: 'Connect the webhook', short: 'Webhook', done: webhook, route: '/settings/whatsapp', hint: 'Paste the Callback URL and Verify Token in Meta, press Verify, and subscribe to the “messages” field.' },
+    { key: 'whatsapp', title: 'Verify the connection', short: 'Verify', done: connected, route: '/settings/whatsapp', hint: 'Press “Verify connection” until every check is green.' },
+    { key: 'test', title: 'Send your first test message', short: 'Test message', done: tested, route: '/inbox', hint: 'Reply to a chat in Live Chat, or use “Send test message” in WhatsApp settings.' },
+    { key: 'content', title: 'Templates, contacts & automation', short: 'Content', done: tpl > 0 && ct > 0 && au > 0, route: tpl === 0 ? '/templates' : ct === 0 ? '/contacts' : '/flows',
       hint: `${tpl} template(s), ${ct} contact(s), ${au} automation(s) so far.`, partial: { templates: tpl > 0, contacts: ct > 0, automation: au > 0 } },
-    { key: 'plan', title: 'Plan & payment setup', done: hasSubscription, route: '/subscription', hint: 'Choose a plan and complete checkout.' },
+    { key: 'plan', title: 'Plan & payment setup', short: 'Payment', done: hasSubscription, route: '/subscription', hint: 'Choose a plan and complete checkout.' },
   ];
+  steps.push({ key: 'complete', title: 'Setup complete', short: 'Done', done: steps.every((s) => s.done), route: '/dashboard', hint: 'Finish the steps above and your account is ready to go.' });
   const doneCount = steps.filter((s) => s.done).length;
   const current = steps.findIndex((s) => !s.done);
-  return { steps, done: doneCount, total: steps.length, percent: Math.round((doneCount / steps.length) * 100), current: current === -1 ? null : current, complete: doneCount === steps.length };
+  return { steps, done: doneCount, total: steps.length, percent: Math.round((doneCount / steps.length) * 100), current: current === -1 ? null : current, complete: steps[steps.length - 1].done, free: !hasSubscription, plan_name: plan?.name || null };
 }
 
 export default function (app) {

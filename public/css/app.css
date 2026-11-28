@@ -616,3 +616,15 @@ table.t td { padding: 12px 16px; }
 .camp-empty { display: grid; justify-items: center; gap: 6px; padding: 54px 16px; } .camp-empty-ic { width: 64px; height: 64px; color: var(--muted); } .camp-empty-ic svg { width: 100%; height: 100%; } .camp-empty b { font-size: 20px; color: var(--muted); }
 .camp-foot { display: flex; align-items: center; gap: 18px; padding: 14px 20px; border-top: 1px solid var(--line-soft); } .camp-foot .row:last-child { margin-left: auto; } .camp-rows { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); } .camp-rows select { width: 84px; }
 .camp-table { min-width: 100%; }
+
+/* Quick Start: compact stepper, gold upgrade pill, congratulations card */
+.btn-gold { display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer; padding: 5px 13px; font: inherit; font-size: 12.5px; font-weight: 800; letter-spacing: .01em; color: #4a3200; border-radius: 999px; background: linear-gradient(135deg, #fbe28a, #e8b02f 55%, #d99a12); box-shadow: 0 2px 10px rgba(226, 170, 40, .5), inset 0 1px 0 rgba(255, 255, 255, .6); white-space: nowrap; }
+.btn-gold:hover { filter: brightness(1.06); transform: translateY(-1px); } .btn-gold svg { width: 14px; height: 14px; }
+.steps.compact .step { padding: 0 2px; } .steps.compact .step b { font-size: 12px; line-height: 1.25; } .steps.compact .step .dot { width: 30px; height: 30px; }
+.check-list > .locked { opacity: .65; }
+.congrats { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface) 60%); }
+.cg-top { display: flex; gap: 16px; align-items: center; } .cg-top h2 { margin: 0 0 4px; } .cg-badge { width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; font-size: 32px; background: var(--accent-soft); flex: none; }
+.cg-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; } .cg-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 13px; font-weight: 600; } .cg-chip svg { width: 14px; height: 14px; }
+@media (max-width: 800px) { .steps.compact { flex-wrap: wrap; flex-direction: row; gap: 10px; } .steps.compact .step { flex: 0 0 30%; flex-direction: column; text-align: center; } .steps.compact .step::before { display: none; } .cg-top { flex-direction: column; align-items: flex-start; } }
+
+.conv-fbtn.add { background: var(--accent-soft); color: var(--accent); border: 1.5px solid var(--accent); }

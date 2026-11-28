@@ -57,7 +57,7 @@ export default async function render({ el, onCleanup }) {
       ['mine', 'unassigned'].includes(st.filter) ? h('button', { type: 'button', class: 'cpill on', onClick: () => { st.filter = 'all'; drawPills(); loadList(); } }, st.filter === 'mine' ? 'Mine ×' : 'Unassigned ×') : null);
     filterBtn.classList.toggle('on', ['mine', 'unassigned'].includes(st.filter));
   }
-  mount(listBox, h('div', { class: 'conv-top' }, h('div', { class: 'conv-search' }, icon('search', 'sm'), searchIn), filterBtn, menu),
+  mount(listBox, h('div', { class: 'conv-top' }, h('div', { class: 'conv-search' }, icon('search', 'sm'), searchIn), can('contacts.manage') ? h('button', { type: 'button', class: 'conv-fbtn add', 'aria-label': 'Add contact / new chat', title: 'Add contact / new chat', onClick: newChat }, icon('userplus')) : null, filterBtn, menu),
     h('div', { class: 'conv-bar' }, pillBox, simSlot, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: loadList })), rowsBox);
   drawPills();
   function drawList() {
@@ -69,6 +69,28 @@ export default async function render({ el, onCleanup }) {
     const sim = S.status?.test_mode && can('inbox.reply');
     const act = simSlot;
     if (sim && act && !act.querySelector('[data-sim]')) { const b = btn('Simulate customer message', { icon: 'chat', onClick: simulate }); b.dataset.sim = '1'; act.append(b); }
+  }
+  const CODES = [['91', 'India +91'], ['1', 'USA / Canada +1'], ['44', 'UK +44'], ['971', 'UAE +971'], ['966', 'Saudi Arabia +966'], ['65', 'Singapore +65'], ['61', 'Australia +61'], ['880', 'Bangladesh +880'], ['977', 'Nepal +977'], ['94', 'Sri Lanka +94'], ['92', 'Pakistan +92']];
+  function newChat() {
+    const cc = select(CODES, String(S.project?.default_country_code || '91'), { 'aria-label': 'Country code', style: { maxWidth: '150px' } });
+    const num = input({ inputmode: 'tel', placeholder: 'WhatsApp number', autocomplete: 'off' }), nm = input({ placeholder: 'Name (optional)', autocomplete: 'off' });
+    num.addEventListener('input', () => { num.value = num.value.replace(/[^\d\s-]/g, ''); });
+    openModal({ title: 'Add contact', body: h('div', {}, field('Name', nm, { hint: 'Leave empty: the WhatsApp profile name is picked up automatically once they message you.' }), field('WhatsApp number', h('div', { class: 'row', style: { gap: '8px' } }, cc, num)),
+        notice('info', 'Adds the person to your Contacts and opens a chat. If they have not written to you in the last 24 hours, start with an approved template.')),
+      actions: [{ label: 'Cancel' }, { label: 'Add & open chat', primary: true, onClick: async () => {
+        const digits = num.value.replace(/\D/g, '');
+        if (digits.length < 6) { toast('Enter a valid WhatsApp number', 'err'); return false; }
+        const full = `${cc.value}${digits.replace(/^0+/, '')}`;
+        let id;
+        try { id = (await post('/api/contacts', { name: nm.value.trim() || undefined, phone: full })).id; toast('Contact added', 'ok'); }
+        catch (e) {
+          if (e.status !== 409) throw e;
+          const f = await get(`/api/contacts?search=${encodeURIComponent(full)}&limit=1`).catch(() => null);
+          id = f?.contacts?.[0]?.id; if (!id) throw e; toast('This number is already in your contacts. Opening the chat.', 'ok');
+        }
+        await loadList(); await open(id);
+      } }] });
+    setTimeout(() => num.focus(), 60);
   }
   function simulate() {
     const phone = input({ value: st.data?.contact.phone || '919812345678' }), name = input({ placeholder: 'Customer name (optional)' }), text = textarea({ placeholder: 'e.g. What is the price?  (try: hello, price, hours, STOP)' });
@@ -171,13 +193,14 @@ export default async function render({ el, onCleanup }) {
     drawTags();
     const tagIn = input({ placeholder: 'Add tag and press Enter', onKeydown: (e) => { if (e.key === 'Enter' && tagIn.value.trim()) { tags.push(tagIn.value.trim()); tagIn.value = ''; drawTags(); } } });
     const notes = textarea({ value: contact.notes || '', placeholder: 'Internal notes' });
+    const nameIn = input({ value: contact.name || '', placeholder: 'Add a name (WhatsApp profile name appears here once they message you)', disabled: !can('inbox.reply'), 'aria-label': 'Contact name' });
     const assign = select([['', 'Unassigned'], ...agents.map((a) => [a.id, a.name])], contact.assigned_to ?? '', { 'aria-label': 'Assign to', disabled: !can('inbox.reply'), onChange: async () => { await put(`/api/inbox/conversations/${contact.id}`, { assigned_to: assign.value ? +assign.value : null }); toast('Assigned', 'ok'); loadList(); } });
     const update = async (patch, msg) => { await put(`/api/inbox/conversations/${contact.id}`, patch); toast(msg, 'ok'); await open(contact.id); loadList(); };
     mount(infoBox, h('div', { class: 'card-b col', style: { alignItems: 'center', textAlign: 'center', borderBottom: '1px solid var(--line)' } }, avatar(contact, 'lg'), h('b', {}, contact.name || '(no name)'), h('span', { class: 'muted' }, contact.phone),
       h('div', { class: 'row' }, btn(contact.blocked ? 'Unblock' : 'Block', { size: 'sm', kind: 'danger', icon: 'x', disabled: !can('inbox.reply'), onClick: () => update({ blocked: !contact.blocked }, contact.blocked ? 'Unblocked' : 'Blocked') }),
         btn(contact.bot_paused ? 'Resume bot' : 'Pause bot', { size: 'sm', icon: 'bot', disabled: !can('inbox.reply'), onClick: () => update({ bot_paused: !contact.bot_paused }, contact.bot_paused ? 'Bot resumed' : 'Bot paused for this contact') }))),
-      h('div', { class: 'card-b' }, field('Assigned to', assign), h('div', { class: 'field' }, h('label', {}, 'Tags'), tagBox, can('inbox.reply') ? tagIn : null), field('Notes', notes),
-        can('inbox.reply') ? btn('Save', { kind: 'primary', onClick: async () => { await put(`/api/inbox/conversations/${contact.id}`, { tags, notes: notes.value }); toast('Saved', 'ok'); loadList(); } }) : null),
+      h('div', { class: 'card-b' }, field('Name', nameIn), field('Assigned to', assign), h('div', { class: 'field' }, h('label', {}, 'Tags'), tagBox, can('inbox.reply') ? tagIn : null), field('Notes', notes),
+        can('inbox.reply') ? btn('Save', { kind: 'primary', onClick: async () => { await put(`/api/inbox/conversations/${contact.id}`, { tags, notes: notes.value, name: nameIn.value.trim() || null }); toast('Saved', 'ok'); await open(contact.id); loadList(); } }) : null),
       h('div', { class: 'card-b', style: { borderTop: '1px solid var(--line)' } }, h('h3', { style: { marginBottom: '8px' } }, 'Details'), h('dl', { class: 'kv' }, h('dt', {}, 'City'), h('dd', {}, contact.city || '—'), h('dt', {}, 'Email'), h('dd', {}, contact.email || '—'), h('dt', {}, 'Source'), h('dd', {}, cap(contact.source)), h('dt', {}, 'Broadcasts'), h('dd', {}, contact.subscribed ? 'Subscribed' : 'Unsubscribed'))),
       h('div', { class: 'card-b', style: { borderTop: '1px solid var(--line)' } }, h('h3', { style: { marginBottom: '8px' } }, 'Order history'),
         orders.length ? orders.map((o) => h('div', { class: 'small', style: { marginBottom: '8px' } }, h('b', {}, `₹${o.total}`), ' · ', cap(o.status), h('div', { class: 'muted' }, o.items.map((i) => i.name).join(', '), ' · ', fmtDate(o.created_at)))) : h('span', { class: 'muted small' }, 'No orders yet')));
