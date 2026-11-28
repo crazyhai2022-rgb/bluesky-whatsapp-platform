@@ -1,30 +1,71 @@
 import { get, post, del } from '../api.js';
-import { can, navigate } from '../state.js';
-import { h, mount, icon, btn, input, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, notice, fmtDateTime, num, check, pills } from '../ui.js';
+import { can, navigate, hooks } from '../state.js';
+import { h, mount, icon, btn, input, select, field, pageHead, tutorialParts, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, notice, fmtDateTime, num, check, pills } from '../ui.js';
 import { waPreview } from './templates.js';
 
 const VAR_SOURCES = [['name', 'Contact name'], ['first_name', 'First name'], ['phone', 'Phone number'], ['city', 'City'], ['text', 'Fixed text…']];
 
-export default async function render({ el }) {
-  const box = h('div');
-  mount(el, pageHead({ title: 'Campaign Manager', subtitle: 'Send an approved template to a group or tagged audience, now or on a schedule.', tutorial: 'campaigns',
-    actions: can('campaigns.manage') ? [btn('Create Campaign', { kind: 'primary', icon: 'plus', onClick: () => create(load) })] : [] }), box);
+export default async function render({ el, onCleanup }) {
+  const st = { tab: 'all', page: 0, size: Number(localStorage.getItem('bsa.camp.rows')) || 10 };
+  const tut = tutorialParts('campaigns'), box = h('div');
+  tut.showBtn.classList.add('topbar-tut'); hooks.topExtra = tut.showBtn; hooks.refreshStatus();
+  onCleanup?.(() => { clearTimeout(box.t); hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
+  mount(el, tut.card, box);
+  let all = [];
+  const isShopify = (c) => (c.audience?.tags || []).some((t) => /shopify/i.test(t)) || /shopify/i.test(c.name);
   async function load() {
-    mount(box, loading());
     const { campaigns } = await get('/api/campaigns');
+    all = campaigns;
     const pend = sessionStorage.getItem('bsa.tpl'), aud = sessionStorage.getItem('bsa.audience');
     if ((pend || aud) && can('campaigns.manage')) { sessionStorage.removeItem('bsa.tpl'); sessionStorage.removeItem('bsa.audience'); create(load, { template_id: pend, contact_ids: aud }); }
-    const running = campaigns.some((c) => ['running', 'scheduled'].includes(c.status));
-    mount(box, h('div', { class: 'row mb', style: { justifyContent: 'space-between', alignItems: 'stretch' } }, h('div', { class: 'card stat', style: { minWidth: '220px' } }, h('div', { class: 'l' }, icon('send', 'sm'), 'Total Campaigns'), h('div', { class: 'n' }, num(campaigns.length))), btn('Refresh', { kind: 'primary', icon: 'refresh', onClick: load })), h('div', { class: 'card' }, campaigns.length ? h('div', { class: 'table-wrap' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Campaign', 'Template', 'Status', 'Audience', 'Sent', 'Delivered', 'Read', 'Failed', 'When', ''].map((x) => h('th', {}, x)))),
-      h('tbody', {}, campaigns.map((c) => h('tr', {}, h('td', {}, h('a', { href: '#', onClick: (e) => { e.preventDefault(); details(c.id, load); } }, c.name)), h('td', { class: 'mono' }, c.template_name), h('td', {}, statusBadge(c.status)), h('td', {}, num(c.total)),
-        h('td', {}, num(c.stats.sent)), h('td', {}, num(c.stats.delivered)), h('td', {}, num(c.stats.read)), h('td', {}, c.stats.failed ? h('span', { style: { color: 'var(--bad)' } }, c.stats.failed) : 0),
-        h('td', { class: 'muted nowrap' }, c.status === 'scheduled' ? `Scheduled ${fmtDateTime(c.scheduled_at)}` : fmtDateTime(c.started_at || c.created_at)),
-        h('td', {}, h('div', { class: 'row' }, btn('Details', { size: 'sm', onClick: () => details(c.id, load) }), can('campaigns.manage') && ['scheduled', 'running', 'draft'].includes(c.status) ? btn('Cancel', { size: 'sm', kind: 'danger', onClick: async () => { if (await confirmDialog({ title: 'Cancel campaign', message: 'Queued messages that have not been sent will be stopped.', confirmLabel: 'Cancel campaign', danger: true })) { await post(`/api/campaigns/${c.id}/cancel`); load(); } } }) : null,
-          can('campaigns.manage') && !['running'].includes(c.status) ? btn('', { icon: 'trash', kind: 'icon ghost', size: 'sm', aria: `Delete ${c.name}`, onClick: async () => { if (await confirmDialog({ title: 'Delete campaign', message: `Delete "${c.name}"? Message logs are kept.`, confirmLabel: 'Delete', danger: true })) { await del(`/api/campaigns/${c.id}`); load(); } } }) : null))))))) :
-      empty({ title: 'No campaigns yet', text: 'You need an approved template first. Then pick your audience and send.', actions: can('campaigns.manage') ? [btn('Create Campaign', { kind: 'primary', onClick: () => create(load) })] : [] })));
-    if (running) { clearTimeout(box.t); box.t = setTimeout(() => { if (document.body.contains(box)) load(); }, 4000); }
+    draw();
+    clearTimeout(box.t);
+    if (all.some((c) => ['running', 'scheduled'].includes(c.status))) box.t = setTimeout(() => { if (document.body.contains(box)) load(); }, 4000);
+  }
+  function draw() {
+    const list = st.tab === 'shopify' ? all.filter(isShopify) : all;
+    const pages = Math.max(1, Math.ceil(list.length / st.size)); st.page = Math.min(st.page, pages - 1);
+    const rows = list.slice(st.page * st.size, st.page * st.size + st.size);
+    const from = list.length ? st.page * st.size + 1 : 0, to = Math.min(list.length, (st.page + 1) * st.size);
+    const tabBtn = (k, l) => h('button', { type: 'button', class: `camp-tab${st.tab === k ? ' on' : ''}`, onClick: () => { st.tab = k; st.page = 0; draw(); } }, l);
+    const cols = [['Campaign Name', 240], ['Template Name', 220], ['Created Date', 170], ['Scheduled Date', 170], ['Total Audience', 140], ['Status', 130], ['Action', 200]];
+    const table = h('table', { class: 't camp-table' }, h('thead', {}, h('tr', {}, cols.map(([l]) => h('th', {}, l)))),
+      h('tbody', {}, rows.map((c) => h('tr', {}, h('td', {}, h('a', { href: '#', onClick: (e) => { e.preventDefault(); details(c.id, load); } }, c.name)), h('td', { class: 'mono' }, c.template_name), h('td', { class: 'muted nowrap' }, fmtDateTime(c.created_at)),
+        h('td', { class: 'muted nowrap' }, c.scheduled_at ? fmtDateTime(c.scheduled_at) : '—'), h('td', {}, num(c.total)), h('td', {}, statusBadge(c.status)),
+        h('td', {}, h('div', { class: 'row' }, btn('Details', { size: 'sm', onClick: () => details(c.id, load) }),
+          can('campaigns.manage') && ['scheduled', 'running', 'draft'].includes(c.status) ? btn('Cancel', { size: 'sm', kind: 'danger', onClick: async () => { if (await confirmDialog({ title: 'Cancel campaign', message: 'Queued messages that have not been sent yet will be cancelled. Messages already sent stay as they are.', confirmLabel: 'Cancel campaign', danger: true })) { await post(`/api/campaigns/${c.id}/cancel`); toast('Campaign cancelled', 'ok'); load(); } } }) : null,
+          can('campaigns.manage') && c.status !== 'running' ? btn('', { icon: 'trash', kind: 'icon ghost', size: 'sm', aria: `Delete ${c.name}`, onClick: async () => { if (await confirmDialog({ title: 'Delete campaign', message: `Delete "${c.name}"? Message logs are kept.`, confirmLabel: 'Delete', danger: true })) { await del(`/api/campaigns/${c.id}`); toast('Campaign deleted', 'ok'); load(); } } }) : null))))));
+    resizable(table, 'campaigns', cols.map(([, w]) => w));
+    const sizeSel = select([10, 25, 50, 100].map((n) => [String(n), String(n)]), String(st.size), { 'aria-label': 'Rows per page', onChange: (e) => { st.size = Number(e.target.value); localStorage.setItem('bsa.camp.rows', st.size); st.page = 0; draw(); } });
+    mount(box, h('div', { class: 'camp-top' }, h('div', { class: 'camp-tabs' }, tabBtn('all', 'All Campaigns'), tabBtn('shopify', 'Shopify Campaigns')),
+        can('campaigns.manage') ? btn('Create Campaign', { kind: 'primary', onClick: () => create(load) }) : null),
+      h('div', { class: 'camp-stat-row' }, h('div', { class: 'camp-stat' }, h('span', { class: 'camp-ic' }, icon('megaphone')), h('div', {}, h('div', { class: 'muted' }, st.tab === 'shopify' ? 'Shopify Campaigns' : 'Total Campaigns'), h('b', {}, num(list.length)))),
+        btn('Refresh', { kind: 'primary', onClick: load })),
+      h('div', { class: 'camp-card' }, h('div', { class: 'camp-hint' }, icon('grip', 'sm'), 'Drag column edges to resize • widths are saved automatically'),
+        list.length ? h('div', { class: 'table-wrap' }, table) : h('div', { class: 'camp-empty' }, h('div', { class: 'camp-empty-ic' }, icon('inbox')), h('b', {}, st.tab === 'shopify' ? 'No Shopify campaigns yet' : 'No campaigns yet'),
+          h('span', { class: 'muted' }, st.tab === 'shopify' ? 'Tag your Shopify customers with “shopify” and create a campaign for them.' : 'Create your first campaign to get started')),
+        h('div', { class: 'camp-foot' }, h('label', { class: 'camp-rows' }, 'Rows per page:', sizeSel), h('span', { class: 'muted' }, `${from}–${to} of ${list.length}`),
+          h('div', { class: 'row', style: { gap: '6px' } }, btn('', { icon: 'back', kind: 'icon', aria: 'Previous page', disabled: st.page === 0, onClick: () => { st.page--; draw(); } }), btn('', { icon: 'chevronr', kind: 'icon', aria: 'Next page', disabled: st.page >= pages - 1, onClick: () => { st.page++; draw(); } })))));
   }
   await load();
+}
+
+/** Drag a column edge to resize; the widths are remembered per browser. */
+function resizable(table, key, defaults) {
+  let saved; try { saved = JSON.parse(localStorage.getItem(`bsa.cols.${key}`) || 'null'); } catch { saved = null; }
+  const widths = Array.isArray(saved) && saved.length === defaults.length ? saved : [...defaults];
+  const colgroup = h('colgroup', {}, widths.map((w) => h('col', { style: { width: `${w}px` } })));
+  const apply = () => { table.style.width = `${widths.reduce((a, b) => a + b, 0)}px`; widths.forEach((w, i) => { colgroup.children[i].style.width = `${w}px`; }); };
+  table.prepend(colgroup); table.style.tableLayout = 'fixed'; apply();
+  [...table.querySelectorAll('th')].forEach((th, i) => {
+    const grip = h('span', { class: 'col-rs', title: 'Drag to resize' }); th.append(grip);
+    grip.addEventListener('mousedown', (e) => {
+      e.preventDefault(); const x0 = e.clientX, w0 = widths[i];
+      const move = (ev) => { widths[i] = Math.max(90, w0 + ev.clientX - x0); apply(); };
+      const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); document.body.classList.remove('col-resizing'); localStorage.setItem(`bsa.cols.${key}`, JSON.stringify(widths)); };
+      document.body.classList.add('col-resizing'); document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    });
+  });
 }
 
 async function details(id, reload) {

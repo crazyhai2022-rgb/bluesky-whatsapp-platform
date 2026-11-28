@@ -603,3 +603,16 @@ table.t td { padding: 12px 16px; }
 .example.off { opacity: .6; } .ex-tile .wa-body { display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical; overflow: hidden; } .ex-tile .wa-preview img { max-height: 190px; }
 
 .ex-tile { text-align: left; } .ex-tile .wa-btn { text-align: center; }
+
+/* campaigns list (tabs, stat card, resizable table, pagination) */
+.camp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.camp-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); } .camp-tab { border: 0; background: none; padding: 14px 22px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; } .camp-tab:hover { color: var(--ink); } .camp-tab.on { color: var(--accent); border-bottom-color: var(--accent); }
+.camp-stat-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.camp-stat { display: flex; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; padding: 18px 26px; min-width: 260px; box-shadow: 0 1px 3px rgba(8,70,62,.06); } .camp-ic { width: 52px; height: 52px; display: grid; place-items: center; color: var(--accent); } .camp-ic svg { width: 46px; height: 46px; } .camp-stat b { display: block; font-size: 26px; line-height: 1.1; color: var(--title, var(--ink)); }
+.camp-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(8,70,62,.06); }
+.camp-hint { display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 13.5px; color: var(--accent); background: var(--bg-soft, transparent); border-bottom: 1px solid var(--line-soft); }
+.camp-table { margin: 0; border-collapse: separate; border-spacing: 0; } .camp-table th { position: relative; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .camp-table td { overflow: hidden; text-overflow: ellipsis; }
+.col-rs { position: absolute; right: 0; top: 20%; height: 60%; width: 8px; cursor: col-resize; border-right: 2px solid rgba(255,255,255,.28); } .col-rs:hover { border-right-color: #fff; } body.col-resizing { cursor: col-resize; user-select: none; }
+.camp-empty { display: grid; justify-items: center; gap: 6px; padding: 54px 16px; } .camp-empty-ic { width: 64px; height: 64px; color: var(--muted); } .camp-empty-ic svg { width: 100%; height: 100%; } .camp-empty b { font-size: 20px; color: var(--muted); }
+.camp-foot { display: flex; align-items: center; gap: 18px; padding: 14px 20px; border-top: 1px solid var(--line-soft); } .camp-foot .row:last-child { margin-left: auto; } .camp-rows { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); } .camp-rows select { width: 84px; }
+.camp-table { min-width: 100%; }
