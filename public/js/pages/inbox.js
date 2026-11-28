@@ -28,14 +28,25 @@ export default async function render({ el, onCleanup }) {
     const r = await get(`/api/inbox/conversations?filter=${st.filter}&search=${encodeURIComponent(st.search)}`);
     st.convs = r.conversations; drawList(); hooks.refreshStatus();
   }
+  // the search box, filters and refresh button are built ONCE so polling never steals focus or resets scrolling
+  const searchIn = input({ placeholder: 'Search by Name and Mobile', value: st.search, 'aria-label': 'Search conversations', onInput: debounce(() => { st.search = searchIn.value; loadList(); }, 300) });
+  const pillBox = h('div', { class: 'conv-pills' }), rowsBox = h('div', { class: 'conv-rows' });
+  const menu = h('div', { class: 'conv-menu hidden' }, [['mine', 'Assigned to me'], ['unassigned', 'Unassigned']].map(([k, l]) => h('button', { type: 'button', onClick: () => { st.filter = st.filter === k ? 'all' : k; menu.classList.add('hidden'); drawPills(); loadList(); } }, l)));
+  const filterBtn = h('button', { type: 'button', class: 'conv-fbtn', 'aria-label': 'More filters', title: 'More filters', onClick: () => menu.classList.toggle('hidden') }, icon('sliders'));
+  function drawPills() {
+    mount(pillBox, [['all', 'All'], ['unread', 'Unread'], ['replied', 'Replied']].map(([k, l]) => h('button', { type: 'button', class: `cpill ${st.filter === k ? 'on' : ''}`, onClick: () => { st.filter = k; drawPills(); loadList(); } }, l)),
+      ['mine', 'unassigned'].includes(st.filter) ? h('button', { type: 'button', class: 'cpill on', onClick: () => { st.filter = 'all'; drawPills(); loadList(); } }, st.filter === 'mine' ? 'Mine ×' : 'Unassigned ×') : null);
+    filterBtn.classList.toggle('on', ['mine', 'unassigned'].includes(st.filter));
+  }
+  mount(listBox, h('div', { class: 'conv-top' }, h('div', { class: 'conv-search' }, icon('search', 'sm'), searchIn), filterBtn, menu),
+    h('div', { class: 'conv-bar' }, pillBox, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: loadList })), rowsBox);
+  drawPills();
   function drawList() {
-    const search = input({ placeholder: 'Search name or number', value: st.search, 'aria-label': 'Search conversations', onInput: debounce(() => { st.search = search.value; loadList(); }, 300) });
-    mount(listBox,
-      h('div', { style: { padding: '10px 12px', borderBottom: '1px solid var(--line)' }, class: 'col' }, h('div', { class: 'input-group' }, search, btn('', { icon: 'refresh', kind: 'icon', aria: 'Refresh', onClick: loadList })),
-        pills([['all', 'All'], ['unread', 'Unread'], ['mine', 'Mine'], ['unassigned', 'Unassigned']], st.filter, (k) => { st.filter = k; loadList(); })),
-      h('div', { style: { overflowY: 'auto', flex: 1 } }, st.convs.length ? st.convs.map((c) => h('div', { class: `conv ${st.active === c.id ? 'active' : ''}`, tabindex: '0', role: 'button', onClick: () => open(c.id), onKeydown: (e) => e.key === 'Enter' && open(c.id) },
+    const keep = rowsBox.scrollTop;
+    mount(rowsBox, st.convs.length ? st.convs.map((c) => h('div', { class: `conv ${st.active === c.id ? 'active' : ''}`, tabindex: '0', role: 'button', onClick: () => open(c.id), onKeydown: (e) => e.key === 'Enter' && open(c.id) },
         avatar(c), h('div', { class: 'meta' }, h('b', {}, c.name || c.phone), h('span', {}, c.last_message_preview || '')), h('div', { class: 'col', style: { alignItems: 'flex-end', gap: '4px' } }, h('span', { class: 'small muted' }, timeAgo(c.last_message_at)), c.unread ? h('span', { class: 'unread' }, c.unread) : null)))
-        : empty({ title: 'No conversations', text: st.filter === 'all' && !st.search ? 'Messages from customers will show up here.' : 'Nothing matches this filter.' })));
+        : empty({ title: 'No conversations', text: st.filter === 'all' && !st.search ? 'Messages from customers will show up here.' : 'Nothing matches this filter.' }));
+    rowsBox.scrollTop = keep;
     const sim = S.status?.test_mode && can('inbox.reply');
     const act = head.querySelector('.actions');
     if (sim && act && !act.querySelector('[data-sim]')) { const b = btn('Simulate customer message', { icon: 'chat', onClick: simulate }); b.dataset.sim = '1'; act.append(b); }
@@ -54,7 +65,11 @@ export default async function render({ el, onCleanup }) {
 
   function drawChat() {
     const { contact, messages, quick_replies } = st.data;
-    const body = h('div', { class: 'chat-body', id: 'chat-body' });
+    const prevTa = chatBox.querySelector('textarea.msg-in'), prevBody = chatBox.querySelector('#chat-body');
+    const draft = prevTa && prevTa.dataset.cid === String(contact.id) ? prevTa.value : '';
+    const sameChat = prevBody && prevBody.dataset.cid === String(contact.id);
+    const nearBottom = !sameChat || prevBody.scrollHeight - prevBody.scrollTop - prevBody.clientHeight < 90, keepTop = sameChat ? prevBody.scrollTop : 0;
+    const body = h('div', { class: 'chat-body', id: 'chat-body', 'data-cid': String(contact.id) });
     let last = null;
     for (const m of messages) {
       if (dayKey(m.created_at) !== last) { last = dayKey(m.created_at); body.append(h('div', { class: 'day-sep' }, fmtDate(m.created_at))); }
@@ -66,8 +81,10 @@ export default async function render({ el, onCleanup }) {
         h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? h('div', { class: 'small', style: { color: 'var(--bad)' } }, m.error) : null));
     }
     const closed = !contact.window_open;
-    const ta = textarea({ placeholder: closed ? 'More than 24 hours since the customer wrote. Send a template to restart the chat.' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1,
+    const ta = textarea({ placeholder: closed ? 'More than 24 hours since the customer wrote. Send a template to restart the chat.' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
       onKeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
+    ta.value = draft;
+    const emojiPop = h('div', { class: 'emoji-pop up hidden' }, ['😊', '😀', '😍', '🙏', '👍', '👋', '🎉', '🔥', '✨', '❤️', '✅', '⭐', '🎁', '💰', '📦', '🚚', '📞', '📍', '⏰', '👉', '❗', '🛍️', '💯', '🙌'].map((x) => h('button', { type: 'button', onClick: () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); emojiPop.classList.add('hidden'); } }, x)));
     const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf', class: 'hidden', onChange: async () => {
       const f = fileIn.files[0]; if (!f) return;
       try { const up = await uploadFile(f); const type = f.type.startsWith('video') ? 'video' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: ta.value }); await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
@@ -85,9 +102,13 @@ export default async function render({ el, onCleanup }) {
         closed ? badge('24h window closed', 'warn') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null),
       body,
       closed && !contact.blocked ? h('div', { style: { padding: '8px 12px 0' } }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
-      h('div', { class: 'composer' }, qr, btn('', { icon: 'clip', kind: 'icon', aria: 'Attach file', disabled: closed || !can('inbox.reply'), onClick: () => fileIn.click() }), fileIn, ta,
-        btn('Template', { icon: 'file', disabled: !can('inbox.reply') || contact.blocked, kind: closed ? 'primary' : '', onClick: () => sendTemplate(contact) }), btn('Send', { icon: 'send', kind: 'primary', disabled: closed || contact.blocked || !can('inbox.reply'), onClick: send })));
-    body.scrollTop = body.scrollHeight;
+      h('div', { class: 'composer-wrap' }, emojiPop, h('div', { class: 'composer' },
+        h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Emoji', title: 'Emoji', disabled: closed || !can('inbox.reply'), onClick: () => emojiPop.classList.toggle('hidden') }, icon('smile')), ta,
+        qr, h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Attach file', title: 'Attach file', disabled: closed || !can('inbox.reply'), onClick: () => fileIn.click() }, icon('clip')), fileIn,
+        btn('Template', { icon: 'file', size: 'sm', disabled: !can('inbox.reply') || contact.blocked, kind: closed ? 'primary' : '', onClick: () => sendTemplate(contact) }),
+        h('button', { type: 'button', class: 'csend', 'aria-label': 'Send', title: 'Send', disabled: closed || contact.blocked || !can('inbox.reply'), onClick: send }, icon('send'))),
+        h('div', { class: 'chat-brand' }, S.brand?.logo_url ? h('img', { src: S.brand.logo_url, alt: '' }) : null, h('span', {}, `${S.brand?.name || 'Code of X'} · Live Chat`))));
+    body.scrollTop = nearBottom ? body.scrollHeight : keepTop;
   }
 
   async function sendTemplate(contact) {
@@ -129,7 +150,7 @@ export default async function render({ el, onCleanup }) {
         orders.length ? orders.map((o) => h('div', { class: 'small', style: { marginBottom: '8px' } }, h('b', {}, `₹${o.total}`), ' · ', cap(o.status), h('div', { class: 'muted' }, o.items.map((i) => i.name).join(', '), ' · ', fmtDate(o.created_at)))) : h('span', { class: 'muted small' }, 'No orders yet')));
   }
 
-  mount(chatBox, empty({ title: 'Select a conversation', text: 'Choose a chat on the left to read and reply.' }));
+  mount(chatBox, h('div', { class: 'chat-empty' }, S.brand?.logo_url ? h('img', { src: S.brand.logo_url, alt: S.brand.name }) : null, h('h3', {}, 'Select a conversation'), h('p', {}, 'Choose a chat on the left to read and reply.')));
   mount(infoBox, h('div', { class: 'empty small' }, 'Contact details appear here.'));
   await loadList();
   const q = new URLSearchParams(location.hash.split('?')[1] || '').get('contact');

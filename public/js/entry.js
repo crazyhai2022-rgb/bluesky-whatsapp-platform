@@ -6,10 +6,10 @@
   function css(href) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
   function js(src) { return new Promise(function (ok) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ok; document.head.appendChild(s); }); }
   if (onApp) {
-    css('/css/app.css?v=20261128o');
-    Promise.all([js('/vendor/qrcode.js'), js('/vendor/xlsx.mini.min.js')]).then(function () { return import('/js/app.js?v=20261128o'); });
+    css('/css/app.css?v=20261128p');
+    Promise.all([js('/vendor/qrcode.js'), js('/vendor/xlsx.mini.min.js')]).then(function () { return import('/js/app.js?v=20261128p'); });
   } else {
-    css('/css/site.css?v=20261128o');
-    import('/js/site.js?v=20261128o');
+    css('/css/site.css?v=20261128p');
+    import('/js/site.js?v=20261128p');
   }
 })();
