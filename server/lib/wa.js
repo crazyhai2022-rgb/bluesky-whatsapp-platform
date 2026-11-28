@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError, rand } from './util.js';
+import { DATA_DIR } from './crypto.js';
 
 const GRAPH = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v21.0'}`;
 
@@ -127,10 +128,8 @@ export async function submitTemplate(cfg, tpl) {
   return { id: r.id, status: r.status || 'PENDING' };
 }
 
-/** Resumable Upload API: Meta needs a file handle (not a URL) as the template header example. */
-async function uploadSampleMedia(cfg, url) {
-  if (!cfg.app_id) throw new HttpError(400, 'App ID is required to upload template media samples');
-  if (!url) throw new HttpError(400, 'Add a header media file or URL first');
+/** Loads the header sample: files uploaded through this app come from disk, anything else must be a full https:// link. */
+export async function readSampleMedia(url) {
   let buf, type;
   if (String(url).startsWith('/uploads/')) {
     // a file uploaded through this app: read it straight from disk (a relative URL cannot be fetched from the server)
@@ -146,6 +145,14 @@ async function uploadSampleMedia(cfg, url) {
     buf = Buffer.from(await fileRes.arrayBuffer());
     type = fileRes.headers.get('content-type')?.split(';')[0] || 'application/octet-stream';
   }
+  return { buf, type };
+}
+
+/** Resumable Upload API: Meta needs a file handle (not a URL) as the template header example. */
+async function uploadSampleMedia(cfg, url) {
+  if (!cfg.app_id) throw new HttpError(400, 'App ID is required to upload template media samples');
+  if (!url) throw new HttpError(400, 'Add a header media file or URL first');
+  const { buf, type } = await readSampleMedia(url);
   const s = await graph(cfg, 'POST', `${cfg.app_id}/uploads`, { query: { file_length: String(buf.length), file_type: type } });
   const up = await fetch(`${GRAPH}/${s.id}`, { method: 'POST', headers: { Authorization: `OAuth ${cfg.access_token}`, file_offset: '0' }, body: buf, signal: AbortSignal.timeout(60000) });
   const j = await up.json().catch(() => ({}));

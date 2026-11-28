@@ -630,3 +630,14 @@ test('profile avatar: choose one of the built-in avatars, reject anything else, 
   assert.equal((await put('av11')).status, 400);
   assert.equal((await put(null)).body.user.avatar, null);
 });
+
+test('template header sample: uploaded files are read from disk, bad links are rejected clearly', async () => {
+  const { readSampleMedia } = await import('../server/lib/wa.js');
+  const name = 'sample-test.png';
+  fs.mkdirSync(path.join(dir, 'uploads'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'uploads', name), Buffer.from('89504e470d0a1a0a', 'hex'));
+  const r = await readSampleMedia(`/uploads/${name}`);
+  assert.equal(r.type, 'image/png'); assert.equal(r.buf.length, 8);
+  await assert.rejects(() => readSampleMedia('/uploads/missing.png'), /not found/);
+  await assert.rejects(() => readSampleMedia('ftp://x/y.png'), /full https/);
+});
