@@ -6,7 +6,7 @@ const ROLE_INFO = { owner: 'Full control, including billing and team', admin: 'E
 
 export default async function render({ el }) {
   const box = h('div');
-  mount(el, pageHead({ title: 'Role Management', subtitle: 'Set up your team in 3 steps: create agents, assign roles, and set permissions.', tutorial: 'team', actions: [btn('Create Agent', { kind: 'primary', icon: 'userplus', onClick: () => invite(load) })] }), box);
+  mount(el, pageHead({ title: 'Team Role', subtitle: 'Set up your team in 3 steps: create agents, assign roles, and set permissions.', tutorial: 'team', actions: [btn('Create Agent', { kind: 'primary', icon: 'userplus', onClick: () => invite(load) })] }), box);
   async function load() {
     mount(box, loading());
     const d = await get('/api/team');

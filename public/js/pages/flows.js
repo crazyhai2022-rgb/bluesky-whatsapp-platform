@@ -1,5 +1,6 @@
 import { get, post, put, del } from '../api.js';
 import { can } from '../state.js';
+import { flowCanvas } from '../flowcanvas.js';
 import { h, mount, icon, btn, input, textarea, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, badge, notice, toggle, mediaField, num, cap } from '../ui.js';
 
 const STEP_LABEL = { send_text: 'Send text message', send_image: 'Send image', send_template: 'Send template', wait: 'Wait', add_tag: 'Add tag', assign_agent: 'Assign to team member', pause_bot: 'Hand over to a human' };
@@ -21,12 +22,12 @@ export default async function render({ el }) {
       return mount(box, tabs, examples.length ? h('div', { class: 'grid g2' }, examples.map((x) => h('div', { class: 'card flow-ready' }, h('div', { class: 'card-h' }, h('h3', {}, x.title), badge(TRIGGER_SHORT[x.trigger_type], 'info')),
         h('div', { class: 'card-b col' }, h('p', { class: 'muted', style: { margin: 0 } }, x.description),
           x.trigger_type === 'keyword' ? h('div', { class: 'row wrap', style: { gap: '4px' } }, h('span', { class: 'muted small' }, 'Keywords:'), ...x.trigger_value.split(',').map((k) => h('span', { class: 'tag' }, k.trim()))) : null,
-          h('ol', { style: { margin: '4px 0', paddingLeft: '20px' } }, x.steps.map((s) => h('li', { class: 'small' }, stepSummary(s)))),
+          flowCanvas({ trigger: x, steps: x.steps, compact: true }),
           btn('Use this automation', { kind: 'primary', icon: 'zap', disabled: !can('flows.manage'), onClick: () => editor({ name: x.title, trigger_type: x.trigger_type, trigger_value: x.trigger_value, steps: x.steps, active: true, id: null }, () => { st.tab = 'mine'; load(); }) }))))) : h('div', { class: 'card' }, empty({ title: 'No ready-made automations yet', text: 'Create your own flow with the button above.' })));
     }
     mount(box, tabs, flows.length ? h('div', { class: 'grid g2' }, flows.map((f) => h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h3', {}, f.name), toggle(f.active, async (v) => { await post(`/api/flows/${f.id}/toggle`); toast(v ? 'Flow turned on' : 'Flow turned off', 'ok'); }, f.active ? 'On' : 'Off')),
       h('div', { class: 'card-b col' }, h('div', {}, h('span', { class: 'muted' }, 'Trigger: '), TRIGGER[f.trigger_type], f.trigger_value ? [': ', ...f.trigger_value.split(',').map((k) => h('span', { class: 'tag', style: { marginLeft: '4px' } }, k.trim()))] : null),
-        h('ol', { style: { margin: '4px 0', paddingLeft: '20px' } }, f.steps.map((s) => h('li', { class: 'small' }, stepSummary(s)))),
+        flowCanvas({ trigger: f, steps: f.steps, compact: true }),
         h('div', { class: 'small muted' }, `${num(f.runs)} run(s)`),
         h('div', { class: 'row' }, btn('Test', { size: 'sm', icon: 'play', onClick: async () => { const r = await post(`/api/flows/${f.id}/test`, {}); openModal({ title: `Dry run: ${f.name}`, body: h('div', {}, notice('info', 'Nothing was sent. This is what the flow would do for a sample customer.'), h('ol', { class: 'mt' }, r.log.map((l) => h('li', {}, l)))), actions: [{ label: 'Close', primary: true }] }); } }),
           can('flows.manage') ? [btn('Edit', { size: 'sm', icon: 'edit', onClick: () => editor(f, load) }), btn('', { size: 'sm', icon: 'trash', kind: 'icon danger', aria: `Delete ${f.name}`, onClick: async () => { if (await confirmDialog({ title: 'Delete flow', message: `Delete "${f.name}"?`, confirmLabel: 'Delete', danger: true })) { await del(`/api/flows/${f.id}`); toast('Flow deleted', 'ok'); load(); } } })] : null)))))
@@ -39,10 +40,13 @@ async function editor(f, done) {
   const [{ templates }, ag] = await Promise.all([get('/api/templates?status=APPROVED'), get('/api/team/agents').catch(() => ({ agents: [] }))]);
   const m = { name: f?.name || '', trigger_type: f?.trigger_type || 'keyword', trigger_value: f?.trigger_value || '', steps: (f?.steps || [{ type: 'send_text', text: '' }]).map((s) => ({ ...s })), active: f ? f.active : true };
   const name = input({ value: m.name, placeholder: 'e.g. Pricing enquiry', onInput: () => (m.name = name.value) });
-  const tt = select(Object.entries(TRIGGER), m.trigger_type, { onChange: () => { m.trigger_type = tt.value; kw.classList.toggle('hidden', tt.value !== 'keyword'); } });
+  const tt = select(Object.entries(TRIGGER), m.trigger_type, { onChange: () => { m.trigger_type = tt.value; kw.classList.toggle('hidden', tt.value !== 'keyword'); paint(); } });
   const kw = h('div', { class: m.trigger_type === 'keyword' ? '' : 'hidden' }, field('Keywords', input({ value: m.trigger_value, placeholder: 'price, pricing, cost', onInput: (e) => (m.trigger_value = e.target.value) }), { hint: 'Comma separated. The flow starts if the message contains any of these.' }));
-  const list = h('div');
-  const draw = () => mount(list, m.steps.map((s, i) => h('div', { class: 'step-card' }, h('span', { class: 'no' }, i + 1), h('div', { class: 'grow col' },
+  const list = h('div'), canvasBox = h('div', { style: { margin: '6px 0 14px' } });
+  const paint = () => mount(canvasBox, flowCanvas({ trigger: m, steps: m.steps, onSelect: focusStep, onAdd: addStep }));
+  const focusStep = (i) => { const el = list.children[i]; if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); };
+  const addStep = () => { if (m.steps.length >= 20) return toast('Up to 20 steps', 'err'); m.steps.push({ type: 'send_text', text: '' }); draw(); setTimeout(() => focusStep(m.steps.length - 1), 60); };
+  const drawList = () => mount(list, m.steps.map((s, i) => h('div', { class: 'step-card' }, h('span', { class: 'no' }, i + 1), h('div', { class: 'grow col' },
     select(Object.entries(STEP_LABEL), s.type, { onChange: (e) => { const t = e.target.value; Object.keys(s).forEach((k) => delete s[k]); s.type = t; if (t === 'wait') s.seconds = 5; draw(); } }),
     s.type === 'send_text' ? textarea({ value: s.text || '', rows: 3, placeholder: 'Hi {{first_name}}! …', onInput: (e) => (s.text = e.target.value) }) : null,
     s.type === 'send_text' ? h('div', { class: 'small muted' }, 'Placeholders: {{name}} {{first_name}} {{phone}} {{city}}') : null,
@@ -52,8 +56,9 @@ async function editor(f, done) {
     s.type === 'add_tag' ? input({ value: s.tag || '', placeholder: 'Tag name', onInput: (e) => (s.tag = e.target.value) }) : null,
     s.type === 'assign_agent' ? select([['', 'Unassigned'], ...ag.agents.map((a) => [a.id, a.name])], s.user_id || '', { onChange: (e) => (s.user_id = e.target.value ? +e.target.value : null) }) : null),
     h('div', { class: 'col gap-4' }, btn('', { icon: 'up', kind: 'icon ghost', size: 'sm', aria: 'Move up', disabled: i === 0, onClick: () => { [m.steps[i - 1], m.steps[i]] = [m.steps[i], m.steps[i - 1]]; draw(); } }), btn('', { icon: 'down', kind: 'icon ghost', size: 'sm', aria: 'Move down', disabled: i === m.steps.length - 1, onClick: () => { [m.steps[i + 1], m.steps[i]] = [m.steps[i], m.steps[i + 1]]; draw(); } }), btn('', { icon: 'trash', kind: 'icon ghost', size: 'sm', aria: 'Remove step', onClick: () => { m.steps.splice(i, 1); draw(); } })))));
+  const draw = () => { drawList(); paint(); };
   draw();
-  openModal({ title: f?.id ? 'Edit flow' : 'Create flow', size: 'lg', body: h('div', {}, field('Flow name', name), h('div', { class: 'grid g2' }, field('When should it start?', tt), kw), h('div', { class: 'lbl', style: { margin: '4px 0 8px' } }, 'Steps (run in order)'), list, btn('Add step', { icon: 'plus', size: 'sm', onClick: () => { m.steps.push({ type: 'send_text', text: '' }); draw(); } }), h('div', { class: 'mt' }, toggle(m.active, (v) => (m.active = v), 'Turn this flow on'))),
+  openModal({ title: f?.id ? 'Edit flow' : 'Create flow', size: 'xl', body: h('div', { onInput: paint }, field('Flow name', name), h('div', { class: 'grid g2' }, field('When should it start?', tt), kw), canvasBox, h('div', { class: 'lbl', style: { margin: '4px 0 8px' } }, 'Steps (run in order)'), list, btn('Add step', { icon: 'plus', size: 'sm', onClick: () => { m.steps.push({ type: 'send_text', text: '' }); draw(); } }), h('div', { class: 'mt' }, toggle(m.active, (v) => (m.active = v), 'Turn this flow on'))),
     actions: [{ label: 'Cancel' }, { label: f?.id ? 'Save flow' : 'Create flow', primary: true, onClick: async () => { const body = { ...m }; if (f?.id) await put(`/api/flows/${f.id}`, body); else await post('/api/flows', body); toast('Flow saved', 'ok'); done(); } }] });
   void badge; void cap; void icon;
 }
