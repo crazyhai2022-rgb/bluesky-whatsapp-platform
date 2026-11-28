@@ -31,7 +31,7 @@ export default async function render({ el }) {
   const head = pageHead({ title: 'Message Templates', subtitle: 'WhatsApp only lets you start conversations with Meta-approved templates. Approval usually takes 24–48 hours.', tutorial: 'templates' });
   view = { el, head, box };
   mount(el, head, box);
-  async function sync() { const r = await post('/api/templates/sync'); toast(r.added || r.updated ? `Synced: ${r.added} new, ${r.updated} updated, ${r.approved} approved` : 'Already up to date', 'ok'); load(); }
+  async function sync() { const r = await post('/api/templates/sync'); toast((r.added || r.updated ? `Synced: ${r.added} new, ${r.updated} updated, ${r.approved} approved` : 'Already up to date') + (r.hidden ? ` · ${r.hidden} template(s) you removed stay hidden` : ''), 'ok'); load(); }
   async function load() {
     mount(box, loading());
     const [{ templates, counts }, ex] = await Promise.all([get('/api/templates'), get('/api/templates/examples')]);

@@ -2,6 +2,7 @@
  * Messaging engine: outbound queue, campaign runner, inbound handling, chatbot rules, flows, AI fallback.
  * Everything funnels through the `messages` table so Inbox, Logs and Dashboard stay consistent.
  */
+import { sheetEvent } from './gsheets.js';
 import { q } from './db.js';
 import { now, parseJson, normalizePhone, validPhone, rand } from './util.js';
 import { getWa, getPS, projectPlan, usage } from './core.js';
@@ -182,13 +183,14 @@ export function startWorkers() {
 }
 
 /* ------------------------------------------------------------------ inbound */
-export function upsertContact(projectId, phone, name, source = 'whatsapp') {
+export function upsertContact(projectId, phone, name, source = 'whatsapp', opts = {}) {
   let c = q.get('SELECT * FROM contacts WHERE project_id=? AND phone=?', projectId, phone);
   let created = false;
   if (!c) {
     const r = q.run('INSERT INTO contacts(project_id,name,phone,source,created_at) VALUES(?,?,?,?,?)', projectId, name || null, phone, source, now());
     c = q.get('SELECT * FROM contacts WHERE id=?', Number(r.lastInsertRowid));
     created = true;
+    if (!opts.quiet) sheetEvent(projectId, 'contacts', { ...c, tags: [] });
   } else if (name && !c.name) {
     q.run('UPDATE contacts SET name=? WHERE id=?', name, c.id);
     c.name = name;
@@ -207,6 +209,7 @@ export async function handleInbound({ projectId, phone, name, text, type = 'text
     projectId, contact.id, phone, 'in', type, text, mediaUrl, 'received', 'customer', waId, t, t,
   );
   touchContact(contact.id, { text: (text || type).slice(0, 120), inbound: true });
+  sheetEvent(projectId, 'messages', { phone, name: contact.name, type, text });
   const fresh = q.get('SELECT * FROM contacts WHERE id=?', contact.id);
   if (fresh.blocked) return fresh;
   // opt-out keywords

@@ -239,6 +239,7 @@ CREATE TABLE IF NOT EXISTS example_flows (
   trigger_type TEXT NOT NULL DEFAULT 'keyword', trigger_value TEXT, steps TEXT NOT NULL DEFAULT '[]',
   sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS hidden_templates (project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, language TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (project_id, name, language));
 CREATE TABLE IF NOT EXISTS project_tags (project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (project_id, name));
 CREATE TABLE IF NOT EXISTS hidden_tutorials (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, page_key TEXT NOT NULL, PRIMARY KEY (user_id, page_key));
 CREATE TABLE IF NOT EXISTS site_pages (

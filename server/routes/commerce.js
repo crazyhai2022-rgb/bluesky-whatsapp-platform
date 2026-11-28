@@ -3,7 +3,9 @@ import { q } from '../lib/db.js';
 import { inProject, perm } from '../lib/auth.js';
 import { encrypt, decrypt, mask } from '../lib/crypto.js';
 import { now, required, badRequest, notFound, parseJson, normalizePhone, validPhone, isHttpUrl, rand, HttpError } from '../lib/util.js';
-import { publicUrl } from '../lib/core.js';
+import { publicUrl, checkLimit, getPS, setPS } from '../lib/core.js';
+import * as gs from '../lib/gsheets.js';
+import { sheetEvent } from '../lib/gsheets.js';
 import { upsertContact } from '../lib/engine.js';
 
 const ORDER_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
@@ -34,6 +36,7 @@ function upsertOrder(pid, o, ccFallback) {
   const ex = o.external_id ? q.get('SELECT id FROM orders WHERE project_id=? AND source=? AND external_id=?', pid, o.source, o.external_id) : null;
   if (ex) { q.run('UPDATE orders SET status=?, total=?, items=? WHERE id=?', o.status, o.total, JSON.stringify(o.items), ex.id); return { id: ex.id, created: false }; }
   const r = q.run('INSERT INTO orders(project_id,contact_id,source,external_id,customer_name,phone,items,total,currency,status,address,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', pid, contactId, o.source, o.external_id || null, o.customer_name || null, validPhone(phone) ? phone : null, JSON.stringify(o.items), o.total, o.currency || 'INR', o.status || 'pending', o.address || null, o.created_at || now());
+  sheetEvent(pid, 'orders', { ...o, id: Number(r.lastInsertRowid) });
   return { id: Number(r.lastInsertRowid), created: true };
 }
 
@@ -170,6 +173,53 @@ export default function (app) {
   app.post('/webhooks/shopify/:pid', orderHook('shopify', 'x-shopify-hmac-sha256', mapShopify));
   app.post('/webhooks/woocommerce/:pid', orderHook('woocommerce', 'x-wc-webhook-signature', mapWoo));
 
+  /* ================= Google Sheets ================= */
+  const gsView = (pid) => {
+    const c = getPS(pid, 'google_sheets', null);
+    if (!c || !c.spreadsheet_id) return { configured: false, events: { contacts: true, messages: true, orders: true } };
+    return { configured: true, enabled: c.enabled !== false, spreadsheet_id: c.spreadsheet_id, spreadsheet_url: `https://docs.google.com/spreadsheets/d/${c.spreadsheet_id}/edit`, service_email: c.service_email, events: c.events || {}, last_sync_at: c.last_sync_at, last_error: c.last_error, title: c.title, has_key: !!c.sa, tabs: gs.TABS };
+  };
+  const gsTest = async (pid) => {
+    const cfg = gs.loadConfig(pid); if (!cfg) throw badRequest('Save your Google Sheets details first');
+    try {
+      const r = await gs.testConnection(cfg);
+      setPS(pid, 'google_sheets', { ...getPS(pid, 'google_sheets', {}), title: r.title, last_error: null }); gs.setStatus(pid, 'connected');
+      return r;
+    } catch (e) { setPS(pid, 'google_sheets', { ...getPS(pid, 'google_sheets', {}), last_error: String(e.message).slice(0, 300) }); gs.setStatus(pid, 'error'); throw e; }
+  };
+  app.get('/api/integrations/google-sheets', inProject, perm('integrations.manage'), (ctx) => ({ google_sheets: gsView(ctx.project.id) }));
+  app.put('/api/integrations/google-sheets', inProject, perm('integrations.manage'), async (ctx) => {
+    const pid = ctx.project.id, b = ctx.body, old = getPS(pid, 'google_sheets', {});
+    const spreadsheet_id = gs.extractSpreadsheetId(b.spreadsheet || old.spreadsheet_id);
+    const keyText = typeof b.service_account === 'string' ? b.service_account.trim() : b.service_account;
+    let sa = null;
+    if (keyText && !(typeof keyText === 'string' && keyText.startsWith('••••'))) sa = gs.parseServiceAccount(keyText);
+    else if (!old.sa) throw badRequest('Paste the service-account key (the JSON file from Google Cloud)');
+    gs.saveConfig(pid, { spreadsheet_id, sa, events: b.events || {}, enabled: b.enabled !== false });
+    const result = await gsTest(pid);
+    return { google_sheets: gsView(pid), sheet_title: result.title };
+  });
+  app.post('/api/integrations/google-sheets/test', inProject, perm('integrations.manage'), async (ctx) => { const r = await gsTest(ctx.project.id); return { ok: true, title: r.title, tabs: r.tabs, google_sheets: gsView(ctx.project.id) }; });
+  app.post('/api/integrations/google-sheets/disconnect', inProject, perm('integrations.manage'), (ctx) => {
+    q.run('DELETE FROM project_settings WHERE project_id=? AND key=?', ctx.project.id, 'google_sheets'); gs.setStatus(ctx.project.id, 'disconnected'); return { ok: true };
+  });
+  app.post('/api/integrations/google-sheets/import', inProject, perm('integrations.manage'), async (ctx) => {
+    const pid = ctx.project.id, cfg = gs.loadConfig(pid); if (!cfg) throw badRequest('Save your Google Sheets details first');
+    await gs.ensureImportTab(cfg);
+    const rows = await gs.readImportRows(cfg);
+    const out = { rows: rows.length, added: 0, existing: 0, invalid: 0, stopped_by_plan: false };
+    for (const r of rows) {
+      const phone = normalizePhone(r.phone, ctx.project.default_country_code);
+      if (!validPhone(phone)) { out.invalid++; continue; }
+      if (q.get('SELECT 1 FROM contacts WHERE project_id=? AND phone=?', pid, phone)) { out.existing++; continue; }
+      try { checkLimit(pid, 'contacts'); } catch { out.stopped_by_plan = true; break; }
+      const { contact } = upsertContact(pid, phone, r.name || null, 'google_sheets', { quiet: true });
+      q.run('UPDATE contacts SET email=?, city=?, tags=? WHERE id=?', r.email || null, r.city || null, JSON.stringify(r.tags.slice(0, 20)), contact.id);
+      out.added++;
+    }
+    return out;
+  });
+
   /* ================= integrations overview ================= */
   app.get('/api/integrations', inProject, (ctx) => {
     const rows = Object.fromEntries(q.all('SELECT type,status FROM integrations WHERE project_id=?', ctx.project.id).map((r) => [r.type, r.status]));
@@ -179,6 +229,7 @@ export default function (app) {
         { type: 'whatsapp', name: 'WhatsApp Cloud API', status: wa?.status || 'not_configured', route: '/settings/whatsapp', description: 'Send and receive WhatsApp messages' },
         { type: 'shopify', name: 'Shopify', status: rows.shopify || 'disconnected', route: '/shopify', description: 'Import orders and send order updates' },
         { type: 'woocommerce', name: 'WooCommerce', status: rows.woocommerce || 'disconnected', route: '/woocommerce', description: 'Import orders and send order updates' },
+        { type: 'google_sheets', name: 'Google Sheets', status: rows.google_sheets || 'disconnected', route: '/google-sheets', description: 'Save new contacts, messages and orders to a Google Sheet, or import contacts from one' },
       ],
       api_key: apiKeyInfo(ctx.project.id),
     };

@@ -51,6 +51,7 @@ export default function (app) {
     const t = validateTemplate(ctx.body);
     if (q.get('SELECT 1 FROM templates WHERE project_id=? AND name=? AND language=?', ctx.project.id, t.name, t.language)) throw new HttpError(409, 'A template with this name and language already exists');
     checkLimit(ctx.project.id, 'templates');
+    q.run('DELETE FROM hidden_templates WHERE project_id=? AND name=? AND language=?', ctx.project.id, t.name, t.language); // creating it again un-hides the name
     const r = q.run('INSERT INTO templates(project_id,name,category,language,header_type,header_text,header_media_url,body,footer,buttons,sample_values,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       ctx.project.id, t.name, t.category, t.language, t.header_type, t.header_text, t.header_media_url, t.body, t.footer, JSON.stringify(t.buttons), JSON.stringify(t.sample_values), 'DRAFT', now(), now());
     const id = Number(r.lastInsertRowid);
@@ -91,6 +92,7 @@ export default function (app) {
     if (!t) throw notFound('Template not found');
     if (q.get(`SELECT 1 FROM campaigns WHERE template_id=? AND status IN ('scheduled','running')`, t.id)) throw badRequest('This template is used by an active campaign');
     if (t.meta_template_id && !String(t.meta_template_id).startsWith('MOCK')) { if (ctx.query.local !== '1') { try { await wa.deleteTemplate(getWa(ctx.project.id), t.name); } catch (e) { throw new HttpError(502, `Meta did not delete it: ${String(e.message).replace(/^WhatsApp API: /, '')}`, { code: 'META_DELETE_FAILED' }); } } }
+    if (ctx.query.local === '1' && t.meta_template_id && !String(t.meta_template_id).startsWith('MOCK')) q.run('INSERT OR IGNORE INTO hidden_templates(project_id,name,language,created_at) VALUES(?,?,?,?)', ctx.project.id, t.name, t.language, now());
     q.run('DELETE FROM campaigns WHERE template_id=? AND status IN (?,?,?)', t.id, 'draft', 'cancelled', 'completed');
     try { q.run('DELETE FROM templates WHERE id=?', t.id); } catch { throw badRequest('This template is still referenced by campaigns. Delete those campaigns first.'); }
     return { ok: true };
@@ -102,7 +104,8 @@ export default function (app) {
     if (!cfg || cfg.status === 'not_configured') throw badRequest('Connect WhatsApp first (Settings → WhatsApp Configuration)');
     const pid = ctx.project.id;
     const remote = await wa.fetchTemplates(cfg);
-    const res = { added: 0, updated: 0, approved: 0 };
+    const res = { added: 0, updated: 0, approved: 0, hidden: 0 };
+    const hiddenSet = new Set(q.all('SELECT name, language FROM hidden_templates WHERE project_id=?', pid).map((r) => `${r.name}|${r.language}`));
     if (remote === null) {
       for (const t of q.all(`SELECT * FROM templates WHERE project_id=? AND status='PENDING'`, pid)) {
         const rej = t.name.includes('reject');
@@ -114,6 +117,7 @@ export default function (app) {
     for (const m of remote) {
       const t = wa.metaToLocal(m);
       const ex = q.get('SELECT * FROM templates WHERE project_id=? AND name=? AND language=?', pid, t.name, t.language);
+      if (!ex && hiddenSet.has(`${t.name}|${t.language}`)) { res.hidden++; continue; } // removed from this list on purpose: do not bring it back
       if (ex) {
         q.run('UPDATE templates SET status=?, category=?, meta_template_id=?, rejection_reason=?, updated_at=? WHERE id=?', t.status, t.category, t.meta_template_id, t.rejection_reason, now(), ex.id);
         if (ex.status !== t.status) res.updated++;

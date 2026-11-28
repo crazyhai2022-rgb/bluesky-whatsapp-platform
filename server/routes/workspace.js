@@ -1,3 +1,4 @@
+import { sheetEvent } from '../lib/gsheets.js';
 import { q, tx, setClause } from '../lib/db.js';
 import { inProject, perm } from '../lib/auth.js';
 import { now, required, badRequest, notFound, parseJson, normalizePhone, validPhone, toCsv, isHttpUrl, HttpError } from '../lib/util.js';
@@ -86,6 +87,7 @@ export default function (app) {
     checkLimit(ctx.project.id, 'contacts');
     const r = q.run('INSERT INTO contacts(project_id,name,phone,email,city,notes,photo_url,tags,created_at) VALUES(?,?,?,?,?,?,?,?,?)', ctx.project.id, f.name, f.phone, f.email, f.city, f.notes, f.photo_url, f.tags, now());
     setGroups(Number(r.lastInsertRowid), ctx.project.id, ctx.body.group_ids);
+    sheetEvent(ctx.project.id, 'contacts', { name: f.name, phone: f.phone, email: f.email, city: f.city, tags: JSON.parse(f.tags || '[]'), source: 'manual' });
     return { id: Number(r.lastInsertRowid) };
   });
   app.put('/api/contacts/:id', inProject, perm('contacts.manage'), (ctx) => {

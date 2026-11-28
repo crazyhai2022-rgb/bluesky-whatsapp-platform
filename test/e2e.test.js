@@ -712,3 +712,18 @@ test('WhatsApp profile names are picked up for contacts without a name, and neve
   assert.equal(await nameOf(), 'Ravi (Delhi)', 'agents can edit the name');
   assert.equal((await api('POST', '/api/contacts', { ...A, body: { phone } })).status, 409, 'duplicate numbers are refused');
 });
+
+test('a template removed from the list (Meta refused to delete it) is not brought back by Sync, and re-creating it un-hides it', async () => {
+  const { q: db } = await import('../server/lib/db.js');
+  const pid = (await api('GET', '/api/projects', { token: tok.demo })).body.projects.find((x) => /demo/i.test(x.name)).id;
+  const A = { token: tok.demo, project: pid };
+  const r = db.run(`INSERT INTO templates(project_id,name,category,language,body,status,meta_template_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`, pid, 'meta_only_tpl', 'MARKETING', 'en_US', 'Hello from Meta', 'APPROVED', 'META999', new Date().toISOString(), new Date().toISOString());
+  const id = Number(r.lastInsertRowid);
+  assert.equal((await api('DELETE', `/api/templates/${id}?local=1`, A)).status, 200);
+  assert.ok(db.get('SELECT 1 FROM hidden_templates WHERE project_id=? AND name=? AND language=?', pid, 'meta_only_tpl', 'en_US'), 'the removal is remembered');
+  assert.ok(!db.get('SELECT 1 FROM templates WHERE id=?', id));
+  const again = await api('POST', '/api/templates', { ...A, body: { name: 'meta_only_tpl', category: 'MARKETING', language: 'en_US', body: 'Hello again, welcome to our store!', header_type: 'NONE' } });
+  assert.equal(again.status, 200);
+  assert.ok(!db.get('SELECT 1 FROM hidden_templates WHERE project_id=? AND name=?', pid, 'meta_only_tpl'), 're-creating un-hides it');
+  await api('DELETE', `/api/templates/${again.body.id}`, A);
+});
