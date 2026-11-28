@@ -69,7 +69,7 @@ export const fillTemplate = (text, vars) => String(text || '').replace(/\{\{(\d+
 /* ---------- templates ---------- */
 export async function fetchTemplates(cfg) {
   if (isMock(cfg)) return null; // caller keeps local templates and simulates status movement
-  if (!cfg.business_account_id) throw new HttpError(400, 'Business Account ID is required to sync templates');
+  if (!cfg.business_account_id) throw new HttpError(400, 'Messaging Account ID is required to sync templates');
   const out = [];
   let next = `${cfg.business_account_id}/message_templates`;
   let query = { limit: '100', fields: 'id,name,status,category,language,components,rejected_reason' };
@@ -101,7 +101,7 @@ export function metaToLocal(t) {
 
 export async function submitTemplate(cfg, tpl) {
   if (isMock(cfg)) return { id: 'MOCK' + rand(6), status: 'PENDING' };
-  if (!cfg.business_account_id) throw new HttpError(400, 'Business Account ID is required to submit templates');
+  if (!cfg.business_account_id) throw new HttpError(400, 'Messaging Account ID is required to submit templates');
   const components = [];
   if (tpl.header_type === 'TEXT' && tpl.header_text) components.push({ type: 'HEADER', format: 'TEXT', text: tpl.header_text });
   if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(tpl.header_type)) {
@@ -127,7 +127,7 @@ export async function submitTemplate(cfg, tpl) {
 
 /** Resumable Upload API: Meta needs a file handle (not a URL) as the template header example. */
 async function uploadSampleMedia(cfg, url) {
-  if (!cfg.app_id) throw new HttpError(400, 'WhatsApp App ID is required to upload template media samples');
+  if (!cfg.app_id) throw new HttpError(400, 'App ID is required to upload template media samples');
   if (!url) throw new HttpError(400, 'Add a header media file or URL first');
   let fileRes;
   try { fileRes = await fetch(url, { signal: AbortSignal.timeout(20000) }); } catch { throw new HttpError(400, 'Could not download the header media from its URL'); }

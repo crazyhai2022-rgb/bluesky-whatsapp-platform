@@ -38,7 +38,7 @@ export default function (app) {
     const b = ctx.body, pid = ctx.project.id;
     const cur = q.get('SELECT * FROM wa_config WHERE project_id=?', pid);
     const upd = {
-      app_id: digits(b.app_id, 'WhatsApp App ID'), business_account_id: digits(b.business_account_id, 'Business Account ID'), phone_number_id: digits(b.phone_number_id, 'Phone Number ID'),
+      app_id: digits(b.app_id, 'App ID'), business_account_id: digits(b.business_account_id, 'Messaging Account ID'), phone_number_id: digits(b.phone_number_id, 'Phone Number ID'),
     };
     if (b.verify_token !== undefined && String(b.verify_token).length < 6) throw badRequest('Webhook Verify Token must be at least 6 characters');
     const appSecret = b.app_secret === undefined || isMasked(b.app_secret) ? cur.app_secret : encrypt(String(b.app_secret).trim());
@@ -69,7 +69,7 @@ export default function (app) {
     const has = (v) => !!v;
     checks.push({ name: 'Access Token saved', ok: has(cfg.access_token), message: has(cfg.access_token) ? '' : 'Add a permanent System User access token' });
     checks.push({ name: 'Phone Number ID saved', ok: has(cfg.phone_number_id), message: has(cfg.phone_number_id) ? '' : 'Copy it from WhatsApp → API Setup' });
-    checks.push({ name: 'Business Account ID saved', ok: has(cfg.business_account_id), message: has(cfg.business_account_id) ? '' : 'Needed to sync/create templates' });
+    checks.push({ name: 'Messaging Account ID saved', ok: has(cfg.business_account_id), message: has(cfg.business_account_id) ? '' : 'Needed to sync/create templates' });
     checks.push({ name: 'App Secret saved', ok: has(cfg.app_secret), message: has(cfg.app_secret) ? '' : 'Needed to verify webhook signatures from Meta' });
     let info = null, status = 'error', message = '';
     if (checks.slice(0, 3).every((c) => c.ok)) {

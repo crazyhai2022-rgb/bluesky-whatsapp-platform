@@ -44,16 +44,16 @@ function cloudTab(w, events, ro, refresh) {
   };
   const steps = [
     ['Create a Facebook Developer account & app', h('span', {}, 'Go to ', h('a', { href: 'https://developers.facebook.com/apps/', target: '_blank', rel: 'noopener noreferrer' }, 'developers.facebook.com/apps'), ', log in with Facebook, click ', h('b', {}, 'Create App'), ' → use case “Other” → type ', h('b', {}, 'Business'), ' → add the ', h('b', {}, 'WhatsApp'), ' product.')],
-    ['Copy your IDs', h('span', {}, 'Open ', h('b', {}, 'WhatsApp → API Setup'), '. Copy the ', h('b', {}, 'Phone Number ID'), ' and the ', h('b', {}, 'WhatsApp Business Account ID'), '. Add and verify the phone number you want to use there.')],
+    ['Copy your IDs', h('span', {}, 'Open ', h('b', {}, 'WhatsApp → API Setup'), '. Copy the ', h('b', {}, 'Phone Number ID'), ' and the ', h('b', {}, 'Messaging Account ID'), '. Add and verify the phone number you want to use there.')],
     ['Copy App ID and App Secret', h('span', {}, 'Open ', h('b', {}, 'App settings → Basic'), ' and copy the App ID and App Secret (click Show).')],
     ['Create a permanent access token', h('span', {}, 'In ', h('a', { href: 'https://business.facebook.com/settings/system-users', target: '_blank', rel: 'noopener noreferrer' }, 'Business Settings → System users'), ' add a system user (Admin), assign your app and WhatsApp account with full control, then ', h('b', {}, 'Generate token'), ' with the permissions ', h('code', {}, 'whatsapp_business_messaging'), ' and ', h('code', {}, 'whatsapp_business_management'), '. The temporary token on API Setup expires in 24 hours.')],
     ['Connect the webhook', h('span', {}, 'In ', h('b', {}, 'WhatsApp → Configuration → Webhook'), ' paste the Callback URL and Verify Token shown on this page, click ', h('b', {}, 'Verify and save'), ', then subscribe to the ', h('code', {}, 'messages'), ' field. Incoming messages and delivery receipts need this.')],
   ];
   return h('div', { class: 'split' }, h('div', { class: 'col gap-16' },
     h('div', { class: 'card' }, h('div', { class: 'card-h band' }, h('h2', {}, 'Connect WhatsApp Business API: Cloud API credentials')), h('div', { class: 'card-b' },
-      h('div', { class: 'grid g2' }, f('app_id', 'WhatsApp App ID', 'App settings → Basic', { numeric: true, ph: '123456789012345' }), f('app_secret', 'Facebook App Secret', 'Stored encrypted. Used to verify that webhooks really come from Meta.', { secret: true })),
+      h('div', { class: 'grid g2' }, f('app_id', 'App ID', 'App settings → Basic', { numeric: true, ph: '123456789012345' }), f('app_secret', 'App Secret', 'Stored encrypted. Used to verify that webhooks really come from Meta.', { secret: true })),
       f('access_token', 'Access Token', 'Permanent system-user token. Stored encrypted, never shown again after saving.', { secret: true, ph: 'EAAG…' }),
-      h('div', { class: 'grid g2' }, f('business_account_id', 'Business Manager (WhatsApp Business Account) ID', 'Needed to sync and create templates', { numeric: true }), f('phone_number_id', 'Phone Number ID', 'WhatsApp → API Setup', { numeric: true })),
+      h('div', { class: 'grid g2' }, f('business_account_id', 'Messaging Account ID', 'Needed to sync and create templates', { numeric: true }), f('phone_number_id', 'Phone Number ID', 'WhatsApp → API Setup', { numeric: true })),
       h('div', { class: 'field' }, h('label', {}, 'Webhook Callback URL'), copyField(w.callback_url), h('div', { class: 'hint' }, 'Must be a public HTTPS address in production. Set PUBLIC_URL on the server.')),
       f('verify_token', 'Webhook Verify Token', 'Any string you choose; paste the same value in Meta. Changing it needs re-verification in Meta.'),
       !ro ? h('div', { class: 'row wrap' }, btn('Save', { kind: 'primary', icon: 'check', onClick: save }), btn('Verify connection', { icon: 'zap', onClick: verify }), btn('Send test message', { icon: 'send', disabled: w.status !== 'connected', onClick: sendTest }),
