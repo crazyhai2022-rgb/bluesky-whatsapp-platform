@@ -17,6 +17,7 @@ import site, { htmlTransform } from './routes/site.js';
 import { seedSite, migratePlans, migrateBrand } from './site-seed.js';
 import { seedBase } from './seed.js';
 import { seedExamples, upgradeExamples } from './lib/examples.js';
+import { seedExampleFlows } from './lib/example-flows.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -31,7 +32,7 @@ export function buildServer() {
 if (!q.get('SELECT 1 FROM users LIMIT 1')) seedBase();
 migratePlans(); // first-release databases: swap in the website's pricing plans (only if nobody subscribed yet)
 migrateBrand();
-seedExamples(); upgradeExamples(); // fills the template gallery once; the admin edits it afterwards
+seedExamples(); upgradeExamples(); seedExampleFlows(); // fills the template gallery once; the admin edits it afterwards
 seedSite(); // fills the website pages and blog when empty; never overwrites admin edits
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

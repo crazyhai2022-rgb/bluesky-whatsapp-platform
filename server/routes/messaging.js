@@ -4,6 +4,7 @@ import { now, required, badRequest, notFound, parseJson, normalizePhone, validPh
 import { checkLimit, getWa } from '../lib/core.js';
 import * as wa from '../lib/wa.js';
 import { userView, INDUSTRIES, GROUPS } from '../lib/examples.js';
+import { flowRowView } from '../lib/example-flows.js';
 import { queueOut, processQueue, windowOpen, startCampaign, audienceContacts, runFlow, matchRule, handleInbound, upsertContact, personalize } from '../lib/engine.js';
 
 const tplView = (t) => ({ ...t, buttons: parseJson(t.buttons, []), sample_values: parseJson(t.sample_values, []), variables: wa.countVars(t.body) });
@@ -298,6 +299,7 @@ export default function (app) {
     });
   }
   const flowView = (f) => ({ ...f, steps: parseJson(f.steps, []), active: !!f.active });
+  app.get('/api/flows/examples', inProject, () => ({ examples: q.all('SELECT * FROM example_flows WHERE active=1 ORDER BY sort_order, id').map(flowRowView) }));
   app.get('/api/flows', inProject, (ctx) => ({ flows: q.all('SELECT * FROM flows WHERE project_id=? ORDER BY id DESC', ctx.project.id).map(flowView) }));
   const flowBody = (b, pid) => {
     required(b, ['name', 'trigger_type']);

@@ -3,6 +3,7 @@ import { adminOnly } from '../lib/auth.js';
 import { encrypt, decrypt, mask, hashPassword } from '../lib/crypto.js';
 import { now, required, badRequest, notFound, parseJson, youtubeId, isHttpUrl, HttpError } from '../lib/util.js';
 import { rowView, INDUSTRIES, GROUPS } from '../lib/examples.js';
+import { flowRowView } from '../lib/example-flows.js';
 import { getSettings, setSettings, parsePlan, projectPlan, usage, audit, publicUrl } from '../lib/core.js';
 
 export const GATEWAY_FIELDS = {
@@ -206,6 +207,42 @@ export default function (app) {
     return { template: rowView(q.get('SELECT * FROM example_templates WHERE id=?', ctx.params.id)) };
   });
   app.delete('/api/admin/example-templates/:id', adminOnly, (ctx) => { q.run('DELETE FROM example_templates WHERE id=?', ctx.params.id); audit(ctx.user.id, null, 'example_template.delete', { id: ctx.params.id }); return { ok: true }; });
+
+  /* ---------- ready-made automations (copied into a project's flows by its owner) ---------- */
+  const GALLERY_STEPS = ['send_text', 'wait', 'add_tag', 'pause_bot'];
+  function exampleFlowBody(b) {
+    required(b, ['title', 'trigger_type']);
+    const title = String(b.title).trim().slice(0, 80);
+    if (!title) throw badRequest('Enter a title');
+    if (!['keyword', 'any_message', 'new_contact'].includes(b.trigger_type)) throw badRequest('Invalid trigger');
+    const kw = String(b.trigger_value || '').trim();
+    if (b.trigger_type === 'keyword' && !kw) throw badRequest('Enter at least one trigger keyword (comma separated)');
+    const steps = (Array.isArray(b.steps) ? b.steps : []).map((s, i) => {
+      if (!GALLERY_STEPS.includes(s?.type)) throw badRequest(`Step ${i + 1}: this step type is not available in ready-made automations`);
+      if (s.type === 'send_text') { const text = String(s.text || '').trim(); if (!text) throw badRequest(`Step ${i + 1}: message text is required`); if (text.length > 1000) throw badRequest(`Step ${i + 1}: message is too long (max 1000 characters)`); return { type: 'send_text', text }; }
+      if (s.type === 'wait') { const sec = Number(s.seconds); if (!(sec >= 1 && sec <= 300)) throw badRequest(`Step ${i + 1}: wait must be 1 to 300 seconds`); return { type: 'wait', seconds: Math.round(sec) }; }
+      if (s.type === 'add_tag') { const tag = String(s.tag || '').trim().slice(0, 40); if (!tag) throw badRequest(`Step ${i + 1}: tag name is required`); return { type: 'add_tag', tag }; }
+      return { type: 'pause_bot' };
+    });
+    if (!steps.length) throw badRequest('Add at least one step');
+    if (steps.length > 12) throw badRequest('Up to 12 steps');
+    return { title, description: String(b.description || '').slice(0, 300), trigger_type: b.trigger_type, trigger_value: b.trigger_type === 'keyword' ? kw : '', steps, active: b.active === false ? 0 : 1 };
+  }
+  app.get('/api/admin/example-flows', adminOnly, () => ({ flows: q.all('SELECT * FROM example_flows ORDER BY sort_order, id').map(flowRowView) }));
+  app.post('/api/admin/example-flows', adminOnly, (ctx) => {
+    const v = exampleFlowBody(ctx.body), t = now();
+    let slug = v.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'automation', n = 2; const base = slug;
+    while (q.get('SELECT 1 FROM example_flows WHERE slug=?', slug)) slug = `${base}-${n++}`;
+    const r = q.run('INSERT INTO example_flows(slug,title,description,trigger_type,trigger_value,steps,sort_order,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', slug, v.title, v.description, v.trigger_type, v.trigger_value, JSON.stringify(v.steps), q.val('SELECT COALESCE(MAX(sort_order),0)+1 FROM example_flows'), v.active, t, t);
+    return { flow: flowRowView(q.get('SELECT * FROM example_flows WHERE id=?', Number(r.lastInsertRowid))) };
+  });
+  app.put('/api/admin/example-flows/:id', adminOnly, (ctx) => {
+    if (!q.get('SELECT 1 FROM example_flows WHERE id=?', ctx.params.id)) throw notFound('Automation not found');
+    const v = exampleFlowBody(ctx.body);
+    q.run('UPDATE example_flows SET title=?,description=?,trigger_type=?,trigger_value=?,steps=?,active=?,updated_at=? WHERE id=?', v.title, v.description, v.trigger_type, v.trigger_value, JSON.stringify(v.steps), v.active, now(), ctx.params.id);
+    return { flow: flowRowView(q.get('SELECT * FROM example_flows WHERE id=?', ctx.params.id)) };
+  });
+  app.delete('/api/admin/example-flows/:id', adminOnly, (ctx) => { q.run('DELETE FROM example_flows WHERE id=?', ctx.params.id); return { ok: true }; });
 
   /* ---------- tutorial videos manager ---------- */
   app.get('/api/admin/tutorials', adminOnly, () => ({ tutorials: q.all('SELECT * FROM tutorials ORDER BY page_key, sort_order, id').map((t) => ({ ...t, active: !!t.active, video_id: youtubeId(t.youtube_url) })), pages: TUTORIAL_PAGES }));

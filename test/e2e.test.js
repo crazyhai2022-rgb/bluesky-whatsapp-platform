@@ -666,3 +666,28 @@ test('example template gallery: seeded, resolves {website}/{phone}, admin can ad
   await api('DELETE', `/api/admin/example-templates/${id}`, { token: tok.admin });
   assert.ok(!(await api('GET', '/api/admin/example-templates', { token: tok.admin })).body.templates.some((e) => e.id === id));
 });
+
+test('ready-made automations: seeded, a project can copy one into its flows, only admins edit the gallery', async () => {
+  const pid = (await api('GET', '/api/projects', { token: tok.demo })).body.projects[0].id;
+  const A = { token: tok.demo, project: pid };
+  const g = (await api('GET', '/api/flows/examples', A)).body.examples;
+  assert.ok(g.length >= 4, 'four ready-made automations are seeded');
+  const price = g.find((x) => x.slug === 'price-enquiry');
+  assert.equal(price.trigger_type, 'keyword'); assert.ok(price.steps.some((s) => s.type === 'send_text'));
+  assert.equal((await api('GET', '/api/admin/example-flows', { token: tok.demo })).status, 403);
+  // a project copies it through the normal flows API (limits and permissions still apply)
+  const before = (await api('GET', '/api/flows', A)).body.flows.length;
+  const made = await api('POST', '/api/flows', { ...A, body: { name: price.title, trigger_type: price.trigger_type, trigger_value: price.trigger_value, steps: price.steps, active: true } });
+  assert.ok([200, 402].includes(made.status), `copy works or hits the plan limit, got ${made.status}`);
+  if (made.status === 200) { assert.equal((await api('GET', '/api/flows', A)).body.flows.length, before + 1); await api('DELETE', `/api/flows/${made.body.id}`, A); }
+  const bad = (steps) => api('POST', '/api/admin/example-flows', { token: tok.admin, body: { title: 'T', trigger_type: 'keyword', trigger_value: 'hi', steps } });
+  assert.equal((await bad([])).status, 400);
+  assert.equal((await bad([{ type: 'send_image', media_url: 'x' }])).status, 400, 'project-specific steps are not allowed in the gallery');
+  assert.equal((await bad([{ type: 'wait', seconds: 999 }])).status, 400);
+  const ok = await api('POST', '/api/admin/example-flows', { token: tok.admin, body: { title: 'Gallery Test', trigger_type: 'keyword', trigger_value: 'hello', steps: [{ type: 'send_text', text: 'Hi {{first_name}}!' }, { type: 'add_tag', tag: 'x' }] } });
+  assert.equal(ok.status, 200);
+  const id = ok.body.flow.id;
+  await api('PUT', `/api/admin/example-flows/${id}`, { token: tok.admin, body: { ...ok.body.flow, active: false } });
+  assert.ok(!(await api('GET', '/api/flows/examples', A)).body.examples.some((x) => x.id === id), 'hidden automations disappear');
+  await api('DELETE', `/api/admin/example-flows/${id}`, { token: tok.admin });
+});

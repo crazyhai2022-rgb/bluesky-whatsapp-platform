@@ -14,29 +14,30 @@ const NAV = [
   ['subscription', 'Bill & Pay (Subscription)', 'card', 'billing.manage', 'Bill & Pay'],
   ['settings', 'Settings, WhatsApp & QR', 'settings', null, 'Settings'],
   ['integrations', 'Integrations & Orders', 'plug', ['integrations.manage', 'orders.view'], 'Integrations'],
-  ['chatbot', 'AI Chatbot & Flows', 'sparkles', null, 'AI Chatbot'],
+  ['chatbot', 'AI Chatbot & Rules', 'sparkles', null, 'AI Chatbot'],
+  ['flows', 'Automation Flows', 'zap', null, 'Automation'],
   '---',
   ['referral', 'Invite & Earn (Referrals)', 'gift', null, 'Invite & Earn'],
   ['team', 'Role (Team Management)', 'shield', 'team.manage', 'Role'],
   ['projects', 'All Projects', 'folder', null, 'All Projects'],
 ];
-const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/website', 'Website (public pages)', 'globe', null, 'Website'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/examples', 'Example Templates', 'file', null, 'Examples'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
+const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/website', 'Website (public pages)', 'globe', null, 'Website'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/examples', 'Example Templates', 'file', null, 'Examples'], ['admin/automations', 'Automation Flows', 'zap', null, 'Automations'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
 
 // Pages that hold several features as tabs: [tab key, label, loader, permission]
 const HUBS = {
   campaigns: [['list', 'Campaigns', () => import('./pages/campaigns.js')], ['logs', 'Message Logs', () => import('./pages/logs.js'), 'logs.view']],
-  chatbot: [['rules', 'Chatbot Rules', () => import('./pages/chatbot.js')], ['flows', 'Automation Flows', () => import('./pages/flows.js')], ['ai', 'AI Bot Settings', () => import('./pages/settings-ai.js'), 'settings.manage']],
+  chatbot: [['rules', 'Chatbot Rules', () => import('./pages/chatbot.js')], ['ai', 'AI Bot Settings', () => import('./pages/settings-ai.js'), 'settings.manage']],
   integrations: [['overview', 'Overview & API', () => import('./pages/integrations.js'), 'integrations.manage'], ['shopify', 'Shopify', () => import('./pages/store.js'), 'integrations.manage'], ['woocommerce', 'WooCommerce', () => import('./pages/store.js'), 'integrations.manage'], ['orders', 'WhatsApp Orders', () => import('./pages/orders.js'), 'orders.view']],
   settings: [['whatsapp', 'WhatsApp Configuration', () => import('./pages/settings-whatsapp.js'), 'settings.manage', 'chat'], ['welcome', 'Welcome & Away', () => import('./pages/automation-welcome.js'), null, 'zap'], ['quick', 'Quick Replies', () => import('./pages/automation-quick.js'), null, 'message'], ['tags', 'Tags', () => import('./pages/tags.js'), 'contacts.view', 'tag'], ['qr', 'QR Code', () => import('./pages/qr.js'), null, 'qr'], ['api', 'API Key & Webhooks', () => import('./pages/settings-api.js'), 'integrations.manage', 'key']],
 };
 const HUB_SIDE = new Set(['settings']); // these hubs show their sections as a left menu instead of top tabs
 const SINGLE = {
-  referral: [() => import('./pages/referral.js')], profile: [() => import('./pages/settings-general.js')],
+  referral: [() => import('./pages/referral.js')], flows: [() => import('./pages/flows.js')], profile: [() => import('./pages/settings-general.js')],
   dashboard: [() => import('./pages/dashboard.js'), 'dashboard.view'], inbox: [() => import('./pages/inbox.js'), 'inbox.view'], templates: [() => import('./pages/templates.js')],
   contacts: [() => import('./pages/contacts.js'), 'contacts.view'], team: [() => import('./pages/team.js'), 'team.manage'], subscription: [() => import('./pages/subscription.js'), 'billing.manage'],
 };
 // Old direct links keep working and land on the right tab
-const ALIAS = { automation: 'settings/welcome', 'settings/automation': 'settings/welcome', 'settings/general': 'profile', qr: 'settings/qr', 'settings/ai': 'chatbot/ai', flows: 'chatbot/flows', logs: 'campaigns/logs', orders: 'integrations/orders', shopify: 'integrations/shopify', woocommerce: 'integrations/woocommerce' };
+const ALIAS = { automation: 'settings/welcome', 'settings/automation': 'settings/welcome', 'settings/general': 'profile', qr: 'settings/qr', 'settings/ai': 'chatbot/ai', 'chatbot/flows': 'flows', logs: 'campaigns/logs', orders: 'integrations/orders', shopify: 'integrations/shopify', woocommerce: 'integrations/woocommerce' };
 const allowed = (perm) => !perm || (Array.isArray(perm) ? perm.some(can) : can(perm));
 const WIDE = new Set(['inbox']);
 
