@@ -262,4 +262,5 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 `);
 
 // additive migration for databases created before wallet support
+try { db.exec('ALTER TABLE users ADD COLUMN avatar TEXT'); } catch { /* column already exists */ }
 try { db.exec('ALTER TABLE payments ADD COLUMN wallet_used REAL NOT NULL DEFAULT 0'); } catch { /* column already exists */ }

@@ -9,7 +9,7 @@ export function authed(ctx) {
   const tok = h.startsWith('Bearer ') ? h.slice(7) : null;
   const p = verifyToken(tok);
   if (!p) throw unauthorized('Your session has expired. Please sign in again.');
-  const user = q.get('SELECT id,name,email,phone,is_admin,status FROM users WHERE id=?', p.uid);
+  const user = q.get('SELECT id,name,email,phone,avatar,is_admin,status FROM users WHERE id=?', p.uid);
   if (!user || user.status !== 'active') throw unauthorized('This account is not active.');
   ctx.user = user;
 }

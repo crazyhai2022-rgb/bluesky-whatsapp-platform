@@ -9,7 +9,7 @@ import { getSettings, projectPlan, parsePlan, usage, checkLimit, audit, PERMISSI
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, is_admin: !!u.is_admin });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, avatar: u.avatar || null, is_admin: !!u.is_admin });
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 const pwOk = (p) => typeof p === 'string' && p.length >= 8;
 
@@ -124,7 +124,9 @@ export default function (app) {
 
   app.put('/api/auth/profile', authed, (ctx) => {
     required(ctx.body, ['name']);
-    q.run('UPDATE users SET name=?, phone=? WHERE id=?', ctx.body.name.trim(), ctx.body.phone || null, ctx.user.id);
+    const av = ctx.body.avatar === undefined ? ctx.user.avatar : (ctx.body.avatar === null || ctx.body.avatar === '' ? null : String(ctx.body.avatar));
+    if (av && !/^av([1-9]|10)$/.test(av)) throw badRequest('Choose one of the available avatars');
+    q.run('UPDATE users SET name=?, phone=?, avatar=? WHERE id=?', ctx.body.name.trim(), ctx.body.phone || null, av, ctx.user.id);
     return { user: publicUser(q.get('SELECT * FROM users WHERE id=?', ctx.user.id)) };
   });
 

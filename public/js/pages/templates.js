@@ -41,10 +41,10 @@ export default async function render({ el }) {
       if (st.tab === 'EXAMPLES') {
         const inds = ['All', ...new Set(ex.examples.map((e) => e.industry))];
         return mount(body, h('div', { class: 'row mb' }, pills(inds.map((i) => [i, i]), st.industry, (k) => { st.industry = k; draw(); })),
-          h('div', { class: 'grid g3' }, ex.examples.filter((e) => st.industry === 'All' || e.industry === st.industry).map((e) => h('div', { class: 'example' }, h('div', { class: 'row' }, h('b', { class: 'grow' }, e.title), badge(e.category, 'info')), waPreview({ ...e, header_type: e.header_type || 'NONE' }, e.sample_values), btn('Edit & Use Template', { kind: 'primary', disabled: !can('templates.manage'), onClick: () => editor({ ...e, id: null }, load) })))));
+          h('div', { class: 'grid g3 tpl-cards' }, ex.examples.filter((e) => st.industry === 'All' || e.industry === st.industry).map((e) => h('div', { class: 'example' }, h('div', { class: 'row' }, h('b', { class: 'grow' }, e.title), badge(e.category, 'info')), waPreview({ ...e, header_type: e.header_type || 'NONE' }, e.sample_values), btn('Edit & Use Template', { kind: 'primary', disabled: !can('templates.manage'), onClick: () => editor({ ...e, id: null }, load) })))));
       }
       const list = templates.filter((t) => st.tab === 'ALL' || t.status === st.tab);
-      mount(body, list.length ? h('div', { class: 'grid g3' }, list.map((t) => h('div', { class: 'example' },
+      mount(body, list.length ? h('div', { class: 'grid g3 tpl-cards' }, list.map((t) => h('div', { class: 'example' },
         h('div', { class: 'row' }, h('b', { class: 'grow mono' }, t.name), statusBadge(t.status)), h('div', { class: 'small muted' }, `${t.category} · ${t.language} · ${t.variables} variable(s) · ${fmtDate(t.created_at)}`),
         waPreview(t, t.sample_values), t.rejection_reason ? notice('bad', h('b', {}, 'Rejected: '), t.rejection_reason) : null,
         h('div', { class: 'row wrap' }, can('templates.manage') && ['DRAFT', 'REJECTED'].includes(t.status) ? [btn('Edit', { size: 'sm', icon: 'edit', onClick: () => editor(t, load) }), btn('Submit to Meta', { size: 'sm', kind: 'primary', onClick: async () => { const r = await post(`/api/templates/${t.id}/submit`); toast(r.warning || `Submitted: ${r.status}`, r.warning ? 'err' : 'ok'); load(); } })] : null,

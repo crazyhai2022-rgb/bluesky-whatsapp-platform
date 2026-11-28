@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { HttpError, rand } from './util.js';
 
 const GRAPH = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v21.0'}`;
@@ -129,11 +131,21 @@ export async function submitTemplate(cfg, tpl) {
 async function uploadSampleMedia(cfg, url) {
   if (!cfg.app_id) throw new HttpError(400, 'App ID is required to upload template media samples');
   if (!url) throw new HttpError(400, 'Add a header media file or URL first');
-  let fileRes;
-  try { fileRes = await fetch(url, { signal: AbortSignal.timeout(20000) }); } catch { throw new HttpError(400, 'Could not download the header media from its URL'); }
-  if (!fileRes.ok) throw new HttpError(400, 'Header media URL is not reachable');
-  const buf = Buffer.from(await fileRes.arrayBuffer());
-  const type = fileRes.headers.get('content-type')?.split(';')[0] || 'application/octet-stream';
+  let buf, type;
+  if (String(url).startsWith('/uploads/')) {
+    // a file uploaded through this app: read it straight from disk (a relative URL cannot be fetched from the server)
+    const file = path.join(DATA_DIR, 'uploads', path.basename(url));
+    if (!fs.existsSync(file)) throw new HttpError(400, 'The uploaded header file was not found. Upload it again');
+    buf = fs.readFileSync(file);
+    type = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.pdf': 'application/pdf' }[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  } else {
+    if (!/^https?:\/\//i.test(url)) throw new HttpError(400, 'Header media must be an uploaded file or a full https:// link');
+    let fileRes;
+    try { fileRes = await fetch(url, { signal: AbortSignal.timeout(20000) }); } catch { throw new HttpError(400, 'Could not download the header media from its URL. Upload the file instead'); }
+    if (!fileRes.ok) throw new HttpError(400, 'Header media URL is not reachable');
+    buf = Buffer.from(await fileRes.arrayBuffer());
+    type = fileRes.headers.get('content-type')?.split(';')[0] || 'application/octet-stream';
+  }
   const s = await graph(cfg, 'POST', `${cfg.app_id}/uploads`, { query: { file_length: String(buf.length), file_type: type } });
   const up = await fetch(`${GRAPH}/${s.id}`, { method: 'POST', headers: { Authorization: `OAuth ${cfg.access_token}`, file_offset: '0' }, body: buf, signal: AbortSignal.timeout(60000) });
   const j = await up.json().catch(() => ({}));

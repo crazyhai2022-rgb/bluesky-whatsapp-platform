@@ -124,7 +124,7 @@ export const statusBadge = (s) => badge(cap(String(s)), STATUS_KIND[s] ?? '');
 export const notice = (kind, ...children) => h('div', { class: `notice ${kind}` }, icon(kind === 'ok' ? 'check' : kind === 'bad' || kind === 'warn' ? 'alert' : 'info'), h('div', { class: 'grow' }, children));
 export const empty = ({ title, text, actions = [] }) => h('div', { class: 'empty' }, h('h3', {}, title), text && h('p', {}, text), actions.length ? h('div', { class: 'row' }, actions) : null);
 export const loading = () => h('div', { class: 'empty' }, h('span', { class: 'spin' }));
-export const avatar = (c, cls = '') => h('div', { class: `avatar ${cls}` }, c?.photo_url ? h('img', { src: c.photo_url, alt: '' }) : initials(c?.name || c?.phone));
+export const avatar = (c, cls = '') => h('div', { class: `avatar ${cls}${c?.avatar ? ' has-img' : ''}` }, c?.avatar ? h('img', { src: `/brand/avatars/${c.avatar}.svg`, alt: '' }) : c?.photo_url ? h('img', { src: c.photo_url, alt: '' }) : initials(c?.name || c?.phone));
 export const tabs = (items, active, onChange) => h('div', { class: 'tabs', role: 'tablist' }, items.map(([k, l]) => h('button', { class: `tab ${k === active ? 'active' : ''}`, role: 'tab', 'aria-selected': k === active, onClick: () => onChange(k) }, l)));
 export const pills = (items, active, onChange) => h('div', { class: 'pills' }, items.map(([k, l]) => h('button', { class: `pill ${k === active ? 'active' : ''}`, onClick: () => onChange(k) }, l)));
 

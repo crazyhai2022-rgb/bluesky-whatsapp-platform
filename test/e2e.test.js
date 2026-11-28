@@ -621,3 +621,12 @@ test('tags can be created before any contact uses them, and rename/delete keep t
   await api('POST', '/api/tags/delete', { ...A, body: { name: name + ' v2' } });
   assert.ok(!(await api('GET', '/api/tags', A)).body.tags.some((t) => t.name === name + ' v2'));
 });
+
+test('profile avatar: choose one of the built-in avatars, reject anything else, clear it again', async () => {
+  const put = (avatar) => api('PUT', '/api/auth/profile', { token: tok.agent, body: { name: 'Asha Agent', phone: '', avatar } });
+  assert.equal((await put('av3')).body.user.avatar, 'av3');
+  assert.equal((await api('GET', '/api/auth/me', { token: tok.agent })).body.user.avatar, 'av3');
+  assert.equal((await put('../../etc/passwd')).status, 400);
+  assert.equal((await put('av11')).status, 400);
+  assert.equal((await put(null)).body.user.avatar, null);
+});

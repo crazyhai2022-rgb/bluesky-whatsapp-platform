@@ -27,16 +27,16 @@ const HUBS = {
   campaigns: [['list', 'Campaigns', () => import('./pages/campaigns.js')], ['logs', 'Message Logs', () => import('./pages/logs.js'), 'logs.view']],
   chatbot: [['rules', 'Chatbot Rules', () => import('./pages/chatbot.js')], ['flows', 'Automation Flows', () => import('./pages/flows.js')], ['ai', 'AI Bot Settings', () => import('./pages/settings-ai.js'), 'settings.manage']],
   integrations: [['overview', 'Overview & API', () => import('./pages/integrations.js'), 'integrations.manage'], ['shopify', 'Shopify', () => import('./pages/store.js'), 'integrations.manage'], ['woocommerce', 'WooCommerce', () => import('./pages/store.js'), 'integrations.manage'], ['orders', 'WhatsApp Orders', () => import('./pages/orders.js'), 'orders.view']],
-  settings: [['general', 'General', () => import('./pages/settings-general.js'), null, 'settings'], ['whatsapp', 'WhatsApp Configuration', () => import('./pages/settings-whatsapp.js'), 'settings.manage', 'chat'], ['automation', 'Welcome, Away & Quick Replies', () => import('./pages/automation.js'), null, 'zap'], ['tags', 'Tags', () => import('./pages/tags.js'), 'contacts.view', 'tag'], ['qr', 'QR Code', () => import('./pages/qr.js'), null, 'qr'], ['api', 'API Key & Webhooks', () => import('./pages/settings-api.js'), 'integrations.manage', 'key']],
+  settings: [['whatsapp', 'WhatsApp Configuration', () => import('./pages/settings-whatsapp.js'), 'settings.manage', 'chat'], ['welcome', 'Welcome & Away', () => import('./pages/automation-welcome.js'), null, 'zap'], ['quick', 'Quick Replies', () => import('./pages/automation-quick.js'), null, 'message'], ['tags', 'Tags', () => import('./pages/tags.js'), 'contacts.view', 'tag'], ['qr', 'QR Code', () => import('./pages/qr.js'), null, 'qr'], ['api', 'API Key & Webhooks', () => import('./pages/settings-api.js'), 'integrations.manage', 'key']],
 };
 const HUB_SIDE = new Set(['settings']); // these hubs show their sections as a left menu instead of top tabs
 const SINGLE = {
-  referral: [() => import('./pages/referral.js')],
+  referral: [() => import('./pages/referral.js')], profile: [() => import('./pages/settings-general.js')],
   dashboard: [() => import('./pages/dashboard.js'), 'dashboard.view'], inbox: [() => import('./pages/inbox.js'), 'inbox.view'], templates: [() => import('./pages/templates.js')],
   contacts: [() => import('./pages/contacts.js'), 'contacts.view'], team: [() => import('./pages/team.js'), 'team.manage'], subscription: [() => import('./pages/subscription.js'), 'billing.manage'],
 };
 // Old direct links keep working and land on the right tab
-const ALIAS = { automation: 'settings/automation', qr: 'settings/qr', 'settings/ai': 'chatbot/ai', flows: 'chatbot/flows', logs: 'campaigns/logs', orders: 'integrations/orders', shopify: 'integrations/shopify', woocommerce: 'integrations/woocommerce' };
+const ALIAS = { automation: 'settings/welcome', 'settings/automation': 'settings/welcome', 'settings/general': 'profile', qr: 'settings/qr', 'settings/ai': 'chatbot/ai', flows: 'chatbot/flows', logs: 'campaigns/logs', orders: 'integrations/orders', shopify: 'integrations/shopify', woocommerce: 'integrations/woocommerce' };
 const allowed = (perm) => !perm || (Array.isArray(perm) ? perm.some(can) : can(perm));
 const WIDE = new Set(['inbox']);
 
@@ -193,7 +193,7 @@ function renderTopbar() {
   const dd = h('div', { class: 'dropdown' }, h('button', { class: 'row', style: { border: 0, background: 'none', cursor: 'pointer' }, 'aria-label': 'Account menu', onClick: (e) => { e.stopPropagation(); menu.classList.toggle('hidden'); } }, avatar(S.user, 'sm')), menu);
   mount(menu, h('div', { class: 'head' }, h('b', {}, S.user.name), h('div', { class: 'muted small' }, S.user.email)), h('hr'),
     h('div', { class: 'menu-title' }, 'Appearance'), themePicker(), h('hr'),
-    h('a', { href: '#/settings/general' }, icon('user', 'sm'), 'My profile'), h('a', { href: '#/projects' }, icon('folder', 'sm'), 'Switch project'),
+    h('a', { href: '#/profile' }, icon('user', 'sm'), 'My profile'), h('a', { href: '#/projects' }, icon('folder', 'sm'), 'Switch project'),
     S.user.is_admin ? h('a', { href: '#/admin/general' }, icon('shield', 'sm'), 'Admin panel') : null, h('hr'),
     h('button', { onClick: () => logout() }, icon('logout', 'sm'), 'Sign out'));
   document.addEventListener('click', () => menu.classList.add('hidden'));
