@@ -603,3 +603,21 @@ test('hidden tutorials stay hidden for that user until they show them again', as
   await api('POST', '/api/tutorials/hide', { token: tok.agent, body: { page_key: 'inbox', hidden: false } });
   assert.deepEqual((await get(tok.agent)).hidden, []);
 });
+
+test('tags can be created before any contact uses them, and rename/delete keep them in sync', async () => {
+  const pid = (await api('GET', '/api/projects', { token: tok.demo })).body.projects[0].id;
+  const A = { token: tok.demo, project: pid };
+  const name = 'Brand New Tag ' + Date.now();
+  const r = await api('POST', '/api/tags', { ...A, body: { name } });
+  assert.equal(r.status, 200);
+  assert.ok((await api('GET', '/api/tags', A)).body.tags.some((t) => t.name === name && t.count === 0));
+  assert.equal((await api('POST', '/api/tags', { ...A, body: { name: name.toUpperCase() } })).status, 409, 'duplicates are case-insensitive');
+  assert.equal((await api('POST', '/api/tags', { ...A, body: { name: '  ' } })).status, 400);
+  assert.equal((await api('POST', '/api/tags', { ...A, body: { name: 'a|b' } })).status, 400);
+  assert.equal((await api('POST', '/api/tags', { token: tok.viewer, project: pid, body: { name: 'x' } })).status, 403);
+  await api('POST', '/api/tags/rename', { ...A, body: { from: name, to: name + ' v2' } });
+  const names = (await api('GET', '/api/tags', A)).body.tags.map((t) => t.name);
+  assert.ok(names.includes(name + ' v2') && !names.includes(name));
+  await api('POST', '/api/tags/delete', { ...A, body: { name: name + ' v2' } });
+  assert.ok(!(await api('GET', '/api/tags', A)).body.tags.some((t) => t.name === name + ' v2'));
+});

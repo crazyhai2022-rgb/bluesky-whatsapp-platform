@@ -161,17 +161,32 @@ export default function (app) {
   app.get('/api/tags', inProject, perm('contacts.view'), (ctx) => {
     const map = new Map();
     for (const r of q.all('SELECT tags FROM contacts WHERE project_id=?', ctx.project.id)) for (const t of tagsOf(r)) map.set(t, (map.get(t) || 0) + 1);
+    for (const r of q.all('SELECT name FROM project_tags WHERE project_id=?', ctx.project.id)) if (!map.has(r.name)) map.set(r.name, 0); // tags created here before any contact uses them
     return { tags: [...map].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)) };
+  });
+  app.post('/api/tags', inProject, perm('contacts.manage'), (ctx) => {
+    const name = String(ctx.body.name || '').trim().replace(/\s+/g, ' ');
+    if (!name) throw badRequest('Enter a tag name');
+    if (name.length > 40) throw badRequest('Tag names can be up to 40 characters');
+    if (/[|,]/.test(name)) throw badRequest('Tag names cannot contain commas or the | character');
+    const exists = q.all('SELECT tags FROM contacts WHERE project_id=?', ctx.project.id).some((r) => tagsOf(r).some((t) => t.toLowerCase() === name.toLowerCase()))
+      || q.get('SELECT 1 FROM project_tags WHERE project_id=? AND lower(name)=lower(?)', ctx.project.id, name);
+    if (exists) throw new HttpError(409, `The tag “${name}” already exists`);
+    if (q.val('SELECT COUNT(*) FROM project_tags WHERE project_id=?', ctx.project.id) >= 200) throw badRequest('You can create up to 200 tags');
+    q.run('INSERT INTO project_tags(project_id,name,created_at) VALUES(?,?,?)', ctx.project.id, name, now());
+    return { tag: { name, count: 0 } };
   });
   app.post('/api/tags/rename', inProject, perm('contacts.manage'), (ctx) => {
     required(ctx.body, ['from', 'to']);
     const to = String(ctx.body.to).trim(); if (!to) throw badRequest('Enter a new tag name');
     let n = 0;
+    q.run('UPDATE OR IGNORE project_tags SET name=? WHERE project_id=? AND name=?', to, ctx.project.id, ctx.body.from); q.run('DELETE FROM project_tags WHERE project_id=? AND name=?', ctx.project.id, ctx.body.from);
     tx(() => { for (const c of q.all('SELECT id, tags FROM contacts WHERE project_id=?', ctx.project.id)) { const t = tagsOf(c); if (t.includes(ctx.body.from)) { q.run('UPDATE contacts SET tags=? WHERE id=?', JSON.stringify([...new Set(t.map((x) => (x === ctx.body.from ? to : x)))]), c.id); n++; } } });
     return { updated: n };
   });
   app.post('/api/tags/delete', inProject, perm('contacts.manage'), (ctx) => {
     required(ctx.body, ['name']); let n = 0;
+    q.run('DELETE FROM project_tags WHERE project_id=? AND name=?', ctx.project.id, ctx.body.name);
     tx(() => { for (const c of q.all('SELECT id, tags FROM contacts WHERE project_id=?', ctx.project.id)) { const t = tagsOf(c); if (t.includes(ctx.body.name)) { q.run('UPDATE contacts SET tags=? WHERE id=?', JSON.stringify(t.filter((x) => x !== ctx.body.name)), c.id); n++; } } });
     return { updated: n };
   });
