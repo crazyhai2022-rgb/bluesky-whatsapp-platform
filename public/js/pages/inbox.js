@@ -1,20 +1,32 @@
 import { get, post, put, uploadFile } from '../api.js';
 import { S, can, hooks } from '../state.js';
-import { h, mount, clear, icon, btn, input, textarea, select, field, pageHead, avatar, toast, openModal, fmtTime, fmtDate, timeAgo, badge, pills, empty, loading, cap, notice, debounce } from '../ui.js';
+import { h, mount, clear, icon, btn, input, textarea, select, field, pageHead, tutorialParts, avatar, toast, openModal, fmtTime, fmtDate, timeAgo, badge, pills, empty, loading, cap, notice, debounce } from '../ui.js';
 
 const dayKey = (d) => new Date(d).toDateString();
 const tick = (m) => (m.direction !== 'out' ? null : m.status === 'failed' ? h('span', { title: m.error, style: { color: 'var(--bad)' } }, '⚠ failed') : m.status === 'queued' || m.status === 'sending' ? '🕓' : m.status === 'sent' ? '✓' : h('span', { style: { color: m.status === 'read' ? '#2563eb' : 'inherit' } }, '✓✓'));
 
+const EXAMPLE_LIST = [['Example Customer 1', 'Yes, please confirm.'], ['Example Customer 2', 'When can I visit?'], ['Example Customer 3', 'Payment done!'], ['Example Customer 4', 'Annual plan please'], ['Example Customer 5', '4 PM please']];
+const exampleConvs = () => EXAMPLE_LIST.map(([name, p], i) => ({ id: `ex${i + 1}`, name, phone: '', last_message_preview: p, last_message_at: new Date(Date.now() - i * 3600e3).toISOString(), unread: 0, demo: true }));
+function exampleData(id) {
+  const i = Math.max(0, Number(String(id).replace('ex', '')) - 1), at = (h_, m_) => { const d = new Date(); d.setHours(h_, m_, 0, 0); return d.toISOString(); };
+  return { demo: true, contact: { id, name: EXAMPLE_LIST[i]?.[0] || 'Example Customer', phone: '', window_open: false, blocked: false, bot_paused: false, tags: [], notes: '' }, quick_replies: [], orders: [],
+    messages: [
+      { id: 1, direction: 'out', type: 'image', media_url: '/brand/example-earbuds.svg', status: 'read', source: 'agent', created_at: at(16, 0), cta: 'Call Now',
+        body: '🎧 Big Earphone Sale – Today Only! 🎧\n\nExperience powerful bass & crystal-clear calling. Perfect for music, calls & online meetings.\n\n✔ Deep Bass Sound\n✔ HD Mic for Clear Calls\n✔ Comfortable for Long Use\n✔ Works with Android & iPhone\n\n💰 Offer Price: ₹699\n🚚 Free Delivery\n🎁 Extra 10% OFF on Prepaid Orders\n\n⏳ Limited Stock Available!' },
+      { id: 2, direction: 'in', type: 'text', status: 'received', source: 'customer', created_at: at(16, 2), body: 'Hi, is this earphone available now?' },
+    ] };
+}
+
 export default async function render({ el, onCleanup }) {
   const st = { filter: 'all', search: '', convs: [], active: null, data: null, timer: null };
   const listBox = h('div', { class: 'list' }), chatBox = h('div', { class: 'chat' }), infoBox = h('div', { class: 'info' });
-  const wrap = h('div', { class: 'inbox' }, listBox, chatBox, infoBox);
-  const head = pageHead({ title: 'Inbox', subtitle: 'Shared team inbox: reply to customers, assign chats and add notes.', tutorial: 'inbox', actions: [] });
-  const diag = h('div');
-  mount(el, head, diag, wrap);
+  const wrap = h('div', { class: 'inbox inbox-full' }, listBox, chatBox, infoBox);
+  const diag = h('div', { class: 'inbox-diag' });
+  const tut = tutorialParts('inbox');
+  mount(el, diag, tut.card, wrap);
   // tell the owner why customer messages are not arriving (the usual causes are on the Meta side)
   (async () => {
-    if (!can('settings.manage') || S.status?.test_mode) return;
+    if (!can('settings.manage') || S.status?.test_mode || !S.status || S.status.api === 'not_configured') return;
     try {
       const { events } = await get('/api/settings/whatsapp/events');
       const lastMsg = events.find((e) => e.kind === 'message');
@@ -24,12 +36,17 @@ export default async function render({ el, onCleanup }) {
     } catch { /* not allowed or offline */ }
   })();
 
+  const emptyChat = () => h('div', { class: 'chat-empty' }, S.brand?.logo_url ? h('img', { src: S.brand.logo_url, alt: S.brand.name }) : null, h('h3', {}, 'Select a conversation'), h('p', {}, 'Choose a chat on the left to read and reply.'));
   async function loadList() {
     const r = await get(`/api/inbox/conversations?filter=${st.filter}&search=${encodeURIComponent(st.search)}`);
-    st.convs = r.conversations; drawList(); hooks.refreshStatus();
+    st.demo = !r.conversations.length && st.filter === 'all' && !st.search && S.status?.api !== 'connected';
+    st.convs = st.demo ? exampleConvs() : r.conversations;
+    if (!st.demo && String(st.active || '').startsWith('ex')) { st.active = null; st.data = null; mount(chatBox, emptyChat()); mount(infoBox, h('div', { class: 'empty small' }, 'Contact details appear here.')); wrap.classList.remove('chat-open'); }
+    drawList(); hooks.refreshStatus();
   }
   // the search box, filters and refresh button are built ONCE so polling never steals focus or resets scrolling
   const searchIn = input({ placeholder: 'Search by Name and Mobile', value: st.search, 'aria-label': 'Search conversations', onInput: debounce(() => { st.search = searchIn.value; loadList(); }, 300) });
+  const simSlot = h('span', { class: 'sim-slot' });
   const pillBox = h('div', { class: 'conv-pills' }), rowsBox = h('div', { class: 'conv-rows' });
   const menu = h('div', { class: 'conv-menu hidden' }, [['mine', 'Assigned to me'], ['unassigned', 'Unassigned']].map(([k, l]) => h('button', { type: 'button', onClick: () => { st.filter = st.filter === k ? 'all' : k; menu.classList.add('hidden'); drawPills(); loadList(); } }, l)));
   const filterBtn = h('button', { type: 'button', class: 'conv-fbtn', 'aria-label': 'More filters', title: 'More filters', onClick: () => menu.classList.toggle('hidden') }, icon('sliders'));
@@ -39,7 +56,7 @@ export default async function render({ el, onCleanup }) {
     filterBtn.classList.toggle('on', ['mine', 'unassigned'].includes(st.filter));
   }
   mount(listBox, h('div', { class: 'conv-top' }, h('div', { class: 'conv-search' }, icon('search', 'sm'), searchIn), filterBtn, menu),
-    h('div', { class: 'conv-bar' }, pillBox, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: loadList })), rowsBox);
+    h('div', { class: 'conv-bar' }, pillBox, simSlot, tut.showBtn, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: loadList })), rowsBox);
   drawPills();
   function drawList() {
     const keep = rowsBox.scrollTop;
@@ -48,7 +65,7 @@ export default async function render({ el, onCleanup }) {
         : empty({ title: 'No conversations', text: st.filter === 'all' && !st.search ? 'Messages from customers will show up here.' : 'Nothing matches this filter.' }));
     rowsBox.scrollTop = keep;
     const sim = S.status?.test_mode && can('inbox.reply');
-    const act = head.querySelector('.actions');
+    const act = simSlot;
     if (sim && act && !act.querySelector('[data-sim]')) { const b = btn('Simulate customer message', { icon: 'chat', onClick: simulate }); b.dataset.sim = '1'; act.append(b); }
   }
   function simulate() {
@@ -59,7 +76,7 @@ export default async function render({ el, onCleanup }) {
 
   async function open(id) {
     st.active = id; wrap.classList.add('chat-open');
-    st.data = await get(`/api/inbox/conversations/${id}`);
+    st.data = String(id).startsWith('ex') ? exampleData(id) : await get(`/api/inbox/conversations/${id}`);
     drawChat(); drawInfo(); drawList(); hooks.refreshStatus();
   }
 
@@ -71,8 +88,9 @@ export default async function render({ el, onCleanup }) {
     const nearBottom = !sameChat || prevBody.scrollHeight - prevBody.scrollTop - prevBody.clientHeight < 90, keepTop = sameChat ? prevBody.scrollTop : 0;
     const body = h('div', { class: 'chat-body', id: 'chat-body', 'data-cid': String(contact.id) });
     let last = null;
+    if (st.data.demo) body.append(h('div', { class: 'chat-label' }, 'Example: How conversations turn into sales'));
     for (const m of messages) {
-      if (dayKey(m.created_at) !== last) { last = dayKey(m.created_at); body.append(h('div', { class: 'day-sep' }, fmtDate(m.created_at))); }
+      if (!st.data.demo && dayKey(m.created_at) !== last) { last = dayKey(m.created_at); body.append(h('div', { class: 'day-sep' }, fmtDate(m.created_at))); }
       body.append(h('div', { class: `bubble ${m.direction === 'out' ? 'out' : ''} ${['bot', 'flow', 'ai'].includes(m.source) ? 'bot' : ''} ${m.status === 'failed' ? 'failed' : ''}` },
         m.type === 'image' && m.media_url ? h('img', { src: m.media_url, alt: 'Image', loading: 'lazy' }) : null,
         m.type === 'video' && m.media_url ? h('video', { src: m.media_url, controls: true }) : null,
@@ -80,8 +98,9 @@ export default async function render({ el, onCleanup }) {
         m.template_name ? h('div', { class: 'small muted' }, `Template: ${m.template_name}`) : null, m.body,
         h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? h('div', { class: 'small', style: { color: 'var(--bad)' } }, m.error) : null));
     }
-    const closed = !contact.window_open;
-    const ta = textarea({ placeholder: closed ? 'More than 24 hours since the customer wrote. Send a template to restart the chat.' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
+    const demo = !!st.data.demo, closed = !contact.window_open;
+    if (demo) { const bs = body.querySelectorAll('.bubble'); messages.forEach((m, i) => { if (m.cta && bs[i]) bs[i].after(h('div', { class: 'wa-cta' }, icon('phone', 'sm'), m.cta)); }); }
+    const ta = textarea({ placeholder: demo ? 'Type a message' : closed ? 'More than 24 hours since the customer wrote. Send a template to restart the chat.' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
       onKeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
     ta.value = draft;
     const emojiPop = h('div', { class: 'emoji-pop up hidden' }, ['😊', '😀', '😍', '🙏', '👍', '👋', '🎉', '🔥', '✨', '❤️', '✅', '⭐', '🎁', '💰', '📦', '🚚', '📞', '📍', '⏰', '👉', '❗', '🛍️', '💯', '🙌'].map((x) => h('button', { type: 'button', onClick: () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); emojiPop.classList.add('hidden'); } }, x)));
@@ -97,17 +116,16 @@ export default async function render({ el, onCleanup }) {
     }
     const qr = quick_replies.length ? select([['', 'Quick replies…'], ...quick_replies.map((q, i) => [String(i), q.title])], '', { style: { width: '150px' }, 'aria-label': 'Quick replies', onChange: (e) => { if (e.target.value !== '') { ta.value = quick_replies[+e.target.value].text; ta.focus(); } e.target.value = ''; } }) : null;
     mount(chatBox,
-      h('div', { class: 'chat-head' }, h('button', { class: 'btn icon ghost', style: { display: window.innerWidth < 800 ? '' : 'none' }, 'aria-label': 'Back to conversations', onClick: () => wrap.classList.remove('chat-open') }, icon('back')), avatar(contact),
+      demo ? null : h('div', { class: 'chat-head' }, h('button', { class: 'btn icon ghost', style: { display: window.innerWidth < 800 ? '' : 'none' }, 'aria-label': 'Back to conversations', onClick: () => wrap.classList.remove('chat-open') }, icon('back')), avatar(contact),
         h('div', { class: 'grow' }, h('b', {}, contact.name || contact.phone), h('div', { class: 'small muted' }, contact.phone)),
         closed ? badge('24h window closed', 'warn') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null),
       body,
-      closed && !contact.blocked ? h('div', { style: { padding: '8px 12px 0' } }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
+      closed && !contact.blocked && !demo ? h('div', { style: { padding: '8px 12px 0' } }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
       h('div', { class: 'composer-wrap' }, emojiPop, h('div', { class: 'composer' },
-        h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Emoji', title: 'Emoji', disabled: closed || !can('inbox.reply'), onClick: () => emojiPop.classList.toggle('hidden') }, icon('smile')), ta,
-        qr, h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Attach file', title: 'Attach file', disabled: closed || !can('inbox.reply'), onClick: () => fileIn.click() }, icon('clip')), fileIn,
-        btn('Template', { icon: 'file', size: 'sm', disabled: !can('inbox.reply') || contact.blocked, kind: closed ? 'primary' : '', onClick: () => sendTemplate(contact) }),
-        h('button', { type: 'button', class: 'csend', 'aria-label': 'Send', title: 'Send', disabled: closed || contact.blocked || !can('inbox.reply'), onClick: send }, icon('send'))),
-        h('div', { class: 'chat-brand' }, S.brand?.logo_url ? h('img', { src: S.brand.logo_url, alt: '' }) : null, h('span', {}, `${S.brand?.name || 'Code of X'} · Live Chat`))));
+        h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Emoji', title: 'Emoji', disabled: demo || closed || !can('inbox.reply'), onClick: () => emojiPop.classList.toggle('hidden') }, icon('smile')), ta,
+        qr, h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Attach file', title: 'Attach file', disabled: demo || closed || !can('inbox.reply'), onClick: () => fileIn.click() }, icon('clip')), fileIn,
+        h('button', { type: 'button', class: `cbtn${closed ? ' hot' : ''}`, 'aria-label': 'Send a template', title: 'Send a template', disabled: demo || !can('inbox.reply') || contact.blocked, onClick: () => sendTemplate(contact) }, icon('file')),
+        h('button', { type: 'button', class: 'cbtn csend', 'aria-label': 'Send', title: 'Send', disabled: demo || closed || contact.blocked || !can('inbox.reply'), onClick: send }, icon('send')))));
     body.scrollTop = nearBottom ? body.scrollHeight : keepTop;
   }
 
@@ -128,7 +146,19 @@ export default async function render({ el, onCleanup }) {
       actions: [{ label: 'Cancel' }, { label: 'Send template', primary: true, onClick: async () => { await post(`/api/inbox/conversations/${contact.id}/messages`, { template_id: +sel.value, vars: vals }); toast('Template queued', 'ok'); await open(contact.id); loadList(); } }] });
   }
 
+  function drawInfoDemo() {
+    const chip = (t) => h('span', { class: 'tag' }, t, h('button', { 'aria-label': `Remove ${t}`, disabled: true }, '×'));
+    mount(infoBox, h('div', { class: 'ex-info' },
+      h('div', { class: 'ex-top' }, h('div', { class: 'ex-av' }, 'P'), h('b', {}, 'Priya Sharma'), h('span', { class: 'muted' }, '+91 9876543210'),
+        h('div', { class: 'row', style: { justifyContent: 'center' } }, btn('Block', { icon: 'x', kind: 'danger', disabled: true }), btn('Pause', { icon: 'bot', disabled: true }))),
+      h('div', { class: 'ex-card' }, h('div', { class: 'muted small' }, 'Tags'), h('div', { class: 'row gap-4 wrap', style: { margin: '6px 0 10px' } }, ['Earbuds', 'Repeat Buyer', 'COD', 'Discount Lover'].map(chip)),
+        input({ placeholder: 'Add tag...', disabled: true }), h('div', { style: { height: '10px' } }), textarea({ disabled: true, value: 'Customer prefers wireless earbuds with long battery life. Asked about warranty and replacement policy.', rows: 3 }), h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '10px' } }, btn('Save', { kind: 'primary', disabled: true }))),
+      h('div', { class: 'ex-sec' }, h('h3', {}, 'Address'), h('div', { class: 'ex-card' }, h('b', {}, 'B-302, Shree Residency, Near Navrang Circle'), h('div', { class: 'muted small' }, 'Ahmedabad, Gujarat - 380009'))),
+      h('div', { class: 'ex-sec' }, h('h3', {}, 'Order History'), h('div', { class: 'ex-card' }, h('div', { class: 'small' }, h('b', {}, 'Status: '), 'Delivered'), h('div', { class: 'small' }, h('b', {}, 'Total: '), '₹1799'), h('div', { class: 'small' }, h('b', {}, 'Products: '), '1'))),
+      h('div', { class: 'small muted', style: { padding: '10px 16px' } }, 'This is an example. Connect your WhatsApp number to see your real customers here.')));
+  }
   async function drawInfo() {
+    if (st.data?.demo) return drawInfoDemo();
     const { contact, orders } = st.data;
     let agents = [];
     try { agents = (await get('/api/team/agents')).agents; } catch { /* viewer */ }
@@ -150,12 +180,12 @@ export default async function render({ el, onCleanup }) {
         orders.length ? orders.map((o) => h('div', { class: 'small', style: { marginBottom: '8px' } }, h('b', {}, `₹${o.total}`), ' · ', cap(o.status), h('div', { class: 'muted' }, o.items.map((i) => i.name).join(', '), ' · ', fmtDate(o.created_at)))) : h('span', { class: 'muted small' }, 'No orders yet')));
   }
 
-  mount(chatBox, h('div', { class: 'chat-empty' }, S.brand?.logo_url ? h('img', { src: S.brand.logo_url, alt: S.brand.name }) : null, h('h3', {}, 'Select a conversation'), h('p', {}, 'Choose a chat on the left to read and reply.')));
+  mount(chatBox, emptyChat());
   mount(infoBox, h('div', { class: 'empty small' }, 'Contact details appear here.'));
   await loadList();
   const q = new URLSearchParams(location.hash.split('?')[1] || '').get('contact');
   if (q) open(+q);
-  st.timer = setInterval(async () => { if (document.hidden) return; try { await loadList(); if (st.active && !document.activeElement?.matches?.('textarea,input')) { const prev = st.data?.messages.length; const r = await get(`/api/inbox/conversations/${st.active}`); if (r.messages.length !== prev || r.messages.at(-1)?.status !== st.data.messages.at(-1)?.status) { st.data = r; drawChat(); } } } catch { /* ignore transient */ } }, 6000);
+  st.timer = setInterval(async () => { if (document.hidden) return; try { await loadList(); if (st.active && !st.demo && !document.activeElement?.matches?.('textarea,input')) { const prev = st.data?.messages.length; const r = await get(`/api/inbox/conversations/${st.active}`); if (r.messages.length !== prev || r.messages.at(-1)?.status !== st.data.messages.at(-1)?.status) { st.data = r; drawChat(); } } } catch { /* ignore transient */ } }, 6000);
   onCleanup(() => clearInterval(st.timer));
   void clear; void loading;
 }

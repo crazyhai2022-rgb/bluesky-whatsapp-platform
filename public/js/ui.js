@@ -165,7 +165,7 @@ export function openVideo(v) {
   openModal({ title: v.title, size: 'lg', body: h('div', {}, h('div', { class: 'video-frame' }, h('iframe', { src: `https://www.youtube-nocookie.com/embed/${v.video_id}?autoplay=1&rel=0`, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, title: v.title, referrerpolicy: 'strict-origin-when-cross-origin' })), v.description && h('p', { class: 'muted mt' }, v.description)) });
 }
 
-function tutorialParts(pageKey) {
+export function tutorialParts(pageKey) {
   const card = h('div', { class: 'tutorial hidden', 'data-tutorial': pageKey });
   const showBtn = h('button', { class: 'help-toggle hidden', title: 'Show the tutorial video for this page', onClick: () => setHidden(false) }, icon('video2', 'sm'), 'Show tutorial');
   let videos = [];
