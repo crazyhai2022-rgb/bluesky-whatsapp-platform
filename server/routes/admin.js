@@ -2,6 +2,7 @@ import { q, tx, setClause } from '../lib/db.js';
 import { adminOnly } from '../lib/auth.js';
 import { encrypt, decrypt, mask, hashPassword } from '../lib/crypto.js';
 import { now, required, badRequest, notFound, parseJson, youtubeId, isHttpUrl, HttpError } from '../lib/util.js';
+import { rowView, INDUSTRIES, GROUPS } from '../lib/examples.js';
 import { getSettings, setSettings, parsePlan, projectPlan, usage, audit, publicUrl } from '../lib/core.js';
 
 export const GATEWAY_FIELDS = {
@@ -165,6 +166,46 @@ export default function (app) {
     markPaid(p, 'manual-' + Date.now());
     return { ok: true };
   });
+
+  /* ---------- example templates (the gallery every project sees) ---------- */
+  const IND_KEYS = INDUSTRIES.map(([k]) => k), GRP_KEYS = GROUPS.map(([k]) => k);
+  function exampleBody(b) {
+    required(b, ['title', 'body']);
+    const title = String(b.title).trim().slice(0, 80), body = String(b.body).replace(/\r\n?/g, '\n');
+    if (!title) throw badRequest('Enter a title');
+    if (body.length > 1024) throw badRequest('The message can be up to 1024 characters');
+    if (/^\s*\{\{|\{\{\d+\}\}\s*$/.test(body)) throw badRequest('The message cannot start or end with a variable. Add some text before/after it');
+    const vars = (body.match(/\{\{(\d+)\}\}/g) || []).map((x) => +x.replace(/\D/g, '')), n = vars.length ? Math.max(...vars) : 0;
+    const samples = Array.from({ length: n }, (_, i) => String((b.sample_values || [])[i] ?? '').slice(0, 60));
+    if (samples.some((s) => !s.trim())) throw badRequest('Add an example value for every variable');
+    const inds = (Array.isArray(b.industries) ? b.industries : []).filter((x) => IND_KEYS.includes(x)), grps = (Array.isArray(b.groups) ? b.groups : []).filter((x) => GRP_KEYS.includes(x));
+    if (!inds.length && !grps.length) throw badRequest('Pick at least one industry or filter group so people can find it');
+    const header = ['NONE', 'TEXT', 'IMAGE'].includes(b.header_type) ? b.header_type : 'NONE';
+    if (header === 'IMAGE' && !/^(\/|https:\/\/)/.test(String(b.image_url || ''))) throw badRequest('Add a header image (upload one)');
+    const buttons = (Array.isArray(b.buttons) ? b.buttons : []).filter((x) => x && String(x.text || '').trim()).slice(0, 10).map((x) => {
+      const text = String(x.text).trim().slice(0, 25);
+      if (x.type === 'URL') { if (!/^(https?:\/\/|\{website\})/.test(String(x.url || ''))) throw badRequest(`“${text}”: enter a full https:// link or {website}`); return { type: 'URL', text, url: String(x.url).slice(0, 2000) }; }
+      if (x.type === 'PHONE_NUMBER') { if (!/^(\+?\d[\d ]{6,18}|\{phone\})$/.test(String(x.phone_number || ''))) throw badRequest(`“${text}”: enter a phone number with country code or {phone}`); return { type: 'PHONE_NUMBER', text, phone_number: String(x.phone_number).slice(0, 20) }; }
+      return { type: 'QUICK_REPLY', text };
+    });
+    return { title, body, category: ['MARKETING', 'UTILITY', 'AUTHENTICATION'].includes(b.category) ? b.category : 'MARKETING', language: String(b.language || 'en_US').slice(0, 10),
+      header_type: header, image_url: header === 'IMAGE' ? String(b.image_url) : '', footer: String(b.footer || '').slice(0, 60), buttons, samples, industries: inds.join(','), groups: grps.join(','), active: b.active === false ? 0 : 1 };
+  }
+  const slugFor = (title) => { const base = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'template'; let s = base, n = 2; while (q.get('SELECT 1 FROM example_templates WHERE slug=?', s)) s = `${base}-${n++}`; return s; };
+  app.get('/api/admin/example-templates', adminOnly, () => ({ templates: q.all('SELECT * FROM example_templates ORDER BY sort_order, id').map(rowView), industries: INDUSTRIES.map(([key, label]) => ({ key, label })), groups: GROUPS.map(([key, label]) => ({ key, label })) }));
+  app.post('/api/admin/example-templates', adminOnly, (ctx) => {
+    const v = exampleBody(ctx.body), t = now(), order = q.val('SELECT COALESCE(MAX(sort_order),0)+1 FROM example_templates');
+    const r = q.run('INSERT INTO example_templates(slug,title,industries,groups,category,language,header_type,image_url,body,footer,buttons,sample_values,sort_order,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', slugFor(v.title), v.title, v.industries, v.groups, v.category, v.language, v.header_type, v.image_url, v.body, v.footer, JSON.stringify(v.buttons), JSON.stringify(v.samples), order, v.active, t, t);
+    audit(ctx.user.id, null, 'example_template.create', { title: v.title });
+    return { template: rowView(q.get('SELECT * FROM example_templates WHERE id=?', Number(r.lastInsertRowid))) };
+  });
+  app.put('/api/admin/example-templates/:id', adminOnly, (ctx) => {
+    if (!q.get('SELECT 1 FROM example_templates WHERE id=?', ctx.params.id)) throw notFound('Template not found');
+    const v = exampleBody(ctx.body);
+    q.run('UPDATE example_templates SET title=?,industries=?,groups=?,category=?,language=?,header_type=?,image_url=?,body=?,footer=?,buttons=?,sample_values=?,active=?,updated_at=? WHERE id=?', v.title, v.industries, v.groups, v.category, v.language, v.header_type, v.image_url, v.body, v.footer, JSON.stringify(v.buttons), JSON.stringify(v.samples), v.active, now(), ctx.params.id);
+    return { template: rowView(q.get('SELECT * FROM example_templates WHERE id=?', ctx.params.id)) };
+  });
+  app.delete('/api/admin/example-templates/:id', adminOnly, (ctx) => { q.run('DELETE FROM example_templates WHERE id=?', ctx.params.id); audit(ctx.user.id, null, 'example_template.delete', { id: ctx.params.id }); return { ok: true }; });
 
   /* ---------- tutorial videos manager ---------- */
   app.get('/api/admin/tutorials', adminOnly, () => ({ tutorials: q.all('SELECT * FROM tutorials ORDER BY page_key, sort_order, id').map((t) => ({ ...t, active: !!t.active, video_id: youtubeId(t.youtube_url) })), pages: TUTORIAL_PAGES }));

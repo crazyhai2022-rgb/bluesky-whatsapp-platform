@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { HttpError, rand } from './util.js';
 import { DATA_DIR } from './crypto.js';
 
@@ -131,7 +132,12 @@ export async function submitTemplate(cfg, tpl) {
 /** Loads the header sample: files uploaded through this app come from disk, anything else must be a full https:// link. */
 export async function readSampleMedia(url) {
   let buf, type;
-  if (String(url).startsWith('/uploads/')) {
+  if (String(url).startsWith('/brand/')) {
+    const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public', url.slice(1));
+    if (!file.includes(`${path.sep}public${path.sep}brand${path.sep}`) || !fs.existsSync(file)) throw new HttpError(400, 'The template image was not found');
+    buf = fs.readFileSync(file);
+    type = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' }[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  } else if (String(url).startsWith('/uploads/')) {
     // a file uploaded through this app: read it straight from disk (a relative URL cannot be fetched from the server)
     const file = path.join(DATA_DIR, 'uploads', path.basename(url));
     if (!fs.existsSync(file)) throw new HttpError(400, 'The uploaded header file was not found. Upload it again');

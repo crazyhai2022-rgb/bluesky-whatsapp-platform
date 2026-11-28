@@ -20,7 +20,7 @@ const NAV = [
   ['team', 'Role (Team Management)', 'shield', 'team.manage', 'Role'],
   ['projects', 'All Projects', 'folder', null, 'All Projects'],
 ];
-const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/website', 'Website (public pages)', 'globe', null, 'Website'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
+const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/website', 'Website (public pages)', 'globe', null, 'Website'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/examples', 'Example Templates', 'file', null, 'Examples'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
 
 // Pages that hold several features as tabs: [tab key, label, loader, permission]
 const HUBS = {

@@ -3,19 +3,8 @@ import { inProject, perm } from '../lib/auth.js';
 import { now, required, badRequest, notFound, parseJson, normalizePhone, validPhone, isHttpUrl, HttpError } from '../lib/util.js';
 import { checkLimit, getWa } from '../lib/core.js';
 import * as wa from '../lib/wa.js';
+import { userView, INDUSTRIES, GROUPS } from '../lib/examples.js';
 import { queueOut, processQueue, windowOpen, startCampaign, audienceContacts, runFlow, matchRule, handleInbound, upsertContact, personalize } from '../lib/engine.js';
-
-/* ---------- starter templates (the "Example Template" gallery) ---------- */
-export const EXAMPLES = [
-  { id: 'welcome', industry: 'General', title: 'Welcome message', category: 'UTILITY', name: 'welcome_message', body: 'Hi {{1}}, welcome to {{2}}! Reply to this message any time and our team will help you.', sample_values: ['Priya', 'Code of X'], buttons: [{ type: 'QUICK_REPLY', text: 'Talk to us' }] },
-  { id: 'offer', industry: 'Ecommerce', title: 'Limited-time offer', category: 'MARKETING', name: 'limited_time_offer', header_type: 'IMAGE', body: 'Hi {{1}}, get {{2}}% off on all orders today with code {{3}}. Offer ends tonight.', footer: 'Reply STOP to opt out', sample_values: ['Priya', '20', 'SAVE20'], buttons: [{ type: 'URL', text: 'Shop now', url: 'https://example.com/shop' }] },
-  { id: 'order_confirm', industry: 'Ecommerce', title: 'Order confirmation', category: 'UTILITY', name: 'order_confirmation', body: 'Hi {{1}}, your order #{{2}} is confirmed. We will notify you when it ships.', sample_values: ['Priya', '10234'], buttons: [] },
-  { id: 'shipping', industry: 'Ecommerce', title: 'Shipping update', category: 'UTILITY', name: 'order_shipped', body: 'Good news {{1}}! Order #{{2}} has shipped. Track it here: {{3}}', sample_values: ['Priya', '10234', 'https://example.com/track/10234'], buttons: [] },
-  { id: 'appointment', industry: 'Services', title: 'Appointment reminder', category: 'UTILITY', name: 'appointment_reminder', body: 'Hello {{1}}, this is a reminder of your appointment on {{2}} at {{3}}. Reply YES to confirm.', sample_values: ['Priya', '3 Dec', '4:00 PM'], buttons: [{ type: 'QUICK_REPLY', text: 'Yes, confirm' }, { type: 'QUICK_REPLY', text: 'Reschedule' }] },
-  { id: 'webinar', industry: 'Webinar', title: 'Event invitation', category: 'MARKETING', name: 'event_invitation', body: 'Hi {{1}}, you are invited to our live session on {{2}} at {{3}}. Seats are limited.', footer: 'Reply STOP to opt out', sample_values: ['Priya', '3 Dec', '3 PM'], buttons: [{ type: 'URL', text: 'Book your slot', url: 'https://example.com/event' }] },
-  { id: 'otp', industry: 'Banking', title: 'Verification code', category: 'AUTHENTICATION', name: 'verification_code', body: 'Your verification code is {{1}}. Do not share it with anyone.', sample_values: ['482913'], buttons: [] },
-  { id: 'feedback', industry: 'Services', title: 'Feedback request', category: 'MARKETING', name: 'feedback_request', body: 'Hi {{1}}, thanks for choosing us! How was your experience? Your feedback helps us improve.', footer: 'Reply STOP to opt out', sample_values: ['Priya'], buttons: [{ type: 'QUICK_REPLY', text: 'Great' }, { type: 'QUICK_REPLY', text: 'Could be better' }] },
-];
 
 const tplView = (t) => ({ ...t, buttons: parseJson(t.buttons, []), sample_values: parseJson(t.sample_values, []), variables: wa.countVars(t.body) });
 
@@ -47,7 +36,7 @@ function validateTemplate(b) {
 
 export default function (app) {
   /* ================= templates ================= */
-  app.get('/api/templates/examples', inProject, () => ({ examples: EXAMPLES }));
+  app.get('/api/templates/examples', inProject, () => ({ examples: q.all('SELECT * FROM example_templates WHERE active=1 ORDER BY sort_order, id').map(userView), industries: INDUSTRIES.map(([k, l]) => ({ key: k, label: l })), groups: GROUPS.map(([k, l]) => ({ key: k, label: l })) }));
   app.get('/api/templates', inProject, (ctx) => {
     const where = ['project_id=?'], p = [ctx.project.id];
     if (ctx.query.status) { where.push('status=?'); p.push(ctx.query.status.toUpperCase()); }

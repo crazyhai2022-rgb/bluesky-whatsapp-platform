@@ -641,3 +641,28 @@ test('template header sample: uploaded files are read from disk, bad links are r
   await assert.rejects(() => readSampleMedia('/uploads/missing.png'), /not found/);
   await assert.rejects(() => readSampleMedia('ftp://x/y.png'), /full https/);
 });
+
+test('example template gallery: seeded, resolves {website}/{phone}, admin can add/edit/hide/delete, customers cannot', async () => {
+  const get = async () => (await api('GET', '/api/templates/examples', { token: tok.demo, project: (await api('GET', '/api/projects', { token: tok.demo })).body.projects[0].id })).body;
+  const g = await get();
+  assert.ok(g.examples.length > 80, 'gallery is seeded');
+  assert.ok(g.groups.some((x) => x.key === 'trending') && g.industries.some((x) => x.key === 'ecommerce'));
+  const first = g.examples.find((e) => e.title === 'First Message');
+  assert.ok(first.groups.includes('trending') && first.industries.includes('ecommerce') && first.header_media_url.startsWith('/brand/tpl/'));
+  const urlBtn = first.buttons.find((b) => b.type === 'URL');
+  assert.match(urlBtn.url, /^https?:\/\//, '{website} is replaced'); assert.ok(!urlBtn.url.includes('{'));
+  assert.equal((await api('GET', '/api/admin/example-templates', { token: tok.demo })).status, 403, 'customers cannot manage the gallery');
+  const mk = (over = {}) => ({ title: 'Test Promo', industries: ['services'], groups: ['trending'], category: 'MARKETING', header_type: 'NONE', body: 'Hello {{1}}, big news from us today!', sample_values: ['Asha'], buttons: [{ type: 'PHONE_NUMBER', text: 'Call now', phone_number: '{phone}' }], ...over });
+  const bad = await api('POST', '/api/admin/example-templates', { token: tok.admin, body: mk({ body: '{{1}} starts with a variable' }) });
+  assert.equal(bad.status, 400);
+  assert.equal((await api('POST', '/api/admin/example-templates', { token: tok.admin, body: mk({ sample_values: [] }) })).status, 400, 'every variable needs an example');
+  assert.equal((await api('POST', '/api/admin/example-templates', { token: tok.admin, body: mk({ industries: [], groups: [] }) })).status, 400);
+  const made = await api('POST', '/api/admin/example-templates', { token: tok.admin, body: mk() });
+  assert.equal(made.status, 200);
+  const id = made.body.template.id;
+  assert.ok((await get()).examples.some((e) => e.id === id));
+  await api('PUT', `/api/admin/example-templates/${id}`, { token: tok.admin, body: mk({ title: 'Test Promo v2', active: false }) });
+  assert.ok(!(await get()).examples.some((e) => e.id === id), 'hidden templates disappear for customers');
+  await api('DELETE', `/api/admin/example-templates/${id}`, { token: tok.admin });
+  assert.ok(!(await api('GET', '/api/admin/example-templates', { token: tok.admin })).body.templates.some((e) => e.id === id));
+});

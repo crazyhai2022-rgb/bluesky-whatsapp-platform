@@ -226,6 +226,14 @@ CREATE TABLE IF NOT EXISTS uploads (
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, project_id INTEGER, action TEXT, detail TEXT, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS example_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
+  industries TEXT NOT NULL DEFAULT '', groups TEXT NOT NULL DEFAULT '',            -- comma lists: ecommerce,health / trending,general,top
+  category TEXT NOT NULL DEFAULT 'MARKETING', language TEXT NOT NULL DEFAULT 'en_US',
+  header_type TEXT NOT NULL DEFAULT 'NONE', image_url TEXT, body TEXT NOT NULL, footer TEXT,
+  buttons TEXT NOT NULL DEFAULT '[]', sample_values TEXT NOT NULL DEFAULT '[]',
+  sort_order INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS project_tags (project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (project_id, name));
 CREATE TABLE IF NOT EXISTS hidden_tutorials (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, page_key TEXT NOT NULL, PRIMARY KEY (user_id, page_key));
 CREATE TABLE IF NOT EXISTS site_pages (

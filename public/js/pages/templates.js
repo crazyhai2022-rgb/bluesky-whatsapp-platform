@@ -2,7 +2,7 @@ import { get, post, put, del } from '../api.js';
 import { can, navigate, S as AppS } from '../state.js';
 import { h, mount, icon, btn, input, textarea, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, pills, notice, cap, fmtDate, mediaField, num } from '../ui.js';
 
-const st = { tab: 'ALL', industry: 'All' };
+const st = { tab: 'ALL', industry: 'All', filter: 'g:trending', q: '' };
 let view = null; // { el, head, box }: lets the full-page editor hand control back to the list
 const fill = (t, vals = []) => String(t || '').replace(/\{\{(\d+)\}\}/g, (_, n) => vals[n - 1] || `{{${n}}}`);
 
@@ -39,9 +39,16 @@ export default async function render({ el }) {
     const body = h('div');
     const draw = () => {
       if (st.tab === 'EXAMPLES') {
-        const inds = ['All', ...new Set(ex.examples.map((e) => e.industry))];
-        return mount(body, h('div', { class: 'row mb' }, pills(inds.map((i) => [i, i]), st.industry, (k) => { st.industry = k; draw(); })),
-          h('div', { class: 'grid g3 tpl-cards' }, ex.examples.filter((e) => st.industry === 'All' || e.industry === st.industry).map((e) => h('div', { class: 'example' }, h('div', { class: 'row' }, h('b', { class: 'grow' }, e.title), badge(e.category, 'info')), waPreview({ ...e, header_type: e.header_type || 'NONE' }, e.sample_values), btn('Edit & Use Template', { kind: 'primary', disabled: !can('templates.manage'), onClick: () => editor({ ...e, id: null }, load) })))));
+        const f = st.filter || 'g:trending', [kind, key] = f.split(':');
+        const items = ex.examples.filter((e) => (kind === 'g' ? e.groups.includes(key) : e.industries.includes(key)) && (!st.q || `${e.title} ${e.body}`.toLowerCase().includes(st.q.toLowerCase())));
+        const opt = (k, label, n) => h('button', { type: 'button', class: `ex-opt${f === k ? ' on' : ''}`, onClick: () => { st.filter = k; draw(); } }, h('span', {}, label), n != null ? h('small', {}, String(n)) : null);
+        const count = (kk, kd) => ex.examples.filter((e) => (kk === 'g' ? e.groups : e.industries).includes(kd)).length;
+        const search = input({ placeholder: 'Search templates', value: st.q || '', 'aria-label': 'Search templates', onInput: (e) => { st.q = e.target.value; clearTimeout(st.qt); st.qt = setTimeout(draw, 250); } });
+        return mount(body, h('div', { class: 'ex-layout' },
+          h('aside', { class: 'ex-filters' }, h('h3', {}, 'Filters'), ex.groups.map((g) => opt(`g:${g.key}`, g.label, count('g', g.key))), h('div', { class: 'ex-sep' }), h('div', { class: 'ex-cap' }, 'INDUSTRY'), ex.industries.filter((x) => x.key !== 'general' && count('i', x.key)).map((x) => opt(`i:${x.key}`, x.label, count('i', x.key)))),
+          h('section', {}, h('div', { class: 'ex-search' }, search, h('span', { class: 'muted small' }, `${items.length} template${items.length === 1 ? '' : 's'}`)),
+            items.length ? h('div', { class: 'ex-grid' }, items.map((e) => h('article', { class: 'ex-card' }, h('div', { class: 'ex-tile' }, waPreview({ ...e, header_type: e.header_type || 'NONE' }, e.sample_values)),
+              h('h4', {}, e.title), btn('Edit & Use Template', { kind: 'primary', disabled: !can('templates.manage'), onClick: () => editor({ ...e, id: null }, load) })))) : h('div', { class: 'card' }, empty({ title: 'No templates here', text: 'Try another filter or clear your search.' })))));
       }
       const list = templates.filter((t) => st.tab === 'ALL' || t.status === st.tab);
       mount(body, list.length ? h('div', { class: 'grid g3 tpl-cards' }, list.map((t) => h('div', { class: 'example' },
@@ -76,7 +83,7 @@ const TYPES = [['TEXT_ONLY', 'Text'], ['TEXT_HEADER', 'Text with header'], ['IMA
 const MAX_BODY = 1024;
 
 /** Turns copied rich text (bold / italic / strike / line breaks) into WhatsApp markup so nothing is lost or shifted. */
-function htmlToWa(html) {
+export function htmlToWa(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const mark = (s, m) => { const t = s.trim(); if (!t || /\n/.test(t)) return s; const lead = s.slice(0, s.indexOf(t)); return lead + m + t + m + s.slice(lead.length + t.length); };
   const BLOCK = new Set(['p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote']);
@@ -101,7 +108,7 @@ function htmlToWa(html) {
 }
 
 /** Bold / italic / strike / mono around the selection (toggles off if already applied). */
-function wrapSel(ta, mk) {
+export function wrapSel(ta, mk) {
   const { selectionStart: a, selectionEnd: b, value } = ta;
   let sel = value.slice(a, b), pre = value.slice(0, a), post = value.slice(b), s0 = a, e0 = b, out;
   if (sel.length >= mk.length * 2 && sel.startsWith(mk) && sel.endsWith(mk)) { out = sel.slice(mk.length, -mk.length); s0 = a; e0 = a + out.length; }
@@ -112,7 +119,7 @@ function wrapSel(ta, mk) {
   }
   ta.value = pre + out + post; ta.setSelectionRange(s0, e0); ta.focus(); ta.dispatchEvent(new Event('input'));
 }
-function insertAt(ta, text) {
+export function insertAt(ta, text) {
   const a = ta.selectionStart, b = ta.selectionEnd;
   ta.value = ta.value.slice(0, a) + text + ta.value.slice(b);
   const pos = a + text.length; ta.setSelectionRange(pos, pos); ta.focus(); ta.dispatchEvent(new Event('input'));

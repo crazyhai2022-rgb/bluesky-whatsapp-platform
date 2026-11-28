@@ -3,7 +3,7 @@ import { S } from '../state.js';
 import { loadBrand, refreshChrome } from '../app.js';
 import { h, mount, icon, btn, input, passwordField, textarea, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, notice, toggle, check, tabs, mediaField, copyField, fmtDate, fmtDateTime, num, money, cap, debounce, openVideo } from '../ui.js';
 
-const TABS = [['general', 'General & Branding'], ['website', 'Website'], ['users', 'Users'], ['plans', 'Plans & Pricing'], ['payments', 'Payment Gateways & Billing'], ['tutorials', 'Tutorial Videos']];
+const TABS = [['general', 'General & Branding'], ['website', 'Website'], ['users', 'Users'], ['plans', 'Plans & Pricing'], ['payments', 'Payment Gateways & Billing'], ['examples', 'Example Templates'], ['tutorials', 'Tutorial Videos']];
 
 export default async function render({ el, params }) {
   const tab = TABS.some(([k]) => k === params.tab) ? params.tab : 'general';
@@ -11,7 +11,7 @@ export default async function render({ el, params }) {
   mount(el, h('div', {}, h('div', { class: 'page-head' }, h('div', { class: 'titles' }, h('h1', {}, 'Admin Panel'), h('p', {}, 'Platform-wide settings. Only platform admins can see this area.'))),
     h('div', { class: 'tabs' }, TABS.map(([k, l]) => h('a', { class: `tab ${k === tab ? 'active' : ''}`, href: `#/admin/${k}`, style: { textDecoration: 'none' } }, l))), box));
   mount(box, loading());
-  await ({ general, website: async (b) => (await import('./admin-website.js')).default(b), users, plans, payments, tutorials }[tab])(box);
+  await ({ general, website: async (b) => (await import('./admin-website.js')).default(b), users, plans, payments, tutorials, examples: async (b) => (await import('./admin-examples.js')).default(b) }[tab])(box);
 }
 
 /* ================================================================ General & Branding */

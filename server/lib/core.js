@@ -12,7 +12,7 @@ export const SETTING_DEFAULTS = {
   logo_hide_name: true,                    // the logo already carries the lettering, so the website does not repeat the name next to it
   accent_color: '#0b5d52',
   support_email: 'info@BlueSkyAge.in',      // existing real mailbox; change to your new address in Admin → General & Branding
-  support_phone: '',
+  support_phone: '+91 95071 96648',   // shown as "Help: …" in the app's top bar (edit in Admin → General & Branding)
   website_url: 'https://codeofx.com',
   footer_links: [
     { label: 'Terms', url: 'https://codeofx.com/terms' },

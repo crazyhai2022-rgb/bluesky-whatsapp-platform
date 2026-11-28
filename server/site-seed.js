@@ -678,6 +678,12 @@ function fixLogoPaths() {
 }
 export function migrateBrand() {
   fixLogoPaths();
+  // the top bar used to show the support email; make the website's phone number the default there (once, only if nobody set one)
+  if (!q.get(`SELECT 1 FROM settings WHERE key='migrated_helpphone1'`)) {
+    const cur = q.get(`SELECT value FROM settings WHERE key='support_phone'`);
+    if (!cur || !String(JSON.parse(cur.value || '""')).trim()) q.run(`INSERT OR REPLACE INTO settings (key, value) VALUES ('support_phone', ?)`, JSON.stringify('+91 95071 96648'));
+    q.run(`INSERT OR REPLACE INTO settings (key, value) VALUES ('migrated_helpphone1', '"1"')`);
+  }
   // v2: drop the old blue website colours saved by the first release so the green theme applies
   if (!q.get(`SELECT 1 FROM settings WHERE key='migrated_theme1'`)) {
     q.run(`DELETE FROM settings WHERE key IN ('site_bg','site_primary','site_accent','site_theme')`);

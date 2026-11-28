@@ -1,0 +1,2606 @@
+[
+ {
+  "slug": "first-message",
+  "title": "First Message",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/gift-ecommerce.jpg",
+  "body": "Hi {{1}} 👋\n\nThank you for choosing us! Your *first order* deserves something special.\n\nGet a flat *{{2}} OFF* on your first order above ₹{{3}}. Use code *{{4}}* at checkout.\n\nHappy shopping! 🛍️",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Shop now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "20%",
+   "499",
+   "WELCOME20"
+  ],
+  "sort_order": 1
+ },
+ {
+  "slug": "offer-message",
+  "title": "Offer Message",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/megaphone-ecommerce.jpg",
+  "body": "*Final hours! Offer ends tonight* ⏰\n\n{{1}} off on everything. Use code *{{2}}* before midnight.\n\n✅ Free delivery\n✅ Easy returns\n✅ Secure payments\n\nHappy shopping! 🎉",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Buy now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "20%",
+   "SAVE20"
+  ],
+  "sort_order": 2
+ },
+ {
+  "slug": "order-cancelled",
+  "title": "Order Cancelled",
+  "industries": "ecommerce",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cart-ecommerce.jpg",
+  "body": "Hi {{1}}, your order *#{{2}}* has been cancelled as requested.\n\nIf you paid online, the refund of ₹{{3}} will reach your account in {{4}} working days.\n\nNeed help? Just reply to this message.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call us",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "10482",
+   "1299",
+   "5-7"
+  ],
+  "sort_order": 3
+ },
+ {
+  "slug": "c-o-d-to-prepaid",
+  "title": "C.O.D to Prepaid",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/card-ecommerce.jpg",
+  "body": "Hi {{1}}, your order for *{{2}}* is confirmed 🎉\n\nPay online now and get *{{3}} OFF* on your purchase.\n\nTap below and use code *{{4}}* at payment.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "Wireless Earbuds",
+   "10%",
+   "PREPAID10"
+  ],
+  "sort_order": 4
+ },
+ {
+  "slug": "delivery-tracking",
+  "title": "Delivery Tracking",
+  "industries": "ecommerce",
+  "groups": "top",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/truck-ecommerce.jpg",
+  "body": "Hi {{1}}, your order *#{{2}}* is on its way 🚚\n\nExpected delivery: *{{3}}*.\n\nTrack your parcel anytime with the button below.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Track order",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "10482",
+   "Tomorrow, 6 PM"
+  ],
+  "sort_order": 5
+ },
+ {
+  "slug": "order-upsell",
+  "title": "Order + Upsell",
+  "industries": "ecommerce",
+  "groups": "top",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cart-ecommerce.jpg",
+  "body": "Hi {{1}}, thank you for your order *#{{2}}* 🙌\n\nCustomers who bought *{{3}}* also loved *{{4}}*. Add it now and get *{{5}} OFF*.\n\nOffer valid for 24 hours.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Add to order",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "10482",
+   "Wireless Earbuds",
+   "Carry Case",
+   "15%"
+  ],
+  "sort_order": 6
+ },
+ {
+  "slug": "new-product-launch",
+  "title": "New Product Launch",
+  "industries": "ecommerce",
+  "groups": "top",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/star-ecommerce.jpg",
+  "body": "🚀 *Just launched: {{1}}*\n\n{{2}}\n\nIntroductory price: ₹{{3}} for the first {{4}} customers.\n\nBe the first to get yours!",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Shop now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Aero Buds Pro",
+   "Deep bass, 40-hour battery and crystal-clear calls.",
+   "1999",
+   "100"
+  ],
+  "sort_order": 7
+ },
+ {
+  "slug": "product-details",
+  "title": "Product Details",
+  "industries": "ecommerce",
+  "groups": "top",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cart-ecommerce.jpg",
+  "body": "Hi {{1}}, here are the details you asked for 👇\n\n*{{2}}*\nPrice: ₹{{3}}\n{{4}}\n\nWant to order? Tap below or reply with your questions.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "View product",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "Aero Buds Pro",
+   "1999",
+   "Free delivery · 7-day returns"
+  ],
+  "sort_order": 8
+ },
+ {
+  "slug": "birthday-promotion",
+  "title": "Birthday Promotion",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/gift-ecommerce.jpg",
+  "body": "Happy birthday, {{1}}! 🎂🎉\n\nTo help you celebrate, enjoy *{{2}} OFF* storewide this month. Use code *{{3}}* at checkout.\n\nWishing you a wonderful year ahead!",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Claim offer",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "40%",
+   "BDAY40"
+  ],
+  "sort_order": 9
+ },
+ {
+  "slug": "loyalty-program",
+  "title": "Loyalty Program",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-ecommerce.jpg",
+  "body": "Hi {{1}} 💚\n\nThank you for being with us for {{2}}! As a token of appreciation, enjoy *{{3}} OFF* on your next purchase.\n\nWith love,\n{{4}} 💚",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Shop now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "3 years",
+   "50%",
+   "Code of X"
+  ],
+  "sort_order": 10
+ },
+ {
+  "slug": "diwali-offer-message",
+  "title": "Diwali Offer Message",
+  "industries": "ecommerce",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/star-ecommerce.jpg",
+  "body": "🪔 *Happy Diwali, {{1}}!* 🪔\n\nLight up your celebrations with our festive sale: up to *{{2}} OFF* plus a free gift on orders above ₹{{3}}.\n\nOffer valid till {{4}}.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Shop festive deals",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "60%",
+   "999",
+   "31 Oct"
+  ],
+  "sort_order": 11
+ },
+ {
+  "slug": "limited-time-sale",
+  "title": "Limited Time Sale",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/clock-ecommerce.jpg",
+  "body": "Hi {{1}}, here's a special gift voucher for you 🎁\n\nValid on orders above ₹{{2}}. Apply code *{{3}}* and get flat *{{4}} OFF*.\n\n⏳ Valid today only. T&C apply.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Buy now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "500",
+   "DISC40",
+   "40%"
+  ],
+  "sort_order": 12
+ },
+ {
+  "slug": "cross-sell-message",
+  "title": "Cross Sell Message",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cart-ecommerce.jpg",
+  "body": "Hey {{1}} 👋\n\nYour order *{{2}}* will reach you soon 🚚\n\nPair it with *{{3}}* and save more: use code *{{4}}* at checkout.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Buy now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "Aero Buds Pro",
+   "Carry Case",
+   "DISC40"
+  ],
+  "sort_order": 13
+ },
+ {
+  "slug": "feedback-message",
+  "title": "Feedback Message",
+  "industries": "ecommerce,general",
+  "groups": "general",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-ecommerce.jpg",
+  "body": "Hi {{1}}, how was your experience with *{{2}}*? 🌟\n\nYour feedback helps us improve. It takes just a minute.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Loved it"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Could be better"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "Aero Buds Pro"
+  ],
+  "sort_order": 14
+ },
+ {
+  "slug": "order-confirmation",
+  "title": "Order Confirmation",
+  "industries": "ecommerce",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-ecommerce.jpg",
+  "body": "Hi {{1}}, thank you for shopping with us! ✅\n\nYour order *#{{2}}* of ₹{{3}} is confirmed and will be delivered by *{{4}}*.\n\nWe'll keep you updated.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "View order",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "10482",
+   "1299",
+   "Mon, 2 Dec"
+  ],
+  "sort_order": 15
+ },
+ {
+  "slug": "abandoned-cart",
+  "title": "Abandoned Cart",
+  "industries": "ecommerce",
+  "groups": "top",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cart-ecommerce.jpg",
+  "body": "Hi {{1}}, you left something in your cart 🛒\n\n*{{2}}* is waiting for you. Complete your order in the next {{3}} hours and get *free delivery*.\n\nStock is limited!",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Complete order",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "Aero Buds Pro",
+   "4"
+  ],
+  "sort_order": 16
+ },
+ {
+  "slug": "order-confirmed",
+  "title": "Order Confirmed",
+  "industries": "ecommerce",
+  "groups": "trending",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-ecommerce.jpg",
+  "body": "Hey {{1}}, your order for *{{2}}* is confirmed 🎉\n\nWe'll notify you as soon as it ships. You can track it anytime below.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Track order",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "Aero Buds Pro"
+  ],
+  "sort_order": 17
+ },
+ {
+  "slug": "fee-reminder",
+  "title": "Fee Reminder",
+  "industries": "education",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-education.jpg",
+  "body": "Dear parent of {{1}},\n\nThis is a gentle reminder that the fee of ₹{{2}} for {{3}} is due on *{{4}}*.\n\nKindly pay on time to avoid late charges. Thank you!",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay fees",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Aarav",
+   "12,500",
+   "Term 2",
+   "10 Dec"
+  ],
+  "sort_order": 18
+ },
+ {
+  "slug": "late-fee-reminder",
+  "title": "Late Fee Reminder",
+  "industries": "education",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-education.jpg",
+  "body": "Dear parent of {{1}},\n\nThe fee of ₹{{2}} was due on {{3}}. A late fee of ₹{{4}} now applies.\n\nPlease clear the dues today. Call us if you need help.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call school",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Aarav",
+   "12,500",
+   "10 Dec",
+   "250"
+  ],
+  "sort_order": 19
+ },
+ {
+  "slug": "result-announcement",
+  "title": "Result Announcement",
+  "industries": "education",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cap-education.jpg",
+  "body": "Hi {{1}}, the results for *{{2}}* are out! 🎓\n\nCheck your marks and download your report card below. Congratulations and keep going!",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "View result",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Aarav",
+   "Term 1 Exams"
+  ],
+  "sort_order": 20
+ },
+ {
+  "slug": "holiday-announcement",
+  "title": "Holiday Announcement",
+  "industries": "education",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-education.jpg",
+  "body": "📢 *Holiday notice*\n\n{{1}} will remain closed on *{{2}}* on account of {{3}}.\n\nClasses resume on {{4}}. Wishing you a happy holiday!",
+  "footer": "Reply STOP to opt out",
+  "buttons": [],
+  "sample_values": [
+   "Sunrise Public School",
+   "25 Dec",
+   "Christmas",
+   "26 Dec"
+  ],
+  "sort_order": 21
+ },
+ {
+  "slug": "class-reschedule",
+  "title": "Class Reschedule",
+  "industries": "education",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-education.jpg",
+  "body": "Hi {{1}}, your *{{2}}* class on {{3}} has been rescheduled to *{{4}}*.\n\nSorry for the inconvenience. Reply if this time doesn't work for you.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Confirm"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Need another slot"
+   }
+  ],
+  "sample_values": [
+   "Aarav",
+   "Maths",
+   "Monday",
+   "Tuesday, 5 PM"
+  ],
+  "sort_order": 22
+ },
+ {
+  "slug": "orientation-invite",
+  "title": "Orientation Invite",
+  "industries": "education",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-education.jpg",
+  "body": "Dear {{1}}, welcome to {{2}}! 🎒\n\nYour orientation is on *{{3}}* at {{4}}. Please bring your ID and admission letter.\n\nWe can't wait to meet you.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Get directions",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Aarav",
+   "Sunrise College",
+   "Monday, 8 Jul",
+   "10 AM"
+  ],
+  "sort_order": 23
+ },
+ {
+  "slug": "admission-invite",
+  "title": "Admission Invite",
+  "industries": "education",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/megaphone-education.jpg",
+  "body": "Admissions are open for *{{1}}* 🎓\n\nHi {{2}}, secure your seat for the {{3}} batch. Early-bird fee benefits end on {{4}}.\n\nTap below to apply.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Apply now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "B.Com & BBA",
+   "Aarav",
+   "2025",
+   "31 Mar"
+  ],
+  "sort_order": 24
+ },
+ {
+  "slug": "enrollment-confirm",
+  "title": "Enrollment Confirm",
+  "industries": "education",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-education.jpg",
+  "body": "Congratulations {{1}}! 🎉\n\nYour enrollment in *{{2}}* is confirmed. Your student ID is *{{3}}*.\n\nClasses start on {{4}}.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Aarav",
+   "Data Analytics Course",
+   "STU-2041",
+   "3 Jan"
+  ],
+  "sort_order": 25
+ },
+ {
+  "slug": "attendance-updates",
+  "title": "Attendance Updates",
+  "industries": "education",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-education.jpg",
+  "body": "Dear parent, {{1}} was marked *{{2}}* on {{3}}.\n\nIf this looks wrong, please reply or call the school office.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call school",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Aarav",
+   "absent",
+   "Monday, 2 Dec"
+  ],
+  "sort_order": 26
+ },
+ {
+  "slug": "admission-announce",
+  "title": "Admission Announce",
+  "industries": "education",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/megaphone-education.jpg",
+  "body": "🎓 *Admissions {{1}} are now open!*\n\nPrograms: {{2}}\nLast date to apply: {{3}}\n\nLimited seats. Apply today.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Apply now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "2025",
+   "Science, Commerce, Arts",
+   "31 Mar"
+  ],
+  "sort_order": 27
+ },
+ {
+  "slug": "application-dropoff",
+  "title": "Application Dropoff",
+  "industries": "education",
+  "groups": "top",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cap-education.jpg",
+  "body": "Hi {{1}}, you started your application for *{{2}}* but didn't finish 📝\n\nYour progress is saved. Complete it in 2 minutes and get a callback from our counsellor.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Resume application",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Aarav",
+   "MBA 2025"
+  ],
+  "sort_order": 28
+ },
+ {
+  "slug": "credit-score-check",
+  "title": "Credit Score Check",
+  "industries": "banking",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/shield-banking.jpg",
+  "body": "Hi {{1}}, it's time to check your credit health 📊\n\nA good score unlocks better loan offers. Check yours for free in a minute.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Check score",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Rohan"
+  ],
+  "sort_order": 29
+ },
+ {
+  "slug": "large-transaction",
+  "title": "Large Transaction",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/card-banking.jpg",
+  "body": "Alert: a transaction of ₹{{1}} was made on your account ending *{{2}}* on {{3}}.\n\nIf this wasn't you, block your card immediately.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call bank",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "85,000",
+   "4821",
+   "2 Dec"
+  ],
+  "sort_order": 30
+ },
+ {
+  "slug": "server-maintenance",
+  "title": "Server maintenance",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/bell-banking.jpg",
+  "body": "⚠️ *Scheduled maintenance*\n\nOur services will be unavailable on {{1}} from {{2}} to {{3}}.\n\nPlease finish urgent transactions before this. Thank you for your patience.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Sunday, 8 Dec",
+   "1:00 AM",
+   "4:00 AM"
+  ],
+  "sort_order": 31
+ },
+ {
+  "slug": "fraud-alert",
+  "title": "Fraud Alert",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/shield-banking.jpg",
+  "body": "🚨 *Security alert*\n\nHi {{1}}, we noticed unusual activity on your account ending *{{2}}*.\n\nNever share your OTP or PIN. If you did not do this, contact us right away.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call now",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Rohan",
+   "4821"
+  ],
+  "sort_order": 32
+ },
+ {
+  "slug": "deposit-received",
+  "title": "Deposit Received",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-banking.jpg",
+  "body": "Hi {{1}}, ₹{{2}} has been credited to your account ending *{{3}}* on {{4}}.\n\nAvailable balance: ₹{{5}}.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Rohan",
+   "25,000",
+   "4821",
+   "2 Dec",
+   "1,12,400"
+  ],
+  "sort_order": 33
+ },
+ {
+  "slug": "bank-account-changes",
+  "title": "Bank Account Changes",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/card-banking.jpg",
+  "body": "Hi {{1}}, the *{{2}}* on your account was updated on {{3}}.\n\nIf you did not request this change, please contact us immediately.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call bank",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Rohan",
+   "mobile number",
+   "2 Dec"
+  ],
+  "sort_order": 34
+ },
+ {
+  "slug": "card-payment-due",
+  "title": "Card Payment Due",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/card-banking.jpg",
+  "body": "Hi {{1}}, your card ending *{{2}}* has a payment of ₹{{3}} due on *{{4}}*.\n\nPay on time to avoid late fees.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Rohan",
+   "4821",
+   "14,200",
+   "12 Dec"
+  ],
+  "sort_order": 35
+ },
+ {
+  "slug": "loan-emi-due",
+  "title": "Loan EMI Due",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-banking.jpg",
+  "body": "Reminder: your EMI of ₹{{1}} for loan *{{2}}* is due on *{{3}}*.\n\nKeep your account funded to avoid penalties.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay EMI",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "8,450",
+   "HL-20418",
+   "5 Dec"
+  ],
+  "sort_order": 36
+ },
+ {
+  "slug": "bank-loan-approved",
+  "title": "Bank Loan Approved",
+  "industries": "banking",
+  "groups": "trending",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-banking.jpg",
+  "body": "Hi {{1}}, good news! Your loan with {{2}} has been *approved* ✅\n\nLoan amount: ₹{{3}}\n\nWe've attached the loan documents. For any query, call us.\n\nKind regards,\n{{2}} team",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call now",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Rohan",
+   "RBC Bank",
+   "5,00,000"
+  ],
+  "sort_order": 37
+ },
+ {
+  "slug": "card-mailed-message",
+  "title": "Card Mailed Message",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/card-banking.jpg",
+  "body": "Hi {{1}}, your new card ending *{{2}}* has been dispatched 📬\n\nExpected delivery: {{3}}. Activate it using the app once received.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Rohan",
+   "4821",
+   "5-7 working days"
+  ],
+  "sort_order": 38
+ },
+ {
+  "slug": "new-account-created",
+  "title": "New account created",
+  "industries": "banking",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-banking.jpg",
+  "body": "Welcome to {{1}}, {{2}}! 🎉\n\nYour new account ending *{{3}}* is now active.\n\nDownload our app to set up your PIN and start banking.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Open app",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "RBC Bank",
+   "Rohan",
+   "4821"
+  ],
+  "sort_order": 39
+ },
+ {
+  "slug": "loan-offer",
+  "title": "Loan Offer",
+  "industries": "banking",
+  "groups": "top",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-banking.jpg",
+  "body": "Hi {{1}}, you have a *pre-approved loan offer* of up to ₹{{2}} 💰\n\nInterest from {{3}}% p.a. with instant disbursal.\n\nOffer valid till {{4}}.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Get offer",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Rohan",
+   "5,00,000",
+   "10.5",
+   "31 Dec"
+  ],
+  "sort_order": 40
+ },
+ {
+  "slug": "web-reminder-30-mins",
+  "title": "Web Reminder 30 mins",
+  "industries": "webinar",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/clock-webinar.jpg",
+  "body": "⏰ Starting in 30 minutes!\n\nHi {{1}}, your webinar *{{2}}* begins at {{3}}.\n\nJoin now with the button below.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Join webinar",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Meera",
+   "Content Marketing 101",
+   "4:00 PM"
+  ],
+  "sort_order": 41
+ },
+ {
+  "slug": "webinar-reminder",
+  "title": "Webinar Reminder",
+  "industries": "webinar",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-webinar.jpg",
+  "body": "Hi {{1}}, a quick reminder about *{{2}}* tomorrow at {{3}} 📅\n\nSave your seat and bring your questions!",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Join link",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Meera",
+   "Content Marketing 101",
+   "4:00 PM"
+  ],
+  "sort_order": 42
+ },
+ {
+  "slug": "webinar-confirmation",
+  "title": "Webinar Confirmation",
+  "industries": "webinar",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-webinar.jpg",
+  "body": "You're in, {{1}}! 🎉\n\nYour spot for *{{2}}* on {{3}} at {{4}} is confirmed.\n\nWe'll send you the joining link before we start.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Meera",
+   "Content Marketing 101",
+   "Saturday, 7 Dec",
+   "4:00 PM"
+  ],
+  "sort_order": 43
+ },
+ {
+  "slug": "webinar-postponed",
+  "title": "Webinar Postponed",
+  "industries": "webinar",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-webinar.jpg",
+  "body": "Hi {{1}}, we're sorry: the webinar *{{2}}* has been *postponed*.\n\nNew date: {{3}} at {{4}}. Your registration stays valid.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Meera",
+   "Content Marketing 101",
+   "Sunday, 15 Dec",
+   "4:00 PM"
+  ],
+  "sort_order": 44
+ },
+ {
+  "slug": "webinar-updates",
+  "title": "Webinar Updates",
+  "industries": "webinar",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/bell-webinar.jpg",
+  "body": "Update for *{{1}}*: {{2}}\n\nNo action needed. See you on {{3}}!",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Content Marketing 101",
+   "the session link has changed, check your email",
+   "Saturday"
+  ],
+  "sort_order": 45
+ },
+ {
+  "slug": "event-feedback",
+  "title": "Event Feedback",
+  "industries": "webinar",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-webinar.jpg",
+  "body": "Hi {{1}}, thanks for joining *{{2}}*! 🙏\n\nHow was the event? Your feedback takes 1 minute.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Give feedback",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Meera",
+   "Annual Meetup"
+  ],
+  "sort_order": 46
+ },
+ {
+  "slug": "webinar-feedback",
+  "title": "Webinar Feedback",
+  "industries": "webinar",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-webinar.jpg",
+  "body": "Thank you for attending *{{1}}*, {{2}}!\n\nTell us what you liked and what we can improve.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Loved it"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Okay"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Not great"
+   }
+  ],
+  "sample_values": [
+   "Content Marketing 101",
+   "Meera"
+  ],
+  "sort_order": 47
+ },
+ {
+  "slug": "event-invite",
+  "title": "Event Invite",
+  "industries": "webinar,general",
+  "groups": "trending,general",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-webinar.jpg",
+  "body": "Dear {{1}},\n\n{{2}} is back with another event for you! 🎟️\n\n📅 Date: {{3}}\n⏰ Time: {{4}}\n📍 Venue: {{5}}\n\nSeats are limited. Reserve yours now.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Book your slot",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Meera",
+   "Code of X",
+   "3 December",
+   "3 PM - 6 PM",
+   "Hotel Grand, Patna"
+  ],
+  "sort_order": 48
+ },
+ {
+  "slug": "webinar-upsell",
+  "title": "Webinar Upsell",
+  "industries": "webinar",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/star-webinar.jpg",
+  "body": "Hi {{1}}, hope you enjoyed *{{2}}*! 🔥\n\nMany of you asked about our *{{3}}* program. It starts on {{4}} and early registrants get *{{5}} OFF*.\n\nInterested?",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Yes"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Maybe later"
+   }
+  ],
+  "sample_values": [
+   "Meera",
+   "LinkedIn Workshop",
+   "Content Marketing 101",
+   "15 Dec",
+   "30%"
+  ],
+  "sort_order": 49
+ },
+ {
+  "slug": "webinar-invitation",
+  "title": "Webinar Invitation",
+  "industries": "webinar",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/megaphone-webinar.jpg",
+  "body": "You're invited! 🎤\n\n*{{1}}*: a free live session with {{2}}.\n\n📅 {{3}} at {{4}}\n\nLearn practical tips you can use right away.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Register free",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Grow with WhatsApp",
+   "Ayush Verma",
+   "Saturday, 7 Dec",
+   "4:00 PM"
+  ],
+  "sort_order": 50
+ },
+ {
+  "slug": "increase-referrals",
+  "title": "Increase Referrals",
+  "industries": "general",
+  "groups": "general",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/gift-general.jpg",
+  "body": "Hi {{1}} 💚\n\nLove our service? Share us with a friend and you both get *{{2}} OFF* on the next order.\n\nYour referral code: *{{3}}*.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Share now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "15%",
+   "RIYA15"
+  ],
+  "sort_order": 51
+ },
+ {
+  "slug": "festive-wishes",
+  "title": "Festive Wishes",
+  "industries": "general",
+  "groups": "general",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/star-general.jpg",
+  "body": "✨ *Happy {{1}}!* ✨\n\nWishing you and your family joy, health and prosperity.\n\nWarm regards,\n{{2}} team 🙏",
+  "footer": "Reply STOP to opt out",
+  "buttons": [],
+  "sample_values": [
+   "Diwali",
+   "Code of X"
+  ],
+  "sort_order": 52
+ },
+ {
+  "slug": "webinar-invite",
+  "title": "Webinar Invite",
+  "industries": "general",
+  "groups": "general",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-general.jpg",
+  "body": "Join our free webinar *{{1}}* on {{2}} at {{3}} 🎤\n\nHi {{4}}, spots are limited. Register in one tap.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Register",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Grow with WhatsApp",
+   "Saturday",
+   "4:00 PM",
+   "Riya"
+  ],
+  "sort_order": 53
+ },
+ {
+  "slug": "newsletter",
+  "title": "Newsletter",
+  "industries": "general",
+  "groups": "general",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/megaphone-general.jpg",
+  "body": "📰 *{{1}}: this week's highlights*\n\n• {{2}}\n• {{3}}\n• {{4}}\n\nRead the full story below.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Read more",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Code of X Weekly",
+   "New features launched",
+   "3 tips to grow faster",
+   "Customer story of the week"
+  ],
+  "sort_order": 54
+ },
+ {
+  "slug": "welcome-message",
+  "title": "Welcome Message",
+  "industries": "general,health",
+  "groups": "general",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-general.jpg",
+  "body": "Welcome, {{1}}! 👋\n\nThanks for connecting with *{{2}}*. We'll keep you posted on offers and updates.\n\nReply any time, we're happy to help.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Show offers"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Talk to us"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "Code of X"
+  ],
+  "sort_order": 55
+ },
+ {
+  "slug": "payment-reminder",
+  "title": "Payment Reminder",
+  "industries": "general",
+  "groups": "general",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-general.jpg",
+  "body": "Hi {{1}}, a friendly reminder that your payment of ₹{{2}} for *{{3}}* is pending.\n\nPlease pay at your earliest convenience. Ignore if already paid.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "2,499",
+   "Invoice #1042"
+  ],
+  "sort_order": 56
+ },
+ {
+  "slug": "payment-due",
+  "title": "Payment Due",
+  "industries": "general",
+  "groups": "general",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/clock-general.jpg",
+  "body": "Hi {{1}}, your payment of ₹{{2}} is due on *{{3}}* ⏳\n\nPay before the due date to avoid late fees.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "2,499",
+   "10 Dec"
+  ],
+  "sort_order": 57
+ },
+ {
+  "slug": "payment-invoice",
+  "title": "Payment + Invoice",
+  "industries": "general",
+  "groups": "general",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-general.jpg",
+  "body": "Thank you, {{1}}! We received ₹{{2}} 🙏\n\nYour invoice *#{{3}}* is attached below for your records.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Download invoice",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Riya",
+   "2,499",
+   "1042"
+  ],
+  "sort_order": 58
+ },
+ {
+  "slug": "payment-confirmation",
+  "title": "Payment Confirmation",
+  "industries": "general",
+  "groups": "general",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-general.jpg",
+  "body": "Payment received ✅\n\nHi {{1}}, ₹{{2}} has been received against *{{3}}* on {{4}}. Reference: {{5}}.\n\nThank you for your business!",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Riya",
+   "2,499",
+   "Invoice #1042",
+   "2 Dec",
+   "TXN82041"
+  ],
+  "sort_order": 59
+ },
+ {
+  "slug": "checkup-reminder",
+  "title": "Checkup Reminder",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cross-health.jpg",
+  "body": "Hi {{1}}, your health checkup is due 🩺\n\nBook your slot with *{{2}}* on {{3}} and stay ahead of problems.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Book now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "Dr. Mehta",
+   "Saturday"
+  ],
+  "sort_order": 60
+ },
+ {
+  "slug": "drive-user-checkup",
+  "title": "Drive User Checkup",
+  "industries": "health",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cross-health.jpg",
+  "body": "Hi {{1}}, free health camp at *{{2}}* on {{3}}, {{4}} 🏥\n\nBlood pressure, sugar and eye tests at no charge. Bring this message.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call to confirm",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "City Clinic",
+   "Sunday, 8 Dec",
+   "9 AM - 1 PM"
+  ],
+  "sort_order": 61
+ },
+ {
+  "slug": "medical-emergency",
+  "title": "Medical Emergency",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/bell-health.jpg",
+  "body": "🚑 *Emergency helpline*\n\nHi {{1}}, for urgent medical help call our 24x7 line now. An ambulance and doctor are on standby at {{2}}.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call emergency",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "City Hospital"
+  ],
+  "sort_order": 62
+ },
+ {
+  "slug": "bill-reminder",
+  "title": "Bill reminder",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-health.jpg",
+  "body": "Hi {{1}}, your hospital bill of ₹{{2}} (ref {{3}}) is pending.\n\nPlease settle it by {{4}} to avoid delays in discharge or reports.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay bill",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "18,400",
+   "HB-2231",
+   "10 Dec"
+  ],
+  "sort_order": 63
+ },
+ {
+  "slug": "healthcare-discounts",
+  "title": "Healthcare Discounts",
+  "industries": "health",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-health.jpg",
+  "body": "Hi {{1}} 💚 Take care of your health for less!\n\nGet *{{2}} OFF* on {{3}} till {{4}}. Book today.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Book now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "25%",
+   "full-body checkups",
+   "31 Dec"
+  ],
+  "sort_order": 64
+ },
+ {
+  "slug": "test-results-upload",
+  "title": "Test Results Upload",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cross-health.jpg",
+  "body": "Hi {{1}}, your *{{2}}* report is ready ✅\n\nDownload it securely below. Contact us if you'd like to discuss the results with a doctor.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "View report",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "blood test"
+  ],
+  "sort_order": 65
+ },
+ {
+  "slug": "post-surgery-reach",
+  "title": "Post Surgery Reach",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-health.jpg",
+  "body": "Hi {{1}}, hope you're recovering well after your *{{2}}* 💐\n\nPlease follow the care plan and take your medicines on time. Reply if you feel any discomfort.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "I am fine"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Need help"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "knee surgery"
+  ],
+  "sort_order": 66
+ },
+ {
+  "slug": "health-newsletter",
+  "title": "Health Newsletter",
+  "industries": "health",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cross-health.jpg",
+  "body": "🌿 *{{1}} health tips*\n\n• {{2}}\n• {{3}}\n\nRead more wellness advice below.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Read more",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "December",
+   "Drink 8 glasses of water daily",
+   "Walk 30 minutes every day"
+  ],
+  "sort_order": 67
+ },
+ {
+  "slug": "prescription-remind",
+  "title": "Prescription Remind",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/cross-health.jpg",
+  "body": "Hi {{1}}, time to refill your prescription for *{{2}}* 💊\n\nOrder it from us and get free home delivery.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Order refill",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "your regular medicines"
+  ],
+  "sort_order": 68
+ },
+ {
+  "slug": "covid-19-instruction",
+  "title": "Covid-19 Instruction",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/shield-health.jpg",
+  "body": "🛡️ *Health advisory*\n\nHi {{1}}, please follow these steps: {{2}}.\n\nStay safe. For help call our helpline.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call helpline",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "wear a mask, wash hands often and keep a safe distance"
+  ],
+  "sort_order": 69
+ },
+ {
+  "slug": "pre-meet-instruction",
+  "title": "Pre-meet Instruction",
+  "industries": "health",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-health.jpg",
+  "body": "Hi {{1}}, your appointment with *{{2}}* is on {{3}} at {{4}}.\n\nPlease carry your previous reports and arrive 10 minutes early.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Get directions",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Sneha",
+   "Dr. Mehta",
+   "Saturday, 7 Dec",
+   "11:30 AM"
+  ],
+  "sort_order": 70
+ },
+ {
+  "slug": "test-drive-reminder",
+  "title": "Test Drive Reminder",
+  "industries": "auto",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/car-auto.jpg",
+  "body": "Hi {{1}}, your test drive of the *{{2}}* is scheduled for {{3}} at {{4}} 🚗\n\nPlease carry your driving licence.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Confirm"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Reschedule"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "Nexa Sedan",
+   "Saturday",
+   "11 AM"
+  ],
+  "sort_order": 71
+ },
+ {
+  "slug": "car-emi-reminder",
+  "title": "Car EMI Reminder",
+  "industries": "auto",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-auto.jpg",
+  "body": "Hi {{1}}, your car loan EMI of ₹{{2}} is due on *{{3}}*.\n\nPay on time to keep your credit score healthy.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay EMI",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "14,500",
+   "5 Dec"
+  ],
+  "sort_order": 72
+ },
+ {
+  "slug": "car-due-for-service",
+  "title": "Car due for Service",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/car-auto.jpg",
+  "body": "Hi {{1}}, your *{{2}}* is due for service 🔧\n\nBook a slot before {{3}} and get a free wash with every service.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Book service",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "Nexa Sedan",
+   "15 Dec"
+  ],
+  "sort_order": 73
+ },
+ {
+  "slug": "sales-event-invite",
+  "title": "Sales Event Invite",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/megaphone-auto.jpg",
+  "body": "🚘 *Mega sales event!*\n\nHi {{1}}, join us at {{2}} on {{3}} for exclusive deals, exchange bonuses and instant finance.\n\nWe'd love to see you.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Register",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "Auto Plaza, Patna",
+   "14 Dec"
+  ],
+  "sort_order": 74
+ },
+ {
+  "slug": "automobile-feedback",
+  "title": "Automobile Feedback",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-auto.jpg",
+  "body": "Hi {{1}}, how was your experience with your *{{2}}*? 🚙\n\nTell us in a minute, your feedback matters.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Share feedback",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "Nexa Sedan"
+  ],
+  "sort_order": 75
+ },
+ {
+  "slug": "referral-follow-up",
+  "title": "Referral Follow up",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/gift-auto.jpg",
+  "body": "Hi {{1}}, thank you for referring {{2}}! 🙌\n\nYour reward of *₹{{3}}* will be added once they complete the purchase.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [],
+  "sample_values": [
+   "Karan",
+   "Rahul",
+   "5,000"
+  ],
+  "sort_order": 76
+ },
+ {
+  "slug": "follow-up",
+  "title": "Follow up",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-auto.jpg",
+  "body": "Hi {{1}}, just checking in on your interest in the *{{2}}* 🚗\n\nWould you like more details or a quote?",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Send quote"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Call me"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "Nexa Sedan"
+  ],
+  "sort_order": 77
+ },
+ {
+  "slug": "car-upsell-message",
+  "title": "Car upsell message",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/car-auto.jpg",
+  "body": "Hi {{1}}, protect your new *{{2}}* with our {{3}} package.\n\nSpecial price ₹{{4}} for owners this month.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "View package",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "Nexa Sedan",
+   "extended warranty",
+   "9,999"
+  ],
+  "sort_order": 78
+ },
+ {
+  "slug": "book-test-drive",
+  "title": "Book test drive",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/car-auto.jpg",
+  "body": "Ready to feel the drive? 🚗\n\nBook a free test drive of *{{1}}* at your doorstep. Pick a date and we'll handle the rest.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Book test drive",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Nexa Sedan"
+  ],
+  "sort_order": 79
+ },
+ {
+  "slug": "new-car-announcement",
+  "title": "New Car Announcement",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/star-auto.jpg",
+  "body": "🚘 *Introducing the new {{1}}!*\n\nHi {{2}}, starting at ₹{{3}}.\n\nBook yours today with a refundable token of just ₹{{4}}.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Explore",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Nexa Sedan 2025",
+   "Karan",
+   "8.99 lakh",
+   "11,000"
+  ],
+  "sort_order": 80
+ },
+ {
+  "slug": "automobile-enquiry",
+  "title": "Automobile Enquiry",
+  "industries": "auto",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-auto.jpg",
+  "body": "Hi {{1}}, thanks for your enquiry about the *{{2}}* 🚙\n\nOur advisor will call you shortly. In the meantime, tell us what you'd like to know.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Price"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Features"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Test drive"
+   }
+  ],
+  "sample_values": [
+   "Karan",
+   "Nexa Sedan"
+  ],
+  "sort_order": 81
+ },
+ {
+  "slug": "car-service-confirm",
+  "title": "Car Service Confirm",
+  "industries": "auto",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-auto.jpg",
+  "body": "Hi {{1}}, your service for *{{2}}* is confirmed ✅\n\nDate: {{3}} at {{4}}\nCentre: {{5}}\n\nSee you there.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Karan",
+   "Nexa Sedan",
+   "Monday, 9 Dec",
+   "10 AM",
+   "Auto Plaza, Patna"
+  ],
+  "sort_order": 82
+ },
+ {
+  "slug": "property-promotion",
+  "title": "Property Promotion",
+  "industries": "realestate",
+  "groups": "trending",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/house-realestate.jpg",
+  "body": "Hey {{1}},\n\nDid you like *{{2}}*? 🏡\n\nGet details of similar homes in {{3}} by tapping below.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "View property",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Rishi",
+   "73/37, Golf Course Road",
+   "Golf Course Road"
+  ],
+  "sort_order": 83
+ },
+ {
+  "slug": "real-estate-showcase",
+  "title": "Real Estate Showcase",
+  "industries": "realestate",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/house-realestate.jpg",
+  "body": "✨ *New launch in {{1}}*\n\n{{2}} · from ₹{{3}}\nPossession: {{4}}\n\nBook a site visit this week.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "View project",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Boring Road",
+   "Green Heights",
+   "45 lakh",
+   "Dec 2026"
+  ],
+  "sort_order": 84
+ },
+ {
+  "slug": "property-showcase",
+  "title": "Property Showcase",
+  "industries": "realestate",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/house-realestate.jpg",
+  "body": "Hi {{1}}, a home that matches your search 🏠\n\n*{{2}}*: {{3}} BHK in {{4}}.\n\nPrice: ₹{{5}} (negotiable).",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "See photos",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Rishi",
+   "Skyline Residency",
+   "3",
+   "Kankarbagh",
+   "62 lakh"
+  ],
+  "sort_order": 85
+ },
+ {
+  "slug": "enquiry-response",
+  "title": "Enquiry Response",
+  "industries": "realestate",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-realestate.jpg",
+  "body": "Hi {{1}}, thanks for your enquiry about *{{2}}* 🏡\n\nWe have shared the brochure below. Would you like to schedule a site visit?",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Yes, schedule"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Send price"
+   }
+  ],
+  "sample_values": [
+   "Rishi",
+   "Green Heights"
+  ],
+  "sort_order": 86
+ },
+ {
+  "slug": "property-offer",
+  "title": "Property Offer",
+  "industries": "realestate",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/gift-realestate.jpg",
+  "body": "Hi {{1}}, festive offer on *{{2}}* 🎉\n\nNo registration charges and a free modular kitchen till {{3}}.\n\nTalk to us today.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "PHONE_NUMBER",
+    "text": "Call now",
+    "phone_number": "{phone}"
+   }
+  ],
+  "sample_values": [
+   "Rishi",
+   "Green Heights",
+   "31 Dec"
+  ],
+  "sort_order": 87
+ },
+ {
+  "slug": "rent-reminder",
+  "title": "Rent Reminder",
+  "industries": "realestate",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/rupee-realestate.jpg",
+  "body": "Hi {{1}}, your rent of ₹{{2}} for *{{3}}* is due on {{4}}.\n\nPlease pay on time. Ignore if already paid.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Pay rent",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Rishi",
+   "18,000",
+   "Flat 302",
+   "5 Dec"
+  ],
+  "sort_order": 88
+ },
+ {
+  "slug": "job-alerts",
+  "title": "Job Alerts",
+  "industries": "services",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/briefcase-services.jpg",
+  "body": "💼 *New job alert*\n\nHi {{1}}, {{2}} is hiring for *{{3}}* in {{4}}.\n\nApply before {{5}}.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Apply now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Neha",
+   "Code of X",
+   "Sales Executive",
+   "Patna",
+   "15 Dec"
+  ],
+  "sort_order": 89
+ },
+ {
+  "slug": "gym-feedback",
+  "title": "Gym Feedback",
+  "industries": "services",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-services.jpg",
+  "body": "Hi {{1}}, how are your workouts going at *{{2}}*? 💪\n\nTell us what we can improve.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Great"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Needs work"
+   }
+  ],
+  "sample_values": [
+   "Arjun",
+   "FitZone Gym"
+  ],
+  "sort_order": 90
+ },
+ {
+  "slug": "gym-promotion",
+  "title": "Gym Promotion",
+  "industries": "services",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/star-services.jpg",
+  "body": "🔥 *{{1}} membership offer*\n\nHi {{2}}, join before {{3}} and get *{{4}} OFF* plus a free fitness assessment.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Join now",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "FitZone",
+   "Arjun",
+   "31 Dec",
+   "30%"
+  ],
+  "sort_order": 91
+ },
+ {
+  "slug": "gym-welcome-message",
+  "title": "Gym welcome message",
+  "industries": "services",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-services.jpg",
+  "body": "Welcome to *{{1}}*, {{2}}! 💪\n\nYour membership is active till {{3}}. Your trainer {{4}} will reach out shortly.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "FitZone",
+   "Arjun",
+   "31 Dec 2025",
+   "Vikram"
+  ],
+  "sort_order": 92
+ },
+ {
+  "slug": "food-delivered",
+  "title": "Food delivered",
+  "industries": "services",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/check-services.jpg",
+  "body": "Hi {{1}}, your order from *{{2}}* has been delivered 🍽️\n\nEnjoy your meal! Rate us below.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Rate order",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Arjun",
+   "Spice Kitchen"
+  ],
+  "sort_order": 93
+ },
+ {
+  "slug": "order-picked-up",
+  "title": "Order Picked Up",
+  "industries": "services",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/truck-services.jpg",
+  "body": "Hi {{1}}, your order *#{{2}}* has been picked up by {{3}} and is on its way 🛵\n\nEstimated arrival: {{4}} minutes.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Track live",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Arjun",
+   "8841",
+   "Ravi",
+   "20"
+  ],
+  "sort_order": 94
+ },
+ {
+  "slug": "service-feedback",
+  "title": "Service Feedback",
+  "industries": "services",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/chat-services.jpg",
+  "body": "Hi {{1}}, thanks for choosing *{{2}}*! ⭐\n\nHow was our service today? Your feedback takes 30 seconds.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Excellent"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Good"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Poor"
+   }
+  ],
+  "sample_values": [
+   "Arjun",
+   "Code of X"
+  ],
+  "sort_order": 95
+ },
+ {
+  "slug": "interview-reminder",
+  "title": "Interview Reminder",
+  "industries": "services",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/briefcase-services.jpg",
+  "body": "Hi {{1}}, a reminder for your interview with *{{2}}* on {{3}} at {{4}} 💼\n\nPlease carry your ID and resume. Good luck!",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Get directions",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Neha",
+   "Code of X",
+   "Monday, 9 Dec",
+   "11 AM"
+  ],
+  "sort_order": 96
+ },
+ {
+  "slug": "appointment-reminder",
+  "title": "Appointment Reminder",
+  "industries": "services",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/calendar-services.jpg",
+  "body": "Hi {{1}}, a reminder of your appointment with *{{2}}* on {{3}} at {{4}} 📅\n\nReply to confirm or reschedule.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Confirm"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Reschedule"
+   }
+  ],
+  "sample_values": [
+   "Arjun",
+   "Glow Salon",
+   "Saturday, 7 Dec",
+   "4 PM"
+  ],
+  "sort_order": 97
+ },
+ {
+  "slug": "blood-donation",
+  "title": "Blood Donation",
+  "industries": "nonprofit",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/drop-nonprofit.jpg",
+  "body": "🩸 *Urgent blood donation drive*\n\nHi {{1}}, {{2}} needs {{3}} donors on {{4}} at {{5}}.\n\nOne donation can save up to three lives.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Register to donate",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Anita",
+   "Red Cross Society",
+   "50",
+   "Sunday, 8 Dec",
+   "Town Hall"
+  ],
+  "sort_order": 98
+ },
+ {
+  "slug": "recruit-volunteers",
+  "title": "Recruit Volunteers",
+  "industries": "nonprofit",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-nonprofit.jpg",
+  "body": "Hi {{1}}, join us as a volunteer 🤝\n\n{{2}} needs people for *{{3}}*. Just {{4}} hours a week can change lives.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Sign up",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Anita",
+   "Helping Hands",
+   "the weekend school program",
+   "3"
+  ],
+  "sort_order": 99
+ },
+ {
+  "slug": "volunteer",
+  "title": "Volunteer",
+  "industries": "nonprofit",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-nonprofit.jpg",
+  "body": "Thank you for volunteering, {{1}}! 💛\n\nYour shift is on *{{2}}* at {{3}}, location: {{4}}. We'll share the details shortly.",
+  "footer": "",
+  "buttons": [],
+  "sample_values": [
+   "Anita",
+   "Saturday",
+   "9 AM",
+   "Community Hall"
+  ],
+  "sort_order": 100
+ },
+ {
+  "slug": "donation-thank-you",
+  "title": "Donation Thank You",
+  "industries": "nonprofit",
+  "groups": "",
+  "category": "UTILITY",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/heart-nonprofit.jpg",
+  "body": "Dear {{1}},\n\nThank you for your generous donation of ₹{{2}} 🙏\n\nYour support helps {{3}}. Your receipt is attached below.",
+  "footer": "",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Download receipt",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Anita",
+   "5,000",
+   "feed 100 children this month"
+  ],
+  "sort_order": 101
+ },
+ {
+  "slug": "campaign-location",
+  "title": "Campaign Location",
+  "industries": "nonprofit",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/house-nonprofit.jpg",
+  "body": "📍 *{{1}} campaign*\n\nJoin us on {{2}} at {{3}}. Bring friends and family!",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "URL",
+    "text": "Get directions",
+    "url": "{website}"
+   }
+  ],
+  "sample_values": [
+   "Clean City Drive",
+   "Sunday, 8 Dec",
+   "Gandhi Maidan"
+  ],
+  "sort_order": 102
+ },
+ {
+  "slug": "inviting-volunteers",
+  "title": "Inviting Volunteers",
+  "industries": "nonprofit",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/megaphone-nonprofit.jpg",
+  "body": "Hi {{1}}, we're inviting volunteers for *{{2}}* on {{3}} 🙌\n\nWill you join us?",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "Yes, I will join"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Maybe"
+   }
+  ],
+  "sample_values": [
+   "Anita",
+   "Tree Plantation Day",
+   "Sunday, 8 Dec"
+  ],
+  "sort_order": 103
+ },
+ {
+  "slug": "ngo-optin",
+  "title": "NGO Optin",
+  "industries": "nonprofit",
+  "groups": "",
+  "category": "MARKETING",
+  "language": "en_US",
+  "header_type": "IMAGE",
+  "image_url": "/brand/tpl/bell-nonprofit.jpg",
+  "body": "Hi {{1}}, want to hear how your support is changing lives? 💛\n\nReply *YES* to receive updates from {{2}}.",
+  "footer": "Reply STOP to opt out",
+  "buttons": [
+   {
+    "type": "QUICK_REPLY",
+    "text": "YES"
+   },
+   {
+    "type": "QUICK_REPLY",
+    "text": "Not now"
+   }
+  ],
+  "sample_values": [
+   "Anita",
+   "Helping Hands"
+  ],
+  "sort_order": 104
+ }
+]
