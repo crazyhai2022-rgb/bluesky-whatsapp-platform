@@ -208,6 +208,7 @@ function renderTopbar() {
     bare ? h('a', { class: 'topbar-brand', href: '#/projects' }, brandMark(true)) : h('button', { class: 'btn icon ghost menu-btn', 'aria-label': 'Toggle menu', title: 'Expand / collapse menu', onClick: () => { if (window.innerWidth <= 800) shell.sidebar.classList.toggle('open'); else { localStorage.setItem('bsa.nav', navMode() === 'full' ? 'rail' : 'full'); applyNavMode(); } } }, icon('menu')), pdd,
     S.project && !bare ? h('div', { class: 'chips' }, statusChip('API Status', apiLabel, apiKind, 'info'), statusChip('Conversations', String(st?.unread ?? 0), st?.unread ? 'warn' : '', 'message'), statusChip('Quality', st?.quality || 'N/A', st?.quality === 'GREEN' ? 'ok' : '', 'zap'),
       h('button', { class: 'btn icon ghost', 'aria-label': 'Refresh status', title: 'Refresh status', onClick: refreshStatus }, icon('refresh', 'sm'))) : null,
+    !bare && hooks.topExtra ? hooks.topExtra : null,
     h('div', { class: 'right row gap-12' },
       h('span', { class: 'help-phone' }, 'Help: ', phone ? h('b', {}, phone) : h('a', { href: `mailto:${S.brand.support_email}` }, S.brand.support_email)),
       h('a', { class: 'btn icon ghost', href: '#/inbox', 'aria-label': 'Notifications', title: st?.unread ? `${st.unread} unread conversation(s)` : 'No unread conversations' }, icon('bell')), dd));

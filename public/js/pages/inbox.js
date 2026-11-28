@@ -24,6 +24,8 @@ export default async function render({ el, onCleanup }) {
   const diag = h('div', { class: 'inbox-diag' });
   const tut = tutorialParts('inbox');
   mount(el, diag, tut.card, wrap);
+  // "Show tutorial" lives in the top bar (next to the logo and status chips) so the conversation list keeps its space
+  tut.showBtn.classList.add('topbar-tut'); hooks.topExtra = tut.showBtn; hooks.refreshStatus();
   // tell the owner why customer messages are not arriving (the usual causes are on the Meta side)
   (async () => {
     if (!can('settings.manage') || S.status?.test_mode || !S.status || S.status.api === 'not_configured') return;
@@ -56,7 +58,7 @@ export default async function render({ el, onCleanup }) {
     filterBtn.classList.toggle('on', ['mine', 'unassigned'].includes(st.filter));
   }
   mount(listBox, h('div', { class: 'conv-top' }, h('div', { class: 'conv-search' }, icon('search', 'sm'), searchIn), filterBtn, menu),
-    h('div', { class: 'conv-bar' }, pillBox, simSlot, tut.showBtn, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: loadList })), rowsBox);
+    h('div', { class: 'conv-bar' }, pillBox, simSlot, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: loadList })), rowsBox);
   drawPills();
   function drawList() {
     const keep = rowsBox.scrollTop;
@@ -186,6 +188,6 @@ export default async function render({ el, onCleanup }) {
   const q = new URLSearchParams(location.hash.split('?')[1] || '').get('contact');
   if (q) open(+q);
   st.timer = setInterval(async () => { if (document.hidden) return; try { await loadList(); if (st.active && !st.demo && !document.activeElement?.matches?.('textarea,input')) { const prev = st.data?.messages.length; const r = await get(`/api/inbox/conversations/${st.active}`); if (r.messages.length !== prev || r.messages.at(-1)?.status !== st.data.messages.at(-1)?.status) { st.data = r; drawChat(); } } } catch { /* ignore transient */ } }, 6000);
-  onCleanup(() => clearInterval(st.timer));
+  onCleanup(() => { clearInterval(st.timer); hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
   void clear; void loading;
 }

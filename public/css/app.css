@@ -565,3 +565,8 @@ table.t td { padding: 12px 16px; }
 @media (max-width: 800px) { .inbox-full { grid-template-columns: 1fr; } .chat-label { font-size: 16px; } }
 
 .conv-bar .help-toggle { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+
+.conv-pills { flex-wrap: nowrap; gap: 4px; } .cpill { white-space: nowrap; padding: 6px 12px; }
+.conv-bar { gap: 6px; padding-right: 8px; }
+.topbar-tut { margin-left: 8px; padding: 5px 12px; font-size: 13px; white-space: nowrap; flex: none; } .topbar-tut.hidden { display: none; }
+@media (max-width: 900px) { .topbar-tut { display: none; } }
