@@ -524,3 +524,12 @@ table.t td { padding: 12px 16px; }
 :root[data-theme="dark"] .composer { background: #202c33; } :root[data-theme="dark"] .composer textarea.msg-in { color: #e9edef; } :root[data-theme="dark"] .chat-brand { color: #8696a0; } :root[data-theme="dark"] .day-sep { background: #182229; color: #8696a0; }
 @media (max-width: 1200px) { .inbox { grid-template-columns: 300px minmax(0, 1fr); } .inbox .info { display: none; } }
 @media (max-width: 800px) { .inbox { grid-template-columns: 1fr; } .chat-body { padding: 12px; } .composer .btn { display: none; } }
+
+/* ===== Live chat theme: doodle wallpaper, toned down so text stays easy to read ===== */
+.chat { background: linear-gradient(rgba(255, 255, 255, .06), rgba(14, 40, 36, .10)), url('/brand/chat-bg-v1.jpg') center / cover no-repeat; }
+.chat-body, .composer-wrap, .chat-empty { background: transparent !important; background-image: none !important; }
+:root[data-theme="dark"] .chat, :root[data-theme="liquid"] .chat { background: linear-gradient(rgba(6, 18, 17, .55), rgba(6, 18, 17, .55)), url('/brand/chat-bg-v1.jpg') center / cover no-repeat; }
+.chat-brand { color: #f2faf7; text-shadow: 0 1px 2px rgba(0,0,0,.45); } .chat-brand img { background: #fff; border-radius: 6px; padding: 2px 6px; }
+.chat-empty h3 { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); } .chat-empty p { color: #eaf6f2; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.day-sep { background: rgba(255,255,255,.88); }
+.chat-head, .chat-head * { text-shadow: none; }
