@@ -33,20 +33,20 @@ const upgradeBtn = () => h('button', { type: 'button', class: 'btn-gold', title:
 function quickStart(setup) {
   if (setup.complete) {
     return h('div', { class: 'card congrats' }, h('div', { class: 'card-b' },
-      h('div', { class: 'cg-top' }, h('div', { class: 'cg-badge' }, '🎉'), h('div', { class: 'grow' }, h('h2', {}, 'Congratulations! Your setup is complete'), h('div', { class: 'muted' }, 'WhatsApp is connected and tested, your content is ready and your plan is active. You are all set to start growing.'))),
-      h('div', { class: 'cg-chips' }, setup.steps.slice(0, -1).map((s) => h('span', { class: 'cg-chip' }, icon('check', 'sm'), s.short))),
+      h('div', { class: 'cg-top' }, h('div', { class: 'cg-badge' }, '🎉'), h('div', { class: 'grow' }, h('h2', {}, 'Congratulations! Your setup is complete'), h('div', { class: 'muted' }, 'WhatsApp is connected and your plan is active. From here you can send test messages, add templates and contacts, and start growing.'))),
+      h('div', { class: 'cg-chips' }, setup.steps.map((s) => h('span', { class: 'cg-chip' }, icon('check', 'sm'), s.short))),
       h('div', { class: 'row wrap mt' }, btn('Send a campaign', { kind: 'primary', icon: 'send', onClick: () => navigate('/campaigns') }), btn('Open Live Chat', { icon: 'message', onClick: () => navigate('/inbox') }), btn('Add an automation', { icon: 'zap', onClick: () => navigate('/flows') }))));
   }
   return h('div', { class: 'card' },
-    h('div', { class: 'card-h band' }, h('h2', {}, 'Quick Start'), h('div', { class: 'row', style: { gap: '10px' } }, setup.free ? upgradeBtn() : null, badge(`${setup.done} of ${setup.total} done`, setup.done ? 'info' : 'warn'))),
+    h('div', { class: 'card-h band' }, h('h2', {}, 'Quick Setup'), h('div', { class: 'row', style: { gap: '10px' } }, setup.free ? upgradeBtn() : null, badge(`${setup.done} of ${setup.total} done`, setup.done ? 'info' : 'warn'))),
     h('div', { class: 'card-b' },
       h('div', { class: 'steps compact', role: 'list' }, setup.steps.map((s, i) => h('div', { class: `step ${s.done ? 'done' : i === setup.current ? 'current' : ''}`, role: 'listitem' },
         h('div', { class: 'dot' }, s.done ? icon('check', 'sm') : i + 1), h('b', {}, s.short || s.title)))),
-      h('div', { class: 'check-list mt-lg' }, setup.steps.map((s, i) => h('div', { class: s.key === 'complete' && !s.done ? 'locked' : '' },
+      h('div', { class: 'check-list mt-lg' }, setup.steps.map((s, i) => h('div', {},
         h('span', { class: `tick ${s.done ? 'done' : ''}` }, s.done ? icon('check', 'sm') : null),
-        h('div', { class: 'grow' }, h('b', {}, s.key === 'complete' ? s.title : `Step ${i + 1}: ${s.title}`), h('div', { class: 'muted small' }, s.done ? 'Done' : s.hint),
+        h('div', { class: 'grow' }, h('b', {}, `Step ${i + 1}: ${s.title}`), h('div', { class: 'muted small' }, s.done ? 'Done' : s.hint),
           s.partial ? h('div', { class: 'row gap-4 mt', style: { marginTop: '4px' } }, Object.entries(s.partial).map(([k, v]) => badge(`${cap(k)} ${v ? '✓' : '—'}`, v ? 'ok' : ''))) : null),
-        s.key === 'complete' && !s.done ? null : s.done ? btn('Review', { size: 'sm', onClick: () => navigate(s.route) }) : btn(i === setup.current ? 'Continue Setup' : 'Apply Now', { size: 'sm', kind: i === setup.current ? 'primary' : '', onClick: () => navigate(s.route) }))))));
+        s.done ? btn('Review', { size: 'sm', onClick: () => navigate(s.route) }) : btn(i === setup.current ? 'Continue Setup' : 'Apply Now', { size: 'sm', kind: i === setup.current ? 'primary' : '', onClick: () => navigate(s.route) }))))));
 }
 
 export default async function render({ el }) {

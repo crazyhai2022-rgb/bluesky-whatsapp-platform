@@ -259,7 +259,7 @@ async function projectsView(el) {
 function createProjectDialog(onCreated) {
   const name = input({ placeholder: 'e.g. Acme Store' }), industry = select([['', 'Select category'], ...INDUSTRIES.map((x) => [x, x])], '');
   openModal({ title: 'Create new project', body: h('div', {}, field('Project name', name), field('What does your company do?', industry),
-    h('div', { class: 'notice info' }, icon('info'), 'No trial or plan is applied automatically. After creating the project, follow the Quick Start steps: connect WhatsApp, add templates and contacts, then choose a plan.')),
+    h('div', { class: 'notice info' }, icon('info'), 'No trial or plan is applied automatically. After creating the project, follow the Quick Setup steps: connect WhatsApp, then choose a plan.')),
     actions: [{ label: 'Cancel' }, { label: 'Create project', primary: true, onClick: async () => {
       if (!name.value.trim()) { toast('Enter a project name', 'err'); return false; }
       if (!industry.value) { toast('Select a category', 'err'); return false; }

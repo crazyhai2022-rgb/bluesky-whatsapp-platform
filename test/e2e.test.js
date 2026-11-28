@@ -108,7 +108,7 @@ test('WhatsApp config: validation, save, secrets are masked, verify connection, 
   assert.equal(by('webhook').done, false, 'webhook not verified yet');
   assert.equal(by('whatsapp').done, true, 'connection verified');
   assert.equal(dash.setup.steps[dash.setup.current].key, 'webhook');
-  assert.equal(dash.setup.steps.at(-1).key, 'complete'); assert.equal(dash.setup.free, true);
+  assert.equal(dash.setup.total, 4, 'three WhatsApp steps and the payment step'); assert.equal(dash.setup.steps.at(-1).key, 'plan'); assert.equal(dash.setup.free, true);
 });
 
 test('webhook: GET verification handshake and signed POST (real, non-mock config)', async () => {
