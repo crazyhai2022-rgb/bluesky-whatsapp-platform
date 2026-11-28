@@ -570,3 +570,5 @@ table.t td { padding: 12px 16px; }
 .conv-bar { gap: 6px; padding-right: 8px; }
 .topbar-tut { margin-left: 8px; padding: 5px 12px; font-size: 13px; white-space: nowrap; flex: none; } .topbar-tut.hidden { display: none; }
 @media (max-width: 900px) { .topbar-tut { display: none; } }
+
+.avatar.brand-av { background: #fff; border: 1px solid var(--line); width: 44px; height: 44px; } .avatar.brand-av img { width: 26px; height: 26px; object-fit: contain; }
