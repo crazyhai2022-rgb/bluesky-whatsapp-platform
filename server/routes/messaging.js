@@ -89,7 +89,7 @@ export default function (app) {
     const t = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
     if (!t) throw notFound('Template not found');
     if (q.get(`SELECT 1 FROM campaigns WHERE template_id=? AND status IN ('scheduled','running')`, t.id)) throw badRequest('This template is used by an active campaign');
-    if (t.meta_template_id && !String(t.meta_template_id).startsWith('MOCK')) { try { await wa.deleteTemplate(getWa(ctx.project.id), t.name); } catch (e) { throw new HttpError(502, `Could not delete on Meta: ${e.message}`); } }
+    if (t.meta_template_id && !String(t.meta_template_id).startsWith('MOCK')) { if (ctx.query.local !== '1') { try { await wa.deleteTemplate(getWa(ctx.project.id), t.name); } catch (e) { throw new HttpError(502, `Meta did not delete it: ${String(e.message).replace(/^WhatsApp API: /, '')}`, { code: 'META_DELETE_FAILED' }); } } }
     q.run('DELETE FROM campaigns WHERE template_id=? AND status IN (?,?,?)', t.id, 'draft', 'cancelled', 'completed');
     try { q.run('DELETE FROM templates WHERE id=?', t.id); } catch { throw badRequest('This template is still referenced by campaigns. Delete those campaigns first.'); }
     return { ok: true };

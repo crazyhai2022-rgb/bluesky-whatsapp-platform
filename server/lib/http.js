@@ -122,7 +122,7 @@ export function createApp({ publicDir, uploadsDir, htmlTransform }) {
       const status = err.status || 500;
       if (status >= 500) console.error('[error]', req.method, pathname, err);
       if (pathname.startsWith('/api/') || pathname.startsWith('/webhooks/') || pathname === '/sitemap.xml' || pathname === '/robots.txt') {
-        return send(res, status, { error: status >= 500 ? 'Something went wrong on our side. Please try again.' : err.message, details: err.details });
+        return send(res, status, { error: (status >= 500 && !(err instanceof HttpError && status === 502)) ? 'Something went wrong on our side. Please try again.' : err.message, details: err.details });
       }
       return send(res, status, status === 404 ? 'Not found' : err.message);
     }

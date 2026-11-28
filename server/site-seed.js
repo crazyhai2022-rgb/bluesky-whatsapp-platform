@@ -678,6 +678,11 @@ function fixLogoPaths() {
 }
 export function migrateBrand() {
   fixLogoPaths();
+  // sample names in the template gallery: Riya -> Vicky (once; admin edits made afterwards are left alone)
+  if (!q.get(`SELECT 1 FROM settings WHERE key='migrated_vicky1'`)) {
+    try { q.run(`UPDATE example_templates SET body=replace(body,'Riya','Vicky'), sample_values=replace(sample_values,'Riya','Vicky') WHERE body LIKE '%Riya%' OR sample_values LIKE '%Riya%'`); } catch { /* table is created by the app on start */ }
+    q.run(`INSERT OR REPLACE INTO settings (key, value) VALUES ('migrated_vicky1', '"1"')`);
+  }
   // the top bar used to show the support email; make the website's phone number the default there (once, only if nobody set one)
   if (!q.get(`SELECT 1 FROM settings WHERE key='migrated_helpphone1'`)) {
     const cur = q.get(`SELECT value FROM settings WHERE key='support_phone'`);
