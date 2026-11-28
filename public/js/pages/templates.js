@@ -7,6 +7,13 @@ let view = null; // { el, head, box }: lets the full-page editor hand control ba
 const fill = (t, vals = []) => String(t || '').replace(/\{\{(\d+)\}\}/g, (_, n) => vals[n - 1] || `{{${n}}}`);
 
 /** WhatsApp text styling for previews: *bold* _italic_ ~strike~ ```mono``` */
+// A template you just submitted shows "Preparing" for 5 seconds, then "In review" (Meta's PENDING status).
+const PREP_MS = 5000, prepKey = (id) => `bsa.tplprep.${id}`;
+const markPrep = (id) => { if (id) sessionStorage.setItem(prepKey(id), String(Date.now())); };
+const prepLeft = (t) => (t.status === 'PENDING' ? PREP_MS - (Date.now() - (Number(sessionStorage.getItem(prepKey(t.id))) || 0)) : 0);
+const tplBadge = (t) => (t.status !== 'PENDING' ? statusBadge(t.status) : prepLeft(t) > 0 ? badge('Preparing…', 'info') : badge('In review', 'warn'));
+const STATUS_WORD = { PENDING: 'in review', APPROVED: 'approved', REJECTED: 'rejected', DRAFT: 'draft' };
+
 export function waFormat(text) {
   const out = [], s = String(text ?? '');
   const re = /```([\s\S]+?)```|\*([^\s*](?:[^*\n]*[^\s*])?)\*|_([^\s_](?:[^_\n]*[^\s_])?)_|~([^\s~](?:[^~\n]*[^\s~])?)~/g;
@@ -35,7 +42,7 @@ export default async function render({ el }) {
   async function load() {
     mount(box, loading());
     const [{ templates, counts }, ex] = await Promise.all([get('/api/templates'), get('/api/templates/examples')]);
-    const tabsDef = [['EXAMPLES', 'Example Templates'], ['ALL', `All (${templates.length})`], ['PENDING', `Pending (${counts.PENDING || 0})`], ['APPROVED', `Approved (${counts.APPROVED || 0})`], ['REJECTED', `Rejected (${counts.REJECTED || 0})`], ['DRAFT', `Drafts (${counts.DRAFT || 0})`]];
+    const tabsDef = [['EXAMPLES', 'Example Templates'], ['ALL', `All (${templates.length})`], ['PENDING', `In review (${counts.PENDING || 0})`], ['APPROVED', `Approved (${counts.APPROVED || 0})`], ['REJECTED', `Rejected (${counts.REJECTED || 0})`], ['DRAFT', `Drafts (${counts.DRAFT || 0})`]];
     const body = h('div');
     const draw = () => {
       if (st.tab === 'EXAMPLES') {
@@ -51,14 +58,15 @@ export default async function render({ el }) {
               h('h4', {}, e.title), btn('Edit & Use Template', { kind: 'primary', disabled: !can('templates.manage'), onClick: () => editor({ ...e, id: null }, load) })))) : h('div', { class: 'card' }, empty({ title: 'No templates here', text: 'Try another filter or clear your search.' })))));
       }
       const list = templates.filter((t) => st.tab === 'ALL' || t.status === st.tab);
+      clearTimeout(st.prepTimer); const left = Math.max(0, ...templates.map(prepLeft)); if (left > 0) st.prepTimer = setTimeout(() => { if (document.body.contains(body)) draw(); }, left + 60);
       mount(body, list.length ? h('div', { class: 'grid g3 tpl-cards' }, list.map((t) => h('div', { class: 'example' },
-        h('div', { class: 'row' }, h('b', { class: 'grow mono' }, t.name), statusBadge(t.status)), h('div', { class: 'small muted' }, `${t.category} · ${t.language} · ${t.variables} variable(s) · ${fmtDate(t.created_at)}`),
+        h('div', { class: 'row' }, h('b', { class: 'grow mono' }, t.name), tplBadge(t)), h('div', { class: 'small muted' }, `${t.category} · ${t.language} · ${t.variables} variable(s) · ${fmtDate(t.created_at)}`),
         waPreview(t, t.sample_values), t.rejection_reason ? notice('bad', h('b', {}, 'Rejected: '), t.rejection_reason) : null,
-        h('div', { class: 'row wrap' }, can('templates.manage') && ['DRAFT', 'REJECTED'].includes(t.status) ? [btn('Edit', { size: 'sm', icon: 'edit', onClick: () => editor(t, load) }), btn('Submit to Meta', { size: 'sm', kind: 'primary', onClick: async () => { const r = await post(`/api/templates/${t.id}/submit`); toast(r.warning || `Submitted: ${r.status}`, r.warning ? 'err' : 'ok'); load(); } })] : null,
+        h('div', { class: 'row wrap' }, can('templates.manage') && ['DRAFT', 'REJECTED'].includes(t.status) ? [btn('Edit', { size: 'sm', icon: 'edit', onClick: () => editor(t, load) }), btn('Submit to Meta', { size: 'sm', kind: 'primary', onClick: async () => { const r = await post(`/api/templates/${t.id}/submit`); if (r.status === 'PENDING') markPrep(t.id); toast(r.warning || (r.status === 'PENDING' ? 'Submitted to Meta. It is now in review (usually 24–48 hours).' : `Submitted: ${r.status}`), r.warning ? 'err' : 'ok'); load(); } })] : null,
           t.status === 'APPROVED' && can('templates.manage') ? btn('Send test', { size: 'sm', icon: 'send', onClick: () => testSend(t) }) : null,
           t.status === 'APPROVED' && can('campaigns.manage') ? btn('Use in campaign', { size: 'sm', onClick: () => { sessionStorage.setItem('bsa.tpl', t.id); navigate('/campaigns'); } }) : null,
           can('templates.manage') ? btn('', { size: 'sm', icon: 'trash', kind: 'icon danger', aria: `Delete ${t.name}`, onClick: async () => { if (await confirmDialog({ title: 'Delete template', message: `Delete "${t.name}"? ${t.meta_template_id ? 'It will also be removed from Meta.' : ''}`, confirmLabel: 'Delete', danger: true })) { try { await del(`/api/templates/${t.id}`); toast('Template deleted', 'ok'); load(); } catch (e) { if (e.details?.code !== 'META_DELETE_FAILED') throw e; if (await confirmDialog({ title: 'Meta could not delete it', message: `${e.message}\n\nRemove it from this list anyway? It may stay on your Meta account.`, confirmLabel: 'Remove from list', danger: true })) { await del(`/api/templates/${t.id}?local=1`); toast('Removed from your list', 'ok'); load(); } } } } }) : null)))) :
-        h('div', { class: 'card' }, empty({ title: st.tab === 'ALL' ? 'No templates yet' : `No ${st.tab.toLowerCase()} templates available`, text: st.tab === 'ALL' || st.tab === 'APPROVED' ? 'Use Sync Templates to pull existing ones from Meta, or create your first template. Example Templates has ready-made starters.' : 'Nothing here right now.',
+        h('div', { class: 'card' }, empty({ title: st.tab === 'ALL' ? 'No templates yet' : `No ${STATUS_WORD[st.tab] || st.tab.toLowerCase()} templates`, text: st.tab === 'ALL' || st.tab === 'APPROVED' ? 'Use Sync Templates to pull existing ones from Meta, or create your first template. Example Templates has ready-made starters.' : 'Nothing here right now.',
           actions: can('templates.manage') ? [btn('Create New Template', { kind: 'primary', onClick: () => editor(null, load) }), btn('Sync Templates', { onClick: sync }), btn('Browse examples', { onClick: () => { st.tab = 'EXAMPLES'; load(); } })] : [] })));
     };
     mount(box, h('div', { class: 'tabs bar' }, h('div', { class: 'row wrap grow' }, tabsDef.map(([k, l]) => h('button', { class: `tab ${st.tab === k ? 'active' : ''}`, onClick: () => { st.tab = k; load(); } }, l))),
@@ -224,8 +232,8 @@ function editor(t, load) {
     const payload = { ...view_(), buttons, submit };
     delete payload.type;
     try {
-      if (isEdit) { await put(`/api/templates/${t.id}`, payload); if (submit) await post(`/api/templates/${t.id}/submit`); toast(submit ? 'Updated and submitted' : 'Draft updated', 'ok'); }
-      else { const r = await post('/api/templates', payload); toast(r.warning || (submit ? `Submitted to Meta: ${r.status}` : 'Saved as draft'), r.warning ? 'err' : 'ok'); }
+      if (isEdit) { await put(`/api/templates/${t.id}`, payload); if (submit) { const sr = await post(`/api/templates/${t.id}/submit`); if (sr.status === 'PENDING') markPrep(t.id); } toast(submit ? 'Updated and submitted. It is now in review.' : 'Draft updated', 'ok'); }
+      else { const r = await post('/api/templates', payload); if (submit && r.status === 'PENDING') markPrep(r.id); toast(r.warning || (submit ? (r.status === 'PENDING' ? 'Submitted to Meta. It is now in review (usually 24–48 hours).' : `Submitted to Meta: ${r.status}`) : 'Saved as draft'), r.warning ? 'err' : 'ok'); }
       back();
     } catch (e) { toast(e.message, 'err'); }
   }
