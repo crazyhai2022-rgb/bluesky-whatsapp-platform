@@ -727,3 +727,81 @@ test('a template removed from the list (Meta refused to delete it) is not brough
   assert.ok(!db.get('SELECT 1 FROM hidden_templates WHERE project_id=? AND name=?', pid, 'meta_only_tpl'), 're-creating un-hides it');
   await api('DELETE', `/api/templates/${again.body.id}`, A);
 });
+
+test('Google Sheets: service-account sign-in, tabs and headers are created, new contacts/messages/orders are appended, import reads the Import tab', async () => {
+  const http = await import('node:http');
+  const { generateKeyPairSync, createVerify } = crypto;
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+  const SHEET_ID = 'sheet_id_1234567890ABCDEFG';
+  const tabs = new Set(['Sheet1']); const values = {}; const calls = [];
+  const fake = http.createServer((req, res) => {
+    let body = ''; req.on('data', (d) => (body += d)); req.on('end', () => {
+      const url = new URL(req.url, 'http://x'); calls.push(`${req.method} ${url.pathname}`);
+      const send = (o, st = 200) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+      if (url.pathname === '/token') {
+        const f = new URLSearchParams(body); const [h64, c64, sig] = f.get('assertion').split('.');
+        const ok = createVerify('RSA-SHA256').update(`${h64}.${c64}`).verify(publicKey, Buffer.from(sig, 'base64url'));
+        const claim = JSON.parse(Buffer.from(c64, 'base64url').toString());
+        if (!ok || f.get('grant_type') !== 'urn:ietf:params:oauth:grant-type:jwt-bearer' || claim.iss !== 'bot@proj.iam.gserviceaccount.com' || !claim.scope.includes('spreadsheets')) return send({ error: 'invalid_grant' }, 400);
+        return send({ access_token: 'tok123', expires_in: 3600 });
+      }
+      if (req.headers.authorization !== 'Bearer tok123') return send({ error: { message: 'unauthorised' } }, 401);
+      const base = `/spreadsheets/${SHEET_ID}`;
+      if (!url.pathname.startsWith(base)) return send({ error: { message: 'not found' } }, 404);
+      const rest = url.pathname.slice(base.length);
+      if (rest === '' && req.method === 'GET') return send({ properties: { title: 'My Leads' }, sheets: [...tabs].map((title) => ({ properties: { title } })) });
+      if (rest === ':batchUpdate') { const t = JSON.parse(body).requests[0].addSheet.properties.title; tabs.add(t); return send({}); }
+      const m = decodeURIComponent(rest).match(/^\/values\/'([^']+)'!([^:]+?)(:append)?$/) || decodeURIComponent(rest).match(/^\/values\/'([^']+)'!(.+?)(:append)?$/);
+      if (m) {
+        const [, tab, range, app] = m; values[tab] ||= [];
+        if (req.method === 'GET') return send(range.startsWith('A2') ? { values: values[tab].slice(1) } : { values: values[tab].slice(0, 1).map((r) => [r[0]]) });
+        const v = JSON.parse(body).values;
+        if (app || req.method === 'POST') { values[tab].push(...v); return send({ updates: { updatedRows: v.length } }); }
+        values[tab][0] = v[0]; return send({});
+      }
+      send({ error: { message: 'unexpected ' + rest } }, 400);
+    });
+  });
+  await new Promise((r) => fake.listen(0, r));
+  const port = fake.address().port;
+  process.env.GOOGLE_TOKEN_URL = `http://127.0.0.1:${port}/token`; process.env.GOOGLE_SHEETS_API = `http://127.0.0.1:${port}`;
+  const gs = await import('../server/lib/gsheets.js');
+  globalThis.__rawDb = (await import('../server/lib/db.js')).q;
+  try {
+    const pid = (await api('GET', '/api/projects', { token: tok.demo })).body.projects.find((x) => /demo/i.test(x.name)).id;
+    const A = { token: tok.demo, project: pid };
+    const key = JSON.stringify({ type: 'service_account', client_email: 'bot@proj.iam.gserviceaccount.com', private_key: privateKey });
+    // validation
+    assert.equal((await api('PUT', '/api/integrations/google-sheets', { ...A, body: { spreadsheet: 'nope', service_account: key } })).status, 400);
+    assert.equal((await api('PUT', '/api/integrations/google-sheets', { ...A, body: { spreadsheet: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`, service_account: '{"a":1}' } })).status, 400);
+    assert.equal((await api('GET', '/api/integrations/google-sheets', { token: tok.viewer, project: pid })).status, 403, 'needs integrations.manage');
+    const saved = await api('PUT', '/api/integrations/google-sheets', { ...A, body: { spreadsheet: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=0`, service_account: key, events: { contacts: true, messages: true, orders: true } } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body)); assert.equal(saved.body.sheet_title, 'My Leads');
+    const view = (await api('GET', '/api/integrations/google-sheets', A)).body.google_sheets;
+    assert.equal(view.configured, true); assert.equal(view.service_email, 'bot@proj.iam.gserviceaccount.com'); assert.ok(!JSON.stringify(view).includes('PRIVATE KEY'), 'the key is never sent back');
+    assert.ok(db_raw(pid).sa.startsWith('enc:'), 'the key is stored encrypted');
+    assert.deepEqual([...tabs].sort(), ['Contacts', 'Messages', 'Orders', 'Sheet1']);
+    assert.deepEqual(values.Contacts[0], ['Date', 'Name', 'Phone', 'Email', 'City', 'Tags', 'Source']);
+    assert.equal((await api('GET', '/api/integrations', A)).body.integrations.find((x) => x.type === 'google_sheets').status, 'connected');
+    // live events
+    await api('POST', '/api/contacts', { ...A, body: { name: 'Sheet Person', phone: '919800000111', email: 's@x.com', city: 'Pune' } });
+    await api('POST', '/api/inbox/simulate', { ...A, body: { phone: '919800000222', name: 'Chat Person', text: 'hello sheet' } });
+    await gs.flushNow(pid);
+    assert.ok(values.Contacts.some((r) => r[1] === 'Sheet Person' && r[2] === '919800000111' && r[3] === 's@x.com'), 'manual contact appended');
+    assert.ok(values.Contacts.some((r) => r[1] === 'Chat Person'), 'contact created by an incoming message appended');
+    assert.ok(values.Messages.some((r) => r[1] === 'Incoming' && r[5] === 'hello sheet'), 'incoming message appended');
+    // import: skips existing / invalid, adds new
+    values.Import = [['Name', 'Phone', 'Email', 'City', 'Tags'], ['Imp One', '9811100111', 'i@x.com', 'Delhi', 'vip, lead'], ['Sheet Person', '919800000111', '', '', ''], ['Bad', '12', '', '', '']];
+    tabs.add('Import');
+    const imp = await api('POST', '/api/integrations/google-sheets/import', A);
+    assert.equal(imp.status, 200); assert.deepEqual([imp.body.added, imp.body.existing, imp.body.invalid], [1, 1, 1]);
+    const before = values.Contacts.length; await gs.flushNow(pid);
+    assert.equal(values.Contacts.length, before, 'imported contacts are not echoed back into the sheet');
+    // disconnect stops the sync
+    assert.equal((await api('POST', '/api/integrations/google-sheets/disconnect', A)).status, 200);
+    await api('POST', '/api/contacts', { ...A, body: { name: 'After Off', phone: '919800000333' } }); await gs.flushNow(pid);
+    assert.ok(!values.Contacts.some((r) => r[1] === 'After Off'));
+    assert.equal((await api('GET', '/api/integrations', A)).body.integrations.find((x) => x.type === 'google_sheets').status, 'disconnected');
+  } finally { fake.close(); delete process.env.GOOGLE_TOKEN_URL; delete process.env.GOOGLE_SHEETS_API; }
+  function db_raw(pid) { return JSON.parse(globalThis.__rawDb.get('SELECT value FROM project_settings WHERE project_id=? AND key=?', pid, 'google_sheets').value); }
+});
