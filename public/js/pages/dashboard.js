@@ -32,11 +32,27 @@ const upgradeBtn = () => h('button', { type: 'button', class: 'btn-gold', title:
 
 function quickStart(setup) {
   if (setup.complete) {
+    // the celebration is shown once, for 5 seconds after setup is complete, then it goes away for good
+    const key = `bsa.congrats.${S.project?.id}`, SHOW_MS = 5000;
+    const first = Number(localStorage.getItem(key)) || Date.now();
+    localStorage.setItem(key, String(first));
+    const left = SHOW_MS - (Date.now() - first);
+    if (left <= 0) return null;
+    const card = celebrate(setup);
+    setTimeout(() => { card.classList.add('leaving'); setTimeout(() => card.remove(), 600); }, left);
+    return card;
+  }
+  return quickList(setup);
+}
+function celebrate(setup) {
+  {
     return h('div', { class: 'card congrats' }, h('div', { class: 'card-b' },
       h('div', { class: 'cg-top' }, h('div', { class: 'cg-badge' }, '🎉'), h('div', { class: 'grow' }, h('h2', {}, 'Congratulations! Your setup is complete'), h('div', { class: 'muted' }, 'WhatsApp is connected and your plan is active. From here you can send test messages, add templates and contacts, and start growing.'))),
       h('div', { class: 'cg-chips' }, setup.steps.map((s) => h('span', { class: 'cg-chip' }, icon('check', 'sm'), s.short))),
       h('div', { class: 'row wrap mt' }, btn('Send a campaign', { kind: 'primary', icon: 'send', onClick: () => navigate('/campaigns') }), btn('Open Live Chat', { icon: 'message', onClick: () => navigate('/inbox') }), btn('Add an automation', { icon: 'zap', onClick: () => navigate('/flows') }))));
   }
+}
+function quickList(setup) {
   return h('div', { class: 'card' },
     h('div', { class: 'card-h band' }, h('h2', {}, 'Quick Setup'), h('div', { class: 'row', style: { gap: '10px' } }, setup.free ? upgradeBtn() : null, badge(`${setup.done} of ${setup.total} done`, setup.done ? 'info' : 'warn'))),
     h('div', { class: 'card-b' },
