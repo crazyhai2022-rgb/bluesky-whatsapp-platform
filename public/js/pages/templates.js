@@ -3,17 +3,34 @@ import { can, navigate, S as AppS } from '../state.js';
 import { h, mount, icon, btn, input, textarea, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, pills, notice, cap, fmtDate, mediaField, num } from '../ui.js';
 
 const st = { tab: 'ALL', industry: 'All' };
+let view = null; // { el, head, box }: lets the full-page editor hand control back to the list
 const fill = (t, vals = []) => String(t || '').replace(/\{\{(\d+)\}\}/g, (_, n) => vals[n - 1] || `{{${n}}}`);
+
+/** WhatsApp text styling for previews: *bold* _italic_ ~strike~ ```mono``` */
+export function waFormat(text) {
+  const out = [], s = String(text ?? '');
+  const re = /```([\s\S]+?)```|\*([^\s*](?:[^*\n]*[^\s*])?)\*|_([^\s_](?:[^_\n]*[^\s_])?)_|~([^\s~](?:[^~\n]*[^\s~])?)~/g;
+  let i = 0, m;
+  while ((m = re.exec(s))) {
+    if (m.index > i) out.push(s.slice(i, m.index));
+    out.push(m[1] != null ? h('code', {}, m[1]) : m[2] != null ? h('b', {}, waFormat(m[2])) : m[3] != null ? h('i', {}, waFormat(m[3])) : h('s', {}, waFormat(m[4])));
+    i = m.index + m[0].length;
+  }
+  if (i < s.length) out.push(s.slice(i));
+  return out;
+}
 
 export function waPreview(t, vals = []) {
   const head = t.header_type === 'TEXT' ? h('b', {}, fill(t.header_text, vals)) : ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(t.header_type) ? (t.header_media_url && t.header_type === 'IMAGE' ? h('img', { src: t.header_media_url, alt: '' }) : h('div', { class: 'small muted', style: { background: '#f0f0f0', padding: '18px', borderRadius: '4px', textAlign: 'center', marginBottom: '4px' } }, `${cap(t.header_type.toLowerCase())} header`)) : null;
-  return h('div', { class: 'wa-preview' }, h('div', { class: 'bubble' }, head, h('div', {}, fill(t.body, vals) || h('span', { class: 'muted' }, 'Your message appears here')), t.footer ? h('div', { class: 'small muted', style: { marginTop: '4px' } }, t.footer) : null),
+  return h('div', { class: 'wa-preview' }, h('div', { class: 'bubble' }, head, h('div', { class: 'wa-body' }, (t.body ? waFormat(fill(t.body, vals)) : null) || h('span', { class: 'muted' }, 'Your message appears here')), t.footer ? h('div', { class: 'small muted', style: { marginTop: '4px' } }, t.footer) : null),
     (t.buttons || []).filter((b) => b.text).map((b) => h('div', { class: 'wa-btn' }, b.type === 'URL' ? '↗ ' : b.type === 'PHONE_NUMBER' ? '☎ ' : '↩ ', b.text)));
 }
 
 export default async function render({ el }) {
   const box = h('div');
-  mount(el, pageHead({ title: 'Message Templates', subtitle: 'WhatsApp only lets you start conversations with Meta-approved templates. Approval usually takes 24–48 hours.', tutorial: 'templates' }), box);
+  const head = pageHead({ title: 'Message Templates', subtitle: 'WhatsApp only lets you start conversations with Meta-approved templates. Approval usually takes 24–48 hours.', tutorial: 'templates' });
+  view = { el, head, box };
+  mount(el, head, box);
   async function sync() { const r = await post('/api/templates/sync'); toast(r.added || r.updated ? `Synced: ${r.added} new, ${r.updated} updated, ${r.approved} approved` : 'Already up to date', 'ok'); load(); }
   async function load() {
     mount(box, loading());
@@ -50,45 +67,178 @@ function testSend(t) {
     actions: [{ label: 'Cancel' }, { label: 'Send', primary: true, onClick: async () => { const r = await post(`/api/templates/${t.id}/send-test`, { to: to.value, vars: vals }); toast(r.message.status === 'failed' ? `Failed: ${r.message.error}` : `Message ${r.message.status}. Check Message Logs`, r.message.status === 'failed' ? 'err' : 'ok'); } }] });
 }
 
-function editor(t, done) {
-  const isEdit = !!t?.id;
-  const m = { name: t?.name || '', category: t?.category || 'MARKETING', language: t?.language || 'en', header_type: t?.header_type || 'NONE', header_text: t?.header_text || '', header_media_url: t?.header_media_url || '', body: t?.body || '', footer: t?.footer || '', buttons: (t?.buttons || []).map((b) => ({ ...b })), sample_values: t?.sample_values ? [...t.sample_values] : [] };
-  const prev = h('div'), samples = h('div'), btns = h('div', { class: 'col' }), mediaBox = h('div');
-  const nameIn = input({ value: m.name, placeholder: 'e.g. order_confirmation', disabled: isEdit && false, onInput: () => { m.name = nameIn.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'); nameIn.value = m.name; } });
+
+/* ---------------------------------------------------------------- template editor (full page) */
+const LANGS = [['en_US', 'English (US)'], ['en', 'English'], ['en_GB', 'English (UK)'], ['hi', 'Hindi'], ['gu', 'Gujarati'], ['mr', 'Marathi'], ['ta', 'Tamil'], ['te', 'Telugu'], ['bn', 'Bengali'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['pa', 'Punjabi'], ['ur', 'Urdu'], ['es', 'Spanish'], ['ar', 'Arabic']];
+const CODES = [['91', 'India (+91)'], ['1', 'USA / Canada (+1)'], ['44', 'UK (+44)'], ['971', 'UAE (+971)'], ['966', 'Saudi Arabia (+966)'], ['65', 'Singapore (+65)'], ['61', 'Australia (+61)'], ['880', 'Bangladesh (+880)'], ['977', 'Nepal (+977)'], ['94', 'Sri Lanka (+94)'], ['92', 'Pakistan (+92)'], ['49', 'Germany (+49)'], ['33', 'France (+33)']];
+const EMOJI = ['😊', '😀', '😍', '🙏', '👍', '👋', '🎉', '🔥', '✨', '❤️', '✅', '⭐', '🎁', '💰', '📦', '🚚', '📞', '📍', '⏰', '👉', '❗', '🛍️', '💯', '🙌'];
+const TYPES = [['TEXT_ONLY', 'Text'], ['TEXT_HEADER', 'Text with header'], ['IMAGE', 'Image'], ['VIDEO', 'Video'], ['DOCUMENT', 'Document']];
+const MAX_BODY = 1024;
+
+/** Turns copied rich text (bold / italic / strike / line breaks) into WhatsApp markup so nothing is lost or shifted. */
+function htmlToWa(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const mark = (s, m) => { const t = s.trim(); if (!t || /\n/.test(t)) return s; const lead = s.slice(0, s.indexOf(t)); return lead + m + t + m + s.slice(lead.length + t.length); };
+  const BLOCK = new Set(['p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote']);
+  const walk = (n, c) => {
+    if (n.nodeType === 3) return n.nodeValue.replace(/[\r\n]+/g, ' ');
+    if (n.nodeType !== 1) return '';
+    const tag = n.tagName.toLowerCase();
+    if (['script', 'style', 'meta', 'head', 'title', 'link'].includes(tag)) return '';
+    if (tag === 'br') return '\n';
+    const sty = n.style || {};
+    const bold = !c.b && (tag === 'b' || tag === 'strong' || /^(bold|[6-9]00)$/.test(sty.fontWeight || ''));
+    const ital = !c.i && (tag === 'i' || tag === 'em' || sty.fontStyle === 'italic');
+    const strike = !c.s && (['s', 'strike', 'del'].includes(tag) || /line-through/.test(sty.textDecoration || ''));
+    const next = { b: c.b || bold, i: c.i || ital, s: c.s || strike };
+    let inner = [...n.childNodes].map((k) => walk(k, next)).join('');
+    if (bold) inner = mark(inner, '*'); if (ital) inner = mark(inner, '_'); if (strike) inner = mark(inner, '~');
+    if (tag === 'li') inner = '• ' + inner;
+    if (BLOCK.has(tag)) inner += '\n';
+    return inner;
+  };
+  return walk(doc.body, {}).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
+}
+
+/** Bold / italic / strike / mono around the selection (toggles off if already applied). */
+function wrapSel(ta, mk) {
+  const { selectionStart: a, selectionEnd: b, value } = ta;
+  let sel = value.slice(a, b), pre = value.slice(0, a), post = value.slice(b), s0 = a, e0 = b, out;
+  if (sel.length >= mk.length * 2 && sel.startsWith(mk) && sel.endsWith(mk)) { out = sel.slice(mk.length, -mk.length); s0 = a; e0 = a + out.length; }
+  else if (pre.endsWith(mk) && post.startsWith(mk)) { pre = pre.slice(0, -mk.length); post = post.slice(mk.length); out = sel; s0 = a - mk.length; e0 = s0 + sel.length; }
+  else {
+    const t = sel.trim() || 'text', lead = sel ? sel.slice(0, sel.indexOf(sel.trim() || ' ')) : '', trail = sel ? sel.slice(lead.length + sel.trim().length) : '';
+    out = lead + mk + t + mk + trail; s0 = a + lead.length + mk.length; e0 = s0 + t.length;
+  }
+  ta.value = pre + out + post; ta.setSelectionRange(s0, e0); ta.focus(); ta.dispatchEvent(new Event('input'));
+}
+function insertAt(ta, text) {
+  const a = ta.selectionStart, b = ta.selectionEnd;
+  ta.value = ta.value.slice(0, a) + text + ta.value.slice(b);
+  const pos = a + text.length; ta.setSelectionRange(pos, pos); ta.focus(); ta.dispatchEvent(new Event('input'));
+}
+
+function editor(t, load) {
+  const pg = view.el, isEdit = !!t?.id;
+  const typeOf = (ht) => (ht === 'TEXT' ? 'TEXT_HEADER' : ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(ht) ? ht : 'TEXT_ONLY');
+  const splitPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); const c = CODES.map(([x]) => x).sort((x, y) => y.length - x.length).find((x) => d.startsWith(x)) || '91'; return { cc: c, num: d.slice(c.length) }; };
+  const m = {
+    name: t?.name || '', category: t?.category || 'MARKETING', language: t?.language || 'en_US', type: typeOf(t?.header_type), header_text: t?.header_text || '', header_media_url: t?.header_media_url || '',
+    body: t?.body || '', footer: t?.footer || '', sample_values: [...(t?.sample_values || [])],
+    buttons: (t?.buttons || []).map((b) => ({ ...b, ...(b.type === 'PHONE_NUMBER' ? splitPhone(b.phone_number) : {}) })),
+  };
+  let mode = !m.buttons.length ? 'none' : m.buttons.every((b) => b.type === 'QUICK_REPLY') ? 'qr' : m.buttons.some((b) => b.type === 'QUICK_REPLY') ? 'all' : 'cta';
+  const headerType = () => (m.type === 'TEXT_HEADER' ? 'TEXT' : ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(m.type) ? m.type : 'NONE');
+  const view_ = () => ({ ...m, header_type: headerType() });
+
+  const prev = h('div'), samples = h('div'), mediaBox = h('div'), btnBox = h('div', { class: 'col' }), counter = h('div', { class: 'tpl-count' });
+  const paint = () => mount(prev, waPreview(view_(), m.sample_values));
+  const nvars = () => { const x = String(m.body).match(/\{\{(\d+)\}\}/g) || []; return x.length ? Math.max(...x.map((v) => +v.replace(/\D/g, ''))) : 0; };
+
+  const nameIn = input({ value: m.name, placeholder: 'e.g. first_message_offer', onInput: () => { m.name = nameIn.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'); nameIn.value = m.name; } });
   const cat = select([['MARKETING', 'Marketing'], ['UTILITY', 'Utility'], ['AUTHENTICATION', 'Authentication']], m.category, { onChange: () => (m.category = cat.value) });
-  const lang = select([['en', 'English'], ['en_US', 'English (US)'], ['hi', 'Hindi'], ['gu', 'Gujarati'], ['mr', 'Marathi'], ['ta', 'Tamil'], ['te', 'Telugu'], ['bn', 'Bengali']], m.language, { disabled: isEdit, onChange: () => (m.language = lang.value) });
-  const ht = select([['NONE', 'None'], ['TEXT', 'Text'], ['IMAGE', 'Image'], ['VIDEO', 'Video'], ['DOCUMENT', 'Document']], m.header_type, { onChange: () => { m.header_type = ht.value; drawMedia(); paint(); } });
-  const body = textarea({ value: m.body, rows: 5, placeholder: 'Hi {{1}}, your order {{2}} is confirmed.', onInput: () => { m.body = body.value; drawSamples(); paint(); } });
-  const footer = input({ value: m.footer, maxlength: 60, placeholder: 'Optional footer, e.g. Reply STOP to opt out', onInput: () => { m.footer = footer.value; paint(); } });
-  const count = (s) => { const x = String(s).match(/\{\{(\d+)\}\}/g) || []; return x.length ? Math.max(...x.map((v) => +v.replace(/\D/g, ''))) : 0; };
+  const lang = select(LANGS, m.language, { disabled: isEdit, onChange: () => (m.language = lang.value) });
+  const type = select(TYPES, m.type, { onChange: () => { m.type = type.value; drawMedia(); paint(); } });
+  const body = textarea({ value: m.body, rows: 7, class: 'input tpl-body', placeholder: 'Write your message here. Use the toolbar for bold, italic and variables.', onInput: () => { m.body = body.value; drawCount(); drawSamples(); paint(); } });
+  const footer = input({ value: m.footer, maxlength: 60, placeholder: 'Optional footer, e.g. Reply STOP to unsubscribe', onInput: () => { m.footer = footer.value; paint(); } });
+
+  // paste keeps layout: rich text becomes WhatsApp markup, plain text is inserted exactly as copied
+  body.addEventListener('paste', (e) => {
+    const cd = e.clipboardData; if (!cd) return;
+    const html = cd.getData('text/html'), plain = cd.getData('text/plain');
+    let text = plain;
+    if (html && /<(b|strong|i|em|s|strike|del|br|p|div|li)[\s>]/i.test(html)) { try { text = htmlToWa(html) || plain; } catch { text = plain; } }
+    if (!text) return;
+    e.preventDefault(); insertAt(body, text.replace(/\r\n?/g, '\n'));
+  });
+  body.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'b') { e.preventDefault(); wrapSel(body, '*'); } else if (k === 'i') { e.preventDefault(); wrapSel(body, '_'); }
+  });
+
+  const emojiPop = h('div', { class: 'emoji-pop hidden' }, EMOJI.map((x) => h('button', { type: 'button', onClick: () => { insertAt(body, x); emojiPop.classList.add('hidden'); } }, x)));
+  const tb = (label, title, fn, cls = '') => h('button', { type: 'button', class: `tb ${cls}`, title, 'aria-label': title, onMousedown: (e) => e.preventDefault(), onClick: fn }, label);
+  const toolbar = h('div', { class: 'tpl-tools' },
+    tb(h('b', {}, 'B'), 'Bold (Ctrl/Cmd+B)', () => wrapSel(body, '*')), tb(h('i', {}, 'I'), 'Italic (Ctrl/Cmd+I)', () => wrapSel(body, '_')), tb(h('s', {}, 'S'), 'Strikethrough', () => wrapSel(body, '~')),
+    tb('</>', 'Monospace', () => wrapSel(body, '```'), 'mono'), tb('😊', 'Add emoji', () => emojiPop.classList.toggle('hidden')),
+    tb('{{ }} Add variable', 'Insert the next variable', () => { insertAt(body, `{{${nvars() + 1}}}`); }, 'wide'), emojiPop);
+
+  function drawCount() {
+    const n = [...m.body].length, emojis = (m.body.match(/\p{Extended_Pictographic}/gu) || []).length, vars = new Set(m.body.match(/\{\{\d+\}\}/g) || []).size;
+    counter.className = `tpl-count${n > MAX_BODY || emojis > 10 || vars > 20 ? ' over' : ''}`;
+    mount(counter, h('span', {}, `${emojis}/10 emojis · ${vars}/20 variables`), h('b', {}, `${n}/${MAX_BODY}`));
+  }
   function drawSamples() {
-    const n = count(m.body); m.sample_values.length = n; for (let i = 0; i < n; i++) m.sample_values[i] ||= '';
-    mount(samples, n ? h('div', {}, h('div', { class: 'lbl' }, 'Sample values (Meta needs examples for each variable)'), h('div', { class: 'grid g3' }, m.sample_values.map((v, i) => field(`{{${i + 1}}}`, input({ value: v, onInput: (e) => { m.sample_values[i] = e.target.value; paint(); } }))))) : null);
+    const n = nvars(); m.sample_values.length = n; for (let i = 0; i < n; i++) m.sample_values[i] ||= '';
+    mount(samples, n ? h('div', { class: 'tpl-samples' }, h('h3', {}, 'Preview with example data'), h('p', { class: 'hint' }, 'Meta needs an example for every variable. You can change the real values when you send.'),
+      h('div', { class: 'grid g3' }, m.sample_values.map((v, i) => field(`{{${i + 1}}}`, input({ value: v, onInput: (e) => { m.sample_values[i] = e.target.value; paint(); } }))))) : null);
   }
   function drawMedia() {
-    mount(mediaBox, m.header_type === 'TEXT' ? field('Header text', input({ value: m.header_text, maxlength: 60, onInput: (e) => { m.header_text = e.target.value; paint(); } }))
-      : ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(m.header_type) ? mediaField({ label: `Header ${m.header_type.toLowerCase()}`, value: m.header_media_url, accept: m.header_type === 'IMAGE' ? 'image/png,image/jpeg' : m.header_type === 'VIDEO' ? 'video/mp4' : 'application/pdf', kind: m.header_type === 'IMAGE' ? 'image' : 'file', onChange: (v) => { m.header_media_url = v; paint(); }, hint: 'Upload a file or paste a public URL. Meta uses it as the sample; campaigns send it as the header.' }) : null);
+    mount(mediaBox, m.type === 'TEXT_HEADER' ? field('Header text', input({ value: m.header_text, maxlength: 60, placeholder: 'Up to 60 characters', onInput: (e) => { m.header_text = e.target.value; paint(); } }))
+      : ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(m.type) ? mediaField({ label: `Sample ${m.type.toLowerCase()} for Meta review`, value: m.header_media_url, accept: m.type === 'IMAGE' ? 'image/png,image/jpeg' : m.type === 'VIDEO' ? 'video/mp4' : 'application/pdf', kind: m.type === 'IMAGE' ? 'image' : 'file', onChange: (v) => { m.header_media_url = v; paint(); } }) : null);
   }
+
+  /* buttons & quick replies */
+  const cta = () => m.buttons.filter((b) => b.type !== 'QUICK_REPLY'), qrs = () => m.buttons.filter((b) => b.type === 'QUICK_REPLY');
+  const setPhone = (b) => { b.phone_number = b.num ? `+${b.cc}${String(b.num).replace(/\D/g, '')}` : ''; };
   function drawButtons() {
-    mount(btns, m.buttons.map((b, i) => h('div', { class: 'row wrap' }, select([['QUICK_REPLY', 'Quick reply'], ['URL', 'Website URL'], ['PHONE_NUMBER', 'Call phone']], b.type, { style: { width: '150px' }, onChange: (e) => { b.type = e.target.value; drawButtons(); paint(); } }),
-      input({ value: b.text || '', maxlength: 25, placeholder: 'Button text', style: { width: '160px' }, onInput: (e) => { b.text = e.target.value; paint(); } }),
-      b.type === 'URL' ? input({ value: b.url || '', placeholder: 'https://…', onInput: (e) => (b.url = e.target.value) }) : null, b.type === 'PHONE_NUMBER' ? input({ value: b.phone_number || '', placeholder: '+919876543210', onInput: (e) => (b.phone_number = e.target.value) }) : null,
-      btn('', { icon: 'x', kind: 'icon ghost', aria: 'Remove button', onClick: () => { m.buttons.splice(i, 1); drawButtons(); paint(); } }))));
+    const rows = [];
+    if (mode === 'cta' || mode === 'all') {
+      if (mode === 'all') rows.push(h('h4', {}, 'Call to action'));
+      cta().forEach((b) => rows.push(h('div', { class: 'tpl-btn' },
+        h('div', { class: 'grid g3' },
+          field('Action type', select([['URL', 'URL'], ['PHONE_NUMBER', 'Phone number']], b.type, { onChange: (e) => { b.type = e.target.value; if (b.type === 'PHONE_NUMBER') { b.cc ||= '91'; b.num ||= ''; } drawButtons(); paint(); } })),
+          field('Button title', input({ value: b.text || '', maxlength: 25, placeholder: 'e.g. Buy now', onInput: (e) => { b.text = e.target.value; paint(); } })),
+          b.type === 'PHONE_NUMBER' ? field('Country code', select(CODES, b.cc || '91', { onChange: (e) => { b.cc = e.target.value; setPhone(b); } })) : h('div')),
+        b.type === 'PHONE_NUMBER' ? field('Button value (phone number)', input({ value: b.num || '', inputmode: 'tel', placeholder: '9876543210', onInput: (e) => { b.num = e.target.value.replace(/\D/g, ''); e.target.value = b.num; setPhone(b); } }))
+          : field('Button value (URL)', input({ value: b.url || '', placeholder: 'https://example.com', onInput: (e) => (b.url = e.target.value) }), { hint: 'Put {{1}} at the end for a dynamic part, e.g. https://shop.com/order/{{1}}' }),
+        btn('', { icon: 'trash', kind: 'icon ghost danger', aria: 'Remove button', onClick: () => { m.buttons.splice(m.buttons.indexOf(b), 1); drawButtons(); paint(); } }))));
+      rows.push(btn('Call to action', { icon: 'plus', onClick: () => { if (cta().length >= 3) return toast('You can add up to 3 call-to-action buttons', 'err'); m.buttons.push({ type: 'URL', text: '', url: '' }); drawButtons(); } }));
+    }
+    if (mode === 'qr' || mode === 'all') {
+      if (mode === 'all') rows.push(h('h4', { style: { marginTop: '14px' } }, 'Quick replies'));
+      qrs().forEach((b) => rows.push(h('div', { class: 'row tpl-qr' }, input({ value: b.text || '', maxlength: 25, placeholder: 'Quick reply text (max 25 characters)', onInput: (e) => { b.text = e.target.value; paint(); } }),
+        btn('', { icon: 'trash', kind: 'icon ghost danger', aria: 'Remove quick reply', onClick: () => { m.buttons.splice(m.buttons.indexOf(b), 1); drawButtons(); paint(); } }))));
+      rows.push(btn('Quick reply', { icon: 'plus', onClick: () => { if (qrs().length >= 3) return toast('You can add up to 3 quick replies', 'err'); m.buttons.push({ type: 'QUICK_REPLY', text: '' }); drawButtons(); } }));
+    }
+    mount(btnBox, rows);
   }
-  const paint = () => mount(prev, waPreview(m, m.sample_values));
-  drawSamples(); drawMedia(); drawButtons(); paint();
-  const save = (submit) => async () => {
-    const payload = { ...m, buttons: m.buttons.filter((b) => b.text), submit };
-    if (isEdit) { await put(`/api/templates/${t.id}`, payload); if (submit) await post(`/api/templates/${t.id}/submit`); toast(submit ? 'Updated and submitted' : 'Draft updated', 'ok'); }
-    else { const r = await post('/api/templates', payload); toast(r.warning || (submit ? `Submitted to Meta: ${r.status}` : 'Saved as draft'), r.warning ? 'err' : 'ok'); }
-    done();
-  };
-  openModal({ title: isEdit ? 'Edit template' : 'Create message template', size: 'xl',
-    body: h('div', { class: 'grid split-modal' }, h('div', {},
-      h('div', { class: 'grid g3' }, field('Template name', nameIn, { hint: 'lowercase_with_underscores' }), field('Category', cat), field('Language', lang)),
-      field('Header (optional)', ht), mediaBox, field('Body', body, { hint: 'Use {{1}}, {{2}} for variables. Max 1024 characters. Cannot start or end with a variable.' }), samples, field('Footer (optional)', footer),
-      h('div', { class: 'field' }, h('div', { class: 'row' }, h('label', {}, 'Buttons (optional)'), btn('Add button', { size: 'sm', icon: 'plus', onClick: () => { if (m.buttons.length >= 10) return toast('Maximum 10 buttons', 'err'); m.buttons.push({ type: 'QUICK_REPLY', text: '' }); drawButtons(); } })), btns)),
-      h('div', {}, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Preview'), prev, notice('info', 'Submitting sends the template to Meta for review. Until it is APPROVED you cannot use it in campaigns.'))),
-    actions: [{ label: 'Cancel' }, { label: 'Save as draft', onClick: save(false) }, { label: 'Submit to Meta', primary: true, onClick: save(true) }] });
-  void AppS; void num;
+  const radio = (key, label) => h('label', { class: 'tpl-radio' }, h('input', { type: 'radio', name: 'tplbtn', checked: mode === key, onChange: () => {
+    mode = key;
+    if (key === 'none') m.buttons = []; else if (key === 'cta') m.buttons = cta(); else if (key === 'qr') m.buttons = qrs();
+    if (key === 'cta' && !m.buttons.length) m.buttons.push({ type: 'URL', text: '', url: '' });
+    if (key === 'qr' && !m.buttons.length) m.buttons.push({ type: 'QUICK_REPLY', text: '' });
+    drawButtons(); paint();
+  } }), label);
+
+  async function save(submit) {
+    const buttons = m.buttons.filter((b) => b.text).map((b) => { const o = { ...b }; if (o.type === 'PHONE_NUMBER') { setPhone(b); o.phone_number = b.phone_number; } delete o.cc; delete o.num; return o; });
+    const payload = { ...view_(), buttons, submit };
+    delete payload.type;
+    try {
+      if (isEdit) { await put(`/api/templates/${t.id}`, payload); if (submit) await post(`/api/templates/${t.id}/submit`); toast(submit ? 'Updated and submitted' : 'Draft updated', 'ok'); }
+      else { const r = await post('/api/templates', payload); toast(r.warning || (submit ? `Submitted to Meta: ${r.status}` : 'Saved as draft'), r.warning ? 'err' : 'ok'); }
+      back();
+    } catch (e) { toast(e.message, 'err'); }
+  }
+  const back = () => { mount(view.el, view.head, view.box); load(); };
+
+  drawCount(); drawSamples(); drawMedia(); drawButtons(); paint();
+  mount(pg, h('div', { class: 'tpl-page card' },
+    h('div', { class: 'tpl-top' }, h('button', { class: 'tpl-back', type: 'button', 'aria-label': 'Back to templates', onClick: back }, icon('back')), h('h2', {}, isEdit ? 'Edit WhatsApp Message Template' : 'Create a WhatsApp Message Template')),
+    h('div', { class: 'tpl-grid' },
+      h('div', { class: 'tpl-form' },
+        h('div', { class: 'grid g2' }, field('Template category', cat), field('Template language', lang)),
+        field('Template name', nameIn, { hint: 'Only lowercase letters, numbers and underscores. A space becomes “_”. e.g. first_message1' }),
+        field('Template type', type, { hint: 'Your template type should fall under one of these categories' }), mediaBox,
+        h('div', { class: 'field' }, h('label', {}, 'Write your message'), toolbar, body, counter,
+          h('div', { class: 'hint' }, 'Select text and use B / I / S to format. You can also type *bold*, _italic_, ~strikethrough~ or ```monospace```. Pasting keeps your line breaks and formatting. e.g. Hello {{1}}, your code will expire in {{2}} mins.')),
+        samples, field('Footer (optional)', footer, { hint: 'Up to 60 characters are allowed.' }),
+        h('div', { class: 'field' }, h('h3', {}, 'Buttons & quick replies'), h('p', { class: 'hint' }, 'Add a phone number or URL button, or quick replies. Maximum 25 characters in a button title.'),
+          h('div', { class: 'tpl-radios' }, radio('none', 'None'), radio('cta', 'Call to actions'), radio('qr', 'Quick replies'), radio('all', 'All')), btnBox),
+        h('div', { class: 'row wrap mt' }, btn('Submit to Meta for Approval', { kind: 'primary', onClick: () => save(true) }), btn('Save as draft', { onClick: () => save(false) }), btn('Cancel', { kind: 'ghost', onClick: back }))),
+      h('aside', { class: 'tpl-side' }, h('h3', {}, 'Live Preview'), h('div', { class: 'tpl-phone' }, prev), notice('info', 'Disclaimer: this is a visual representation. The actual message may look slightly different on WhatsApp. Until Meta approves the template you cannot use it in campaigns.')))));
+  window.scrollTo({ top: 0 });
+  void AppS; void num; void textarea;
 }

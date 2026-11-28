@@ -36,7 +36,7 @@ export default function (app) {
     if (!cfg) throw new HttpError(404, 'Unknown project');
     // Signature check is mandatory except for sandbox (MOCK) configs
     if (!wa.isMock(cfg)) {
-      if (!wa.verifySignature(ctx.raw, ctx.req.headers['x-hub-signature-256'], cfg.app_secret)) { log(pid, 'message', false, 'Invalid signature'); throw new HttpError(401, 'Invalid signature'); }
+      if (!wa.verifySignature(ctx.raw, ctx.req.headers['x-hub-signature-256'], cfg.app_secret)) { log(pid, 'message', false, cfg.app_secret ? 'Invalid signature: the App Secret saved here does not match the Meta app sending this webhook' : 'Rejected: no App Secret saved, so the signature cannot be checked. Save the App Secret in WhatsApp Configuration'); throw new HttpError(401, 'Invalid signature'); }
     }
     let n = 0;
     for (const entry of ctx.body.entry || []) {

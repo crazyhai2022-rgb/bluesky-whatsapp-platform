@@ -10,7 +10,19 @@ export default async function render({ el, onCleanup }) {
   const listBox = h('div', { class: 'list' }), chatBox = h('div', { class: 'chat' }), infoBox = h('div', { class: 'info' });
   const wrap = h('div', { class: 'inbox' }, listBox, chatBox, infoBox);
   const head = pageHead({ title: 'Inbox', subtitle: 'Shared team inbox: reply to customers, assign chats and add notes.', tutorial: 'inbox', actions: [] });
-  mount(el, head, wrap);
+  const diag = h('div');
+  mount(el, head, diag, wrap);
+  // tell the owner why customer messages are not arriving (the usual causes are on the Meta side)
+  (async () => {
+    if (!can('settings.manage') || S.status?.test_mode) return;
+    try {
+      const { events } = await get('/api/settings/whatsapp/events');
+      const lastMsg = events.find((e) => e.kind === 'message');
+      const fix = btn('Open WhatsApp Configuration', { size: 'sm', onClick: () => { location.hash = '#/settings/whatsapp'; } });
+      if (lastMsg && !lastMsg.ok) mount(diag, notice('warn', h('b', {}, 'WhatsApp messages are being rejected: '), lastMsg.summary, ' ', fix), h('div', { class: 'mb' }));
+      else if (!events.length) mount(diag, notice('info', h('b', {}, 'Nothing has reached the webhook yet. '), 'In Meta → WhatsApp → Configuration set the Callback URL and Verify Token, click Verify, then subscribe to the “messages” field. ', fix), h('div', { class: 'mb' }));
+    } catch { /* not allowed or offline */ }
+  })();
 
   async function loadList() {
     const r = await get(`/api/inbox/conversations?filter=${st.filter}&search=${encodeURIComponent(st.search)}`);

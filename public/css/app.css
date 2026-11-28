@@ -468,3 +468,20 @@ table.t td { padding: 12px 16px; }
 
 .toast { align-items: center; flex-wrap: wrap; }
 .toast-act { margin-left: auto; background: #fff; color: #8e1c13; border: 0; border-radius: 8px; padding: 6px 12px; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+/* template editor page */
+.tpl-page { padding: 22px; } .tpl-top { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; } .tpl-top h2 { margin: 0; font-size: 22px; }
+.tpl-back { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--accent); display: grid; place-items: center; cursor: pointer; }
+.tpl-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; } .tpl-side { position: sticky; top: 84px; } .tpl-side h3 { text-align: center; margin: 0 0 12px; }
+.tpl-phone .wa-preview { background-color: #ece5dd; padding: 18px; min-height: 160px; } .tpl-phone .wa-preview .bubble { padding: 10px 12px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
+.wa-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; } .wa-body code { font-family: ui-monospace, Menlo, monospace; background: rgba(0,0,0,.06); padding: 0 3px; border-radius: 3px; }
+.tpl-body { min-height: 170px; line-height: 1.5; resize: vertical; white-space: pre-wrap; border-top-left-radius: 0; border-top-right-radius: 0; }
+.tpl-tools { position: relative; display: flex; gap: 4px; flex-wrap: wrap; padding: 6px; border: 1px solid var(--input-line, var(--line)); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; background: var(--bg-soft, var(--surface)); }
+.tpl-tools .tb { min-width: 34px; height: 32px; padding: 0 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink); cursor: pointer; font: inherit; } .tpl-tools .tb:hover { background: var(--hover); border-color: var(--line); } .tpl-tools .tb.wide { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--accent); } .tpl-tools .tb.mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.emoji-pop { position: absolute; top: 42px; left: 110px; z-index: 20; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); } .emoji-pop.hidden { display: none; } .emoji-pop button { border: 0; background: none; font-size: 20px; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; } .emoji-pop button:hover { background: var(--hover); }
+.tpl-count { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-top: 6px; } .tpl-count.over, .tpl-count.over b { color: var(--bad); }
+.tpl-samples { margin: 6px 0 14px; } .tpl-samples h3 { margin: 0 0 2px; }
+.tpl-radios { display: flex; gap: 22px; flex-wrap: wrap; margin: 10px 0 14px; } .tpl-radio { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.tpl-btn { position: relative; border: 1px solid var(--line); border-radius: 12px; padding: 14px 44px 8px 14px; margin-bottom: 12px; background: var(--bg-soft, transparent); } .tpl-btn > .btn { position: absolute; right: 8px; top: 8px; }
+.tpl-qr { gap: 8px; margin-bottom: 10px; } .tpl-qr .input { flex: 1; }
+@media (max-width: 1000px) { .tpl-grid { grid-template-columns: 1fr; } .tpl-side { position: static; } .tpl-page { padding: 14px; } }
