@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -112,7 +113,11 @@ export function createApp({ publicDir, uploadsDir, htmlTransform }) {
       if (path.extname(pathname) && pathname !== '/index.html') throw new HttpError(404, 'File not found');
       // HTML shell for the website and the app (SPA fallback), with per-page title/description injected for crawlers
       const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
-      return send(res, 200, Buffer.from(htmlTransform ? htmlTransform(pathname, html) : html), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      const page = htmlTransform ? htmlTransform(pathname, html) : html;
+      // the inline import map (content-hashed module URLs) is allowed by its own hash, never by 'unsafe-inline'
+      const map = page.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+      const csp = map ? SECURITY_HEADERS['Content-Security-Policy'].replace("script-src 'self'", `script-src 'self' 'sha256-${crypto.createHash('sha256').update(map[1]).digest('base64')}'`) : SECURITY_HEADERS['Content-Security-Policy'];
+      return send(res, 200, Buffer.from(page), { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp });
     } catch (err) {
       const status = err.status || 500;
       if (status >= 500) console.error('[error]', req.method, pathname, err);

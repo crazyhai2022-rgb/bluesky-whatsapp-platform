@@ -2,6 +2,7 @@
  * Public website (served at "/") and its admin CMS.
  * Pages are structured data (sections / text) rendered by the browser with textContent only, so stored content can never inject HTML.
  */
+import { assetVersions } from '../lib/assets.js';
 import { q } from '../lib/db.js';
 import { adminOnly, throttle } from '../lib/auth.js';
 import { now, required, badRequest, notFound, parseJson, HttpError, isHttpUrl } from '../lib/util.js';
@@ -56,6 +57,8 @@ export function siteSummary() {
 
 /** Meta tags injected into index.html for crawlers and link previews. */
 export function htmlTransform(pathname, html) {
+  const { v, importMap } = assetVersions();
+  html = html.replace(/__V__/g, v).replace('<!--IMPORTMAP-->', `<script type="importmap">${importMap}</script>`);
   const s = getSettings();
   let title = s.brand_name, desc = s.site_description;
   if (pathname === '/app' || pathname.startsWith('/app/')) { title = s.brand_name; desc = s.tagline; }
