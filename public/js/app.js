@@ -96,6 +96,12 @@ function authShell(title, subtitle, form, foot) {
     h('main', { class: 'auth-main' }, h('a', { class: 'back', href: '/' }, icon('back', 'sm'), `Back to ${b.name} website`), h('h1', {}, title), h('p', { class: 'sub' }, subtitle), form, foot)));
 }
 
+function googleBlock() {
+  if (!S.brand?.google_login) return null;
+  const ref = sessionStorage.getItem('bsa.ref');
+  return h('div', { class: 'g-block' }, h('a', { class: 'btn g-btn', href: `/api/auth/google/start${ref ? `?ref=${encodeURIComponent(ref)}` : ''}` },
+    h('img', { src: '/brand/google-g.svg', alt: '', width: '18', height: '18' }), 'Continue with Google'), h('div', { class: 'g-or' }, h('span', {}, 'or use your email')));
+}
 function authView(mode) {
   const isLogin = mode === 'login';
   const box = (label, control, key, errs) => { const f = field(label, control); f.dataset.key = key; return f; };
@@ -109,7 +115,8 @@ function authView(mode) {
       try { const r = await post('/api/auth/login', { email: email.value, password: pw.value }, { noProject: true, silent401: true }); store.token = r.token; S.user = r.user; shell = null; navigate('/projects'); }
       catch (e) { err.textContent = e.message; err.classList.remove('hidden'); throw new Error(e.message); }
     } });
-    const form = h('form', { onSubmit: (e) => { e.preventDefault(); submit.click(); } }, err, box('Email', email, 'email'), box('Password', pw, 'password'), submit);
+    const form = h('form', { onSubmit: (e) => { e.preventDefault(); submit.click(); } }, err, googleBlock(), box('Email', email, 'email'), box('Password', pw, 'password'), submit);
+    { const ge = new URLSearchParams(location.hash.split('?')[1] || '').get('google_error'); if (ge) { err.textContent = ge; err.classList.remove('hidden'); history.replaceState(null, '', '#/login'); } }
     authShell('Sign in to your account', 'Welcome back. Pick up where you left off.', form, h('div', {}, h('p', { class: 'muted small', style: { marginTop: '16px' } }, 'New here? ', h('a', { href: '#/register' }, 'Create an account')), S.brand.support_email ? h('p', { class: 'muted small' }, 'Forgot your password? Email ', h('a', { href: `mailto:${S.brand.support_email}` }, S.brand.support_email), ' and we will reset it.') : null));
     email.focus(); return;
   }
@@ -151,7 +158,7 @@ function authView(mode) {
     h('div', { class: 'f2' }, box('WhatsApp Number', h('div', { class: 'phone-row' }, f.cc, f.phone), 'phone'), box('Company Name', f.company, 'company'),
       box('Country', f.country, 'country'), box('State', h('div', {}, f.state, stateText), 'state'), box('Industry', f.industry, 'industry'), box('Website URL', f.website, 'website')),
     termsRow, f.hp, submit);
-  authShell(`Create your ${S.brand.name} account`, 'Takes about a minute. Your first project is created for you from your company name.', form, h('p', { class: 'muted small center', style: { marginTop: '16px' } }, 'Already have an account? ', h('a', { href: '#/login' }, h('b', {}, 'Login'))));
+  authShell(`Create your ${S.brand.name} account`, 'Takes about a minute. Your first project is created for you from your company name.', h('div', {}, googleBlock(), form), h('p', { class: 'muted small center', style: { marginTop: '16px' } }, 'Already have an account? ', h('a', { href: '#/login' }, h('b', {}, 'Login'))));
   f.name.focus();
 }
 
@@ -275,6 +282,7 @@ const currentQuery = () => Object.fromEntries(new URLSearchParams(location.hash.
 async function route() {
   const my = ++navToken;
   { const r = new URLSearchParams(location.hash.split('?')[1] || '').get('ref'); if (r) sessionStorage.setItem('bsa.ref', r); }
+  { const gt = new URLSearchParams(location.hash.split('?')[1] || '').get('google_token'); if (gt) { store.token = gt; S.user = null; shell = null; history.replaceState(null, '', '#/projects'); } }
   const path = currentPath();
   if (cleanup) { try { cleanup(); } catch { /* noop */ } cleanup = null; }
   if (!S.brand) await loadBrand();

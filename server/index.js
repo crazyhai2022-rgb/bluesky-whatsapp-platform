@@ -6,6 +6,7 @@ import { startWorkers } from './lib/engine.js';
 import { q } from './lib/db.js';
 import { UPLOAD_DIR } from './routes/account.js';
 import account from './routes/account.js';
+import googleLogin from './routes/google-login.js';
 import admin from './routes/admin.js';
 import billing from './routes/billing.js';
 import settings from './routes/settings.js';
@@ -24,7 +25,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function buildServer() {
   const { app, server } = createApp({ publicDir: path.join(ROOT, 'public'), uploadsDir: UPLOAD_DIR, htmlTransform });
   app.get('/api/health', () => ({ ok: true, time: new Date().toISOString() }));
-  for (const mod of [account, admin, billing, settings, webhooks, workspace, messaging, commerce, site]) mod(app);
+  for (const mod of [account, googleLogin, admin, billing, settings, webhooks, workspace, messaging, commerce, site]) mod(app);
   return server;
 }
 

@@ -856,3 +856,51 @@ test('AI chatbot wizard: provider catalogue with key links, key validation, gene
     await api('PUT', '/api/settings/ai', { ...P, body: { enabled: false, provider: 'groq', model: 'llama-3.3-70b-versatile', api_key: 'MOCK_ai_key' } });
   } finally { fake.close(); }
 });
+
+test('Google login: admin setup (secret never returned), OAuth callback signs in and creates users', async () => {
+  const http = await import('node:http');
+  const cid = '123-abc.apps.googleusercontent.com';
+  let profile = { email: 'newbie@example.com', name: 'New Bie', email_verified: true };
+  const fake = http.createServer((req, res) => {
+    req.on('data', () => {}); req.on('end', () => {
+      const idt = ['x', Buffer.from(JSON.stringify({ iss: 'https://accounts.google.com', aud: cid, exp: Math.floor(Date.now() / 1000) + 600, ...profile })).toString('base64url'), 'y'].join('.');
+      res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ id_token: idt }));
+    });
+  });
+  await new Promise((r) => fake.listen(0, r));
+  process.env.GOOGLE_OAUTH_TOKEN_URL = `http://127.0.0.1:${fake.address().port}/token`;
+  const hop = async (url) => { const r = await fetch(base + url, { redirect: 'manual' }); return r.headers.get('location') || ''; };
+  try {
+    assert.equal((await api('GET', '/api/admin/google-login', { token: tok.demo })).status, 403);
+    assert.equal((await api('GET', '/api/public/config')).body.brand.google_login, false);
+    assert.match(await hop('/api/auth/google/start'), /google_error/);
+    assert.equal((await api('PUT', '/api/admin/google-login', { token: tok.admin, body: { enabled: true, client_id: cid } })).status, 400); // secret missing
+    assert.equal((await api('PUT', '/api/admin/google-login', { token: tok.admin, body: { client_id: 'nonsense' } })).status, 400);
+    const put = await api('PUT', '/api/admin/google-login', { token: tok.admin, body: { enabled: true, client_id: cid, secret: 'GOCSPX-supersecret123' } });
+    assert.equal(put.status, 200); assert.ok(put.body.config.ready);
+    const got = JSON.stringify((await api('GET', '/api/admin/google-login', { token: tok.admin })).body);
+    assert.ok(!got.includes('supersecret123'), 'secret must be masked');
+    assert.equal((await api('GET', '/api/public/config')).body.brand.google_login, true);
+    // start → Google
+    const loc = new URL(await hop('/api/auth/google/start'));
+    assert.equal(loc.searchParams.get('client_id'), cid);
+    assert.match(loc.searchParams.get('redirect_uri'), /\/api\/auth\/google\/callback$/);
+    const state = loc.searchParams.get('state');
+    // callback creates the account and returns a working token
+    const back = new URL(await hop(`/api/auth/google/callback?code=c1&state=${encodeURIComponent(state)}`), 'http://x');
+    const t = new URLSearchParams(back.hash.split('?')[1]).get('google_token');
+    assert.ok(t);
+    assert.equal((await api('GET', '/api/auth/me', { token: t })).body.user.email, 'newbie@example.com');
+    // existing email signs into the same account; bad state / unverified email are refused
+    profile = { email: 'demo@codeofx.com', name: 'x', email_verified: true };
+    const again = new URL(await hop(`/api/auth/google/callback?code=c2&state=${encodeURIComponent(state)}`), 'http://x');
+    assert.equal((await api('GET', '/api/auth/me', { token: new URLSearchParams(again.hash.split('?')[1]).get('google_token') })).body.user.email, 'demo@codeofx.com');
+    assert.match(await hop('/api/auth/google/callback?code=c&state=bad'), /google_error/);
+    profile = { email: 'x@example.com', email_verified: false };
+    assert.match(await hop(`/api/auth/google/callback?code=c3&state=${encodeURIComponent(state)}`), /google_error/);
+    // sign-up switched off → unknown emails are refused
+    await api('PUT', '/api/admin/google-login', { token: tok.admin, body: { enabled: true, allow_signup: false } });
+    profile = { email: 'stranger@example.com', email_verified: true };
+    assert.match(await hop(`/api/auth/google/callback?code=c4&state=${encodeURIComponent(state)}`), /google_error/);
+  } finally { fake.close(); delete process.env.GOOGLE_OAUTH_TOKEN_URL; }
+});

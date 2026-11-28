@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { q, tx } from '../lib/db.js';
 import { authed, inProject, perm, throttle, clearThrottle } from '../lib/auth.js';
+import { googleEnabled } from './google-login.js';
 import { hashPassword, verifyPassword, signToken, DATA_DIR } from '../lib/crypto.js';
 import { now, required, badRequest, notFound, rand, parseJson, youtubeId, HttpError, normalizePhone, validPhone, isHttpUrl } from '../lib/util.js';
 import { getSettings, projectPlan, parsePlan, usage, checkLimit, audit, PERMISSIONS, ROLE_DEFAULTS, memberPerms, getWa, referralCode, walletBalance, publicUrl, setPS } from '../lib/core.js';
@@ -44,7 +45,7 @@ export default function (app) {
     const s = getSettings();
     const plans = q.all('SELECT * FROM plans WHERE visible=1 ORDER BY sort_order,id').map(parsePlan);
     return {
-      brand: { name: s.brand_name, tagline: s.tagline, logo_url: s.logo_url, mark_url: s.mark_url, favicon_url: s.favicon_url, accent_color: s.accent_color, support_email: s.support_email, support_phone: s.support_phone, website_url: s.website_url, footer_links: s.footer_links, white_label: s.white_label },
+      brand: { google_login: googleEnabled(), name: s.brand_name, tagline: s.tagline, logo_url: s.logo_url, mark_url: s.mark_url, favicon_url: s.favicon_url, accent_color: s.accent_color, support_email: s.support_email, support_phone: s.support_phone, website_url: s.website_url, footer_links: s.footer_links, white_label: s.white_label },
       plans: plans.map((p) => ({ id: p.id, name: p.name, price_monthly: p.price_monthly })),
     };
   });
