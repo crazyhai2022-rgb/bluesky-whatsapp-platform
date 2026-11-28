@@ -394,7 +394,7 @@ test('AI bot: key required to enable, test endpoint works in sandbox, fallback r
   assert.equal((await api('PUT', '/api/settings/ai', { ...P, body: { enabled: true } })).status, 400);
   // earlier tests left an "any message" flow behind; flows take priority over AI, so remove it
   for (const f of (await api('GET', '/api/flows', P)).body.flows.filter((x) => x.trigger_type === 'any_message')) await api('DELETE', `/api/flows/${f.id}`, P);
-  const s = await api('PUT', '/api/settings/ai', { ...P, body: { enabled: true, api_key: 'MOCK_ai_key', business_name: 'Demo Store' } });
+  const s = await api('PUT', '/api/settings/ai', { ...P, body: { enabled: true, provider: 'groq', model: 'llama-3.3-70b-versatile', api_key: 'MOCK_ai_key', business_name: 'Demo Store' } });
   assert.equal(s.status, 200); assert.match(s.body.config.api_key, /^••••/);
   assert.match((await api('POST', '/api/settings/ai/test', { ...P, body: { message: 'ping' } })).body.reply, /AI test mode/);
   await api('POST', '/api/inbox/simulate', { ...P, body: { phone: '919700000077', text: 'zzzz unmatched question' } });
@@ -804,4 +804,55 @@ test('Google Sheets: service-account sign-in, tabs and headers are created, new 
     assert.equal((await api('GET', '/api/integrations', A)).body.integrations.find((x) => x.type === 'google_sheets').status, 'disconnected');
   } finally { fake.close(); delete process.env.GOOGLE_TOKEN_URL; delete process.env.GOOGLE_SHEETS_API; }
   function db_raw(pid) { return JSON.parse(globalThis.__rawDb.get('SELECT value FROM project_settings WHERE project_id=? AND key=?', pid, 'google_sheets').value); }
+});
+
+test('AI chatbot wizard: provider catalogue with key links, key validation, generated prompt, backup AI takes over when the main one fails', async () => {
+  const http = await import('node:http');
+  const calls = [];
+  const fake = http.createServer((req, res) => {
+    let body = ''; req.on('data', (d) => (body += d)); req.on('end', () => {
+      calls.push(`${req.method} ${req.url} ${req.headers.authorization || ''}`);
+      const send = (o, st = 200) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+      const good = req.headers.authorization === 'Bearer goodkey', bad = req.headers.authorization === 'Bearer brokenkey';
+      if (!good && !bad) return send({ error: { message: 'invalid api key' } }, 401);
+      if (req.url === '/v1/models') return send({ data: [{ id: 'fast-chat-1' }, { id: 'text-embedding-9' }, { id: 'big-chat-2' }] });
+      if (req.url === '/v1/chat/completions') {
+        if (bad) return send({ error: { message: 'overloaded' } }, 503);
+        const j = JSON.parse(body); return send({ choices: [{ message: { content: `backup says hi (${j.model}); system had business: ${j.messages[0].content.includes('Acme Traders')}` } }] });
+      }
+      send({ error: { message: 'nope' } }, 404);
+    });
+  });
+  await new Promise((r) => fake.listen(0, r));
+  const base = `http://127.0.0.1:${fake.address().port}/v1`;
+  try {
+    const P = { token: tok.demo, project: demoPid };
+    const cat = (await api('GET', '/api/settings/ai', P)).body;
+    assert.ok(cat.providers.length >= 18, 'all providers are listed');
+    for (const key of ['groq', 'gemini', 'deepseek', 'mistral', 'ollama', 'huggingface', 'github', 'openai', 'anthropic', 'together', 'cohere', 'fireworks', 'cerebras', 'perplexity', 'xai', 'openrouter', 'nvidia', 'clarifai']) {
+      const p = cat.providers.find((x) => x.key === key); assert.ok(p, key); assert.match(p.keyUrl, /^https:\/\//, `${key} has a link to create the key`); assert.ok(p.models.length, `${key} has models`);
+    }
+    assert.ok(cat.providers.some((p) => p.free) && cat.providers.some((p) => !p.free), 'free and paid providers');
+    assert.ok(cat.providers.find((p) => p.key === 'groq').models.some((m) => m.free), 'free models are flagged');
+    assert.ok(!JSON.stringify(cat.providers).includes('"base"'), 'internal addresses are not exposed');
+    assert.equal(cat.roles.length, 6); assert.ok(cat.industries.includes('E-commerce'));
+    // validation (custom provider pointing at the fake server)
+    assert.equal((await api('POST', '/api/settings/ai/validate', { ...P, body: { provider: 'custom', base_url: base, api_key: 'wrong' } })).status, 400);
+    const ok = await api('POST', '/api/settings/ai/validate', { ...P, body: { provider: 'custom', base_url: base, api_key: 'goodkey' } });
+    assert.equal(ok.status, 200); assert.deepEqual(ok.body.models.map((m) => m.id), ['fast-chat-1', 'big-chat-2'], 'live list, embeddings filtered out'); assert.equal(ok.body.live, true);
+    assert.equal((await api('POST', '/api/settings/ai/validate', { ...P, body: { provider: 'nope', api_key: 'x' } })).status, 400);
+    // generated prompt uses the answers from the wizard
+    const gp = (await api('POST', '/api/settings/ai/generate-prompt', { ...P, body: { bot_name: 'Asha', role: 'sales', business_name: 'Acme Traders', industry: 'Retail & Shopping', tone: 'Professional', audience: { gender: 'Female', age: 'Adults (26–35)' } } })).body.prompt;
+    assert.match(gp, /Asha/); assert.match(gp, /sales assistant/i); assert.match(gp, /professional/); assert.match(gp, /female customers/);
+    // main AI is broken, the backup answers
+    const save = await api('PUT', '/api/settings/ai', { ...P, body: { enabled: true, provider: 'custom', base_url: base, model: 'big-chat-2', api_key: 'brokenkey', business_name: 'Acme Traders', system_prompt: gp, fallbacks: [{ provider: 'custom', base_url: base, model: 'fast-chat-1', api_key: 'goodkey' }], memory_minutes: 360, memory_messages: 30, rate_per_min: 5, fallback_message: 'Please call us.' } });
+    assert.equal(save.status, 200, JSON.stringify(save.body));
+    assert.match(save.body.config.fallbacks[0].api_key, /^••••/, 'backup keys are masked'); assert.equal(save.body.config.memory_messages, 30);
+    const t = await api('POST', '/api/settings/ai/test', { ...P, body: { messages: [{ role: 'user', content: 'hello' }, { role: 'assistant', content: 'hi' }, { role: 'user', content: 'price?' }] } });
+    assert.equal(t.status, 200, JSON.stringify(t.body)); assert.match(t.body.reply, /backup says hi \(fast-chat-1\); system had business: true/);
+    assert.ok(calls.some((c) => c.includes('brokenkey')) && calls.some((c) => c.includes('goodkey')), 'main AI was tried first');
+    // choosing a different provider clears the old key; activating then needs a new one
+    assert.equal((await api('PUT', '/api/settings/ai', { ...P, body: { provider: 'groq', enabled: true } })).status, 400);
+    await api('PUT', '/api/settings/ai', { ...P, body: { enabled: false, provider: 'groq', model: 'llama-3.3-70b-versatile', api_key: 'MOCK_ai_key' } });
+  } finally { fake.close(); }
 });

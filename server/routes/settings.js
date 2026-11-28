@@ -4,7 +4,8 @@ import { encrypt, mask, decrypt } from '../lib/crypto.js';
 import { now, badRequest, parseJson, rand, normalizePhone, validPhone, required, HttpError, isHttpUrl } from '../lib/util.js';
 import { getSettings, getWa, getPS, setPS, publicUrl, audit } from '../lib/core.js';
 import * as wa from '../lib/wa.js';
-import { aiReply, AI_DEFAULTS } from '../lib/ai.js';
+import { aiReply, AI_DEFAULTS, generatePrompt, validateKey } from '../lib/ai.js';
+import { providerByKey, publicProviders, ROLES, INDUSTRIES, TONES, STYLES } from '../lib/ai-providers.js';
 import { getAiConfig, upsertContact, queueOut, handleInbound } from '../lib/engine.js';
 
 const isMasked = (v) => typeof v === 'string' && v.startsWith('••••');
@@ -126,23 +127,55 @@ export default function (app) {
     return { whatsapp: waView(ctx.project.id, ctx.project) };
   });
 
-  /* ---------- AI bot ---------- */
-  const aiView = (pid) => { const c = { ...AI_DEFAULTS, ...getPS(pid, 'ai_bot', {}) }; return { ...c, api_key: mask(c.api_key) }; };
-  app.get('/api/settings/ai', inProject, (ctx) => ({ config: aiView(ctx.project.id), providers: [{ key: 'anthropic', label: 'Anthropic Claude', models: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'] }, { key: 'openai', label: 'OpenAI-compatible', models: ['gpt-4o-mini', 'gpt-4o'] }] }));
+  /* ---------- AI chatbot (setup wizard) ---------- */
+  const aiView = (pid) => {
+    const c = { ...AI_DEFAULTS, ...getPS(pid, 'ai_bot', {}) };
+    return { ...c, api_key: c.api_key ? mask(decrypt(c.api_key)) : '', has_key: !!c.api_key, fallbacks: (c.fallbacks || []).map((f) => ({ provider: f.provider, model: f.model, base_url: f.base_url || '', api_key: f.api_key ? mask(decrypt(f.api_key)) : '' })) };
+  };
+  app.get('/api/settings/ai', inProject, (ctx) => ({ config: aiView(ctx.project.id), providers: publicProviders(), roles: ROLES.map(({ prompt, ...r }) => r), industries: INDUSTRIES, tones: TONES, styles: STYLES }));
+  const clean = (v, n) => String(v ?? '').trim().slice(0, n);
   app.put('/api/settings/ai', inProject, perm('settings.manage'), (ctx) => {
     const b = ctx.body, cur = { ...AI_DEFAULTS, ...getPS(ctx.project.id, 'ai_bot', {}) };
-    if (!['anthropic', 'openai'].includes(b.provider ?? cur.provider)) throw badRequest('Unknown provider');
-    if (b.base_url && !isHttpUrl(b.base_url)) throw badRequest('Base URL must be a valid http(s) URL');
-    const next = { ...cur, enabled: !!(b.enabled ?? cur.enabled), provider: b.provider ?? cur.provider, model: String(b.model || cur.model).trim(), base_url: b.base_url ?? cur.base_url, system_prompt: String(b.system_prompt ?? cur.system_prompt).slice(0, 4000), max_tokens: Math.min(1000, Math.max(50, parseInt(b.max_tokens ?? cur.max_tokens, 10) || 300)), handoff_keyword: b.handoff_keyword ?? cur.handoff_keyword, business_name: b.business_name ?? cur.business_name };
-    if (b.api_key !== undefined && !isMasked(b.api_key)) next.api_key = b.api_key ? encrypt(String(b.api_key).trim()) : '';
-    if (next.enabled && !decrypt(next.api_key)) throw badRequest('Add an API key before enabling the AI bot');
+    const provider = b.provider ?? cur.provider;
+    if (!providerByKey(provider)) throw badRequest('Unknown AI provider');
+    if (b.base_url && !isHttpUrl(b.base_url)) throw badRequest('The API address must be a valid http(s) URL');
+    const num = (v, lo, hi, d) => Math.min(hi, Math.max(lo, parseInt(v, 10) || d));
+    const next = { ...cur, provider, model: clean(b.model ?? cur.model, 200), base_url: clean(b.base_url ?? cur.base_url, 300),
+      bot_name: clean(b.bot_name ?? cur.bot_name, 60), role: ROLES.some((r) => r.key === (b.role ?? cur.role)) ? (b.role ?? cur.role) : 'general',
+      audience: { gender: clean(b.audience?.gender ?? cur.audience?.gender, 30), age: clean(b.audience?.age ?? cur.audience?.age, 40) },
+      business_name: clean(b.business_name ?? cur.business_name, 100), phone: clean(b.phone ?? cur.phone, 30), industry: clean(b.industry ?? cur.industry, 60), description: clean(b.description ?? cur.description, 1200),
+      tone: TONES.includes(b.tone) ? b.tone : cur.tone, style: STYLES.includes(b.style) ? b.style : cur.style, human_tone: b.human_tone === undefined ? cur.human_tone : !!b.human_tone, website: clean(b.website ?? cur.website, 200),
+      system_prompt: String(b.system_prompt ?? cur.system_prompt).slice(0, 6000), max_tokens: num(b.max_tokens ?? cur.max_tokens, 50, 1000, 300), handoff_keyword: clean(b.handoff_keyword ?? cur.handoff_keyword, 40),
+      memory_minutes: [30, 60, 360, 1440].includes(+b.memory_minutes) ? +b.memory_minutes : cur.memory_minutes, memory_messages: num(b.memory_messages ?? cur.memory_messages, 1, 100, 20), rate_per_min: num(b.rate_per_min ?? cur.rate_per_min, 1, 60, 10),
+      fallback_message: clean(b.fallback_message ?? cur.fallback_message, 500), step: num(b.step ?? cur.step, 1, 5, 1), validated: b.validated === undefined ? cur.validated : !!b.validated };
+    if (b.provider && b.provider !== cur.provider && b.api_key === undefined) { next.api_key = ''; next.validated = false; } // a different provider needs its own key
+    if (b.api_key !== undefined && !isMasked(b.api_key)) { next.api_key = b.api_key ? encrypt(String(b.api_key).trim()) : ''; if (b.validated === undefined) next.validated = false; }
+    if (Array.isArray(b.fallbacks)) {
+      next.fallbacks = b.fallbacks.slice(0, 3).filter((f) => providerByKey(f?.provider)).map((f, i) => {
+        const old = (cur.fallbacks || [])[i];
+        const keyIn = f.api_key === undefined || isMasked(f.api_key) ? old?.api_key || '' : f.api_key ? encrypt(String(f.api_key).trim()) : '';
+        return { provider: f.provider, model: clean(f.model, 200), base_url: clean(f.base_url, 300), api_key: keyIn };
+      });
+    }
+    next.enabled = !!(b.enabled ?? cur.enabled);
+    if (next.enabled && !decrypt(next.api_key)) throw badRequest('Add and validate your API key before activating the chatbot');
+    if (next.enabled && !next.model) throw badRequest('Choose a model before activating the chatbot');
+    if (!next.system_prompt.trim() && next.business_name) next.system_prompt = generatePrompt(next);
     setPS(ctx.project.id, 'ai_bot', next);
     return { config: aiView(ctx.project.id) };
   });
+  app.post('/api/settings/ai/validate', inProject, perm('settings.manage'), async (ctx) => {
+    const cur = { ...AI_DEFAULTS, ...getPS(ctx.project.id, 'ai_bot', {}) };
+    const provider = ctx.body.provider || cur.provider;
+    const keyIn = ctx.body.api_key;
+    const key = !keyIn || isMasked(keyIn) ? (provider === cur.provider && cur.api_key ? decrypt(cur.api_key) : '') : String(keyIn).trim();
+    return validateKey({ provider, api_key: key, base_url: ctx.body.base_url ?? cur.base_url });
+  });
+  app.post('/api/settings/ai/generate-prompt', inProject, perm('settings.manage'), (ctx) => ({ prompt: generatePrompt({ ...AI_DEFAULTS, ...getPS(ctx.project.id, 'ai_bot', {}), ...ctx.body }) }));
   app.post('/api/settings/ai/test', inProject, perm('settings.manage'), async (ctx) => {
-    required(ctx.body, ['message']);
     const cfg = getAiConfig(ctx.project.id);
-    return { reply: await aiReply(cfg, [{ role: 'user', content: String(ctx.body.message).slice(0, 1000) }]) };
+    const msgs = Array.isArray(ctx.body.messages) && ctx.body.messages.length ? ctx.body.messages.slice(-20).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1000) })) : (required(ctx.body, ['message']), [{ role: 'user', content: String(ctx.body.message).slice(0, 1000) }]);
+    return { reply: await aiReply(cfg, msgs) };
   });
 
   /* ---------- WhatsApp Automation (welcome / away / quick replies) ---------- */

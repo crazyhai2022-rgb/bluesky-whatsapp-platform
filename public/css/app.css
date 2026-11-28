@@ -647,3 +647,52 @@ table.t td { padding: 12px 16px; }
 .step-card.flash { animation: stepflash 1.1s ease; } @keyframes stepflash { 0%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); } 100% { box-shadow: none; } }
 
 .gs-steps { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 14px; } .gs-steps > li > ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); display: grid; gap: 4px; font-size: 14px; }
+
+/* ---------- AI chatbot wizard ---------- */
+.aiw-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 14px; }
+.aiw-saved { font-size: 12.5px; color: var(--ok); } .aiw-saved.err { color: #d33; }
+.aiw-live, .aiw-draft { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; } .aiw-live { background: #dcfce7; color: #166534; } .aiw-draft { background: var(--bg-soft); color: var(--muted); }
+.aiw-prog { width: 120px; height: 6px; border-radius: 9px; background: var(--bg-soft); overflow: hidden; } .aiw-prog i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.aiw { display: grid; grid-template-columns: 270px minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.aiw-steps { padding: 10px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 10px; }
+.aiw-step { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; border: 1px solid transparent; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.aiw-step small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiw-step.now { background: var(--accent-soft); border-color: var(--accent-line); } .aiw-step.locked { opacity: .55; cursor: not-allowed; }
+.aiw-dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 13px; font-weight: 700; background: var(--bg-soft); }
+.aiw-dot.ok { background: var(--ok); color: #fff; } .aiw-step.now .aiw-dot { background: var(--accent); color: #fff; }
+.aiw-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; flex: none; } .aiw-pill.now { background: var(--accent); color: #fff; } .aiw-pill.ok { background: #dcfce7; color: #166534; } .aiw-pill.pending { background: var(--bg-soft); color: var(--muted); }
+.aiw-auto { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 10px 6px 2px; } .aiw-auto i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.aiw-panel { padding: 0; } .aiw-ph { display: flex; justify-content: space-between; gap: 10px; padding: 18px 20px 10px; } .aiw-ph h2 { margin: 0 0 2px; font-size: 20px; } .aiw-ph p { margin: 0; }
+.aiw-stepno { font-size: 12px; color: var(--muted); white-space: nowrap; } .aiw-pb { padding: 6px 20px 20px; }
+.aiw-cap { font-size: 11px; letter-spacing: .06em; font-weight: 700; color: var(--muted); margin: 14px 0 8px; }
+.aiw-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.aiw-chip { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; color: inherit; } .aiw-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.aiw-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.aiw-role { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: inherit; cursor: pointer; } .aiw-role span { font-size: 12.5px; color: var(--muted); } .aiw-role.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.aiw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.aiw-prov, .aiw-chosen { display: flex; align-items: flex-start; gap: 12px; text-align: left; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: inherit; cursor: pointer; }
+.aiw-prov:hover { border-color: var(--accent-line); } .aiw-prov.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.aiw-chosen { cursor: default; align-items: center; margin-bottom: 14px; background: var(--accent-soft); border-color: var(--accent-line); }
+.aiw-prov small, .aiw-chosen small, .aiw-model small { display: block; color: var(--muted); font-size: 12.5px; margin: 1px 0 6px; }
+.aiw-logo { display: grid; place-items: center; border-radius: 12px; flex: none; font-weight: 800; background: #fff; border: 1px solid var(--line); overflow: hidden; } .aiw-logo img { width: 62%; height: 62%; object-fit: contain; }
+.aiw-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); flex: none; margin-top: 2px; } .aiw-prov.on .aiw-radio { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
+.aiw-tags { display: flex; gap: 6px; flex-wrap: wrap; } .aiw-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--bg-soft); } .aiw-tag svg { width: 11px; height: 11px; }
+.aiw-tag.free { background: #dcfce7; color: #166534; } .aiw-tag.fast { background: #fef3c7; color: #92400e; } .aiw-tag.open { background: #e0e7ff; color: #3730a3; } .aiw-tag.paid { background: #fee2e2; color: #991b1b; }
+.aiw-box { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+.aiw-boxh { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; } .aiw-n { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.aiw-get { color: var(--accent); font-weight: 700; text-decoration: none; white-space: nowrap; } .aiw-get:hover { text-decoration: underline; }
+.aiw-key { display: flex; gap: 8px; align-items: center; } .aiw-key .input { flex: 1; } .aiw-eye { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; width: 38px; height: 38px; cursor: pointer; color: inherit; flex: none; }
+.aiw-keystate { font-size: 12.5px; color: var(--muted); margin-top: 8px; } .aiw-keystate.ok { color: var(--ok); font-weight: 600; }
+.aiw-models { display: grid; gap: 8px; margin: 8px 0 12px; max-height: 340px; overflow: auto; } .aiw-model { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; } .aiw-model small { margin: 0; } .aiw-model.on { border-color: var(--accent); background: var(--accent-soft); }
+.aiw-human, .aiw-fmt, .aiw-fb { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; } .aiw-fb { flex-direction: column; align-items: stretch; } .aiw-fmt { justify-content: flex-start; background: var(--bg-soft); }
+.aiw-mem { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; } .aiw-memc { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: inherit; cursor: pointer; text-align: left; } .aiw-memc small { color: var(--muted); } .aiw-memc.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.aiw-sum { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px dashed var(--line); } .aiw-sum:last-child { border: 0; } .aiw-sum span { color: var(--muted); } .aiw-sum b { text-align: right; }
+.aiw-nav { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); } .aiw-navr { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; } .aiw-hint { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b45309; }
+.aiw-sim { position: sticky; top: 10px; display: flex; flex-direction: column; height: min(640px, calc(100vh - 40px)); padding: 0; overflow: hidden; }
+.aiw-simh { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--accent); color: #fff; } .aiw-simh small { display: block; opacity: .85; font-size: 11.5px; } .aiw-simh .btn { color: #fff; }
+.aiw-simlog { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--chat-bg, var(--bg-soft)); }
+.aiw-simempty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; max-width: 220px; }
+.aiw-bubble { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; word-break: break-word; background: var(--surface); } .aiw-bubble.user { align-self: flex-end; background: #d9fdd3; color: #111; } .aiw-bubble.err { background: #fee2e2; color: #991b1b; }
+.aiw-simin { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); } .aiw-simin .input { flex: 1; } .aiw-simnote { font-size: 11px; color: var(--muted); text-align: center; padding: 0 10px 10px; }
+@media (max-width: 1250px) { .aiw { grid-template-columns: 250px minmax(0, 1fr); } .aiw-sim { grid-column: 1 / -1; position: static; height: 480px; } }
+@media (max-width: 800px) { .aiw { grid-template-columns: 1fr; } .aiw-steps { position: static; } }

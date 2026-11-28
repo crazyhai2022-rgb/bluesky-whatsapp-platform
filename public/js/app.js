@@ -26,7 +26,7 @@ const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Bra
 // Pages that hold several features as tabs: [tab key, label, loader, permission]
 const HUBS = {
   campaigns: [['list', 'Campaigns', () => import('./pages/campaigns.js')], ['logs', 'Message Logs', () => import('./pages/logs.js'), 'logs.view']],
-  chatbot: [['rules', 'Chatbot Rules', () => import('./pages/chatbot.js')], ['ai', 'AI Bot Settings', () => import('./pages/settings-ai.js'), 'settings.manage']],
+  chatbot: [['rules', 'Chatbot Rules', () => import('./pages/chatbot.js')], ['ai', 'AI Chatbot', () => import('./pages/settings-ai.js'), 'settings.manage']],
   integrations: [['overview', 'Overview & API', () => import('./pages/integrations.js'), 'integrations.manage'], ['shopify', 'Shopify', () => import('./pages/store.js'), 'integrations.manage'], ['woocommerce', 'WooCommerce', () => import('./pages/store.js'), 'integrations.manage'], ['sheets', 'Google Sheets', () => import('./pages/google-sheets.js'), 'integrations.manage'], ['orders', 'WhatsApp Orders', () => import('./pages/orders.js'), 'orders.view']],
   settings: [['whatsapp', 'WhatsApp Configuration', () => import('./pages/settings-whatsapp.js'), 'settings.manage', 'chat'], ['welcome', 'Welcome & Away', () => import('./pages/automation-welcome.js'), null, 'zap'], ['quick', 'Quick Replies', () => import('./pages/automation-quick.js'), null, 'message'], ['tags', 'Tags', () => import('./pages/tags.js'), 'contacts.view', 'tag'], ['qr', 'QR Code', () => import('./pages/qr.js'), null, 'qr'], ['api', 'API Key & Webhooks', () => import('./pages/settings-api.js'), 'integrations.manage', 'key']],
 };

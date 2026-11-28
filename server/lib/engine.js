@@ -283,7 +283,9 @@ export async function runAutomation(projectId, contact, text, isNewContact) {
       queueOut(projectId, contact, { body: 'Sure, connecting you with a team member. They will reply here shortly.', source: 'bot' });
       return 'handoff';
     }
-    const hist = q.all(`SELECT direction, body FROM messages WHERE contact_id=? AND body IS NOT NULL AND type IN ('text','template') ORDER BY id DESC LIMIT 10`, contact.id).reverse();
+    const burst = q.val(`SELECT COUNT(*) FROM messages WHERE contact_id=? AND direction='in' AND created_at>?`, contact.id, new Date(Date.now() - 60000).toISOString());
+    if (burst > (ai.rate_per_min || 10)) return 'ai-rate-limited'; // one customer flooding the bot: ignore the extra messages
+    const hist = q.all(`SELECT direction, body FROM messages WHERE contact_id=? AND body IS NOT NULL AND type IN ('text','template') AND created_at>? ORDER BY id DESC LIMIT ?`, contact.id, new Date(Date.now() - (ai.memory_minutes || 60) * 60000).toISOString(), Math.min(100, Math.max(1, ai.memory_messages || 20))).reverse();
     const messages = [];
     for (const h of hist) {
       const role = h.direction === 'in' ? 'user' : 'assistant';
@@ -297,6 +299,7 @@ export async function runAutomation(projectId, contact, text, isNewContact) {
       return 'ai';
     } catch (e) {
       console.error('[ai]', e.message);
+      if (ai.fallback_message) { queueOut(projectId, contact, { body: personalize(ai.fallback_message, contact), source: 'bot' }); return 'ai-fallback'; }
     }
   }
   return null;
@@ -305,6 +308,7 @@ export async function runAutomation(projectId, contact, text, isNewContact) {
 export function getAiConfig(projectId) {
   const s = { ...AI_DEFAULTS, ...getPS(projectId, 'ai_bot', {}) };
   s.api_key = decrypt(s.api_key);
+  s.fallbacks = (s.fallbacks || []).map((f) => ({ ...f, api_key: decrypt(f.api_key) }));
   return s;
 }
 
