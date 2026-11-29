@@ -28,7 +28,7 @@ export function seedBase() {
       ['razorpay', 'Razorpay', 'domestic', ['UPI', 'Cards', 'Netbanking', 'Wallets']],
       ['cashfree', 'Cashfree', 'domestic', ['UPI', 'Cards', 'Netbanking', 'Wallets']],
       ['stripe', 'Stripe', 'international', ['International cards']],
-      ['manual', 'Bank transfer / UPI (manual)', 'offline', ['Bank transfer', 'UPI']],
+      ['manual', 'UPI / QR (manual)', 'offline', ['UPI', 'QR code']],
     ];
     gw.forEach((g, i) => q.run('INSERT INTO gateways(key,name,scope,methods,enabled,mode,sort_order) VALUES(?,?,?,?,0,?,?)', g[0], g[1], g[2], JSON.stringify(g[3]), 'test', i));
     TUTORIAL_PAGES.forEach((p, i) =>
@@ -154,7 +154,7 @@ export function seedDemo() {
 
     // tutorial pages already seeded; demo gateways: enable Razorpay in test mode so checkout can be tried
     q.run(`UPDATE gateways SET enabled=1, mode='test' WHERE key='razorpay'`);
-    q.run(`UPDATE gateways SET enabled=1, mode='test', config=? WHERE key='manual'`, JSON.stringify({ instructions: 'Bank: Demo Bank · A/C 0000000000 · IFSC DEMO0000001 · UPI: demo@upi. Send the reference after paying.' }));
+    q.run(`UPDATE gateways SET enabled=1, mode='test', config=? WHERE key='manual'`, JSON.stringify({ upi_id: 'demo@upi', payee_name: 'Demo Store', qr_url: '', instructions: '' }));
   });
   console.log(`[seed] Demo data ready. Demo login: ${DEMO.email} / ${DEMO.password}  ·  Agent: ${AGENT.email} / ${AGENT.password}`);
 }

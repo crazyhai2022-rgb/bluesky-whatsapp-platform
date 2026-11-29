@@ -904,3 +904,51 @@ test('Google login: admin setup (secret never returned), OAuth callback signs in
     assert.match(await hop(`/api/auth/google/callback?code=c4&state=${encodeURIComponent(state)}`), /google_error/);
   } finally { fake.close(); delete process.env.GOOGLE_OAUTH_TOKEN_URL; }
 });
+
+test('UPI / QR billing: admin setup, proof upload, amount check, auto-activate, invoice download, admin revoke', async () => {
+  const A = { token: tok.admin };
+  // admin sets the UPI ID + QR; bad values are refused
+  assert.equal((await api('PUT', '/api/admin/gateways/manual', { ...A, body: { enabled: true, config: { upi_id: 'not a upi' } } })).status, 400);
+  assert.equal((await api('PUT', '/api/admin/gateways/manual', { ...A, body: { enabled: true, config: { upi_id: 'shop@okhdfcbank', payee_name: 'Code of X', qr_url: '/uploads/qr.png' } } })).status, 200);
+  const reg = await api('POST', '/api/auth/register', { body: { name: 'Upi Payer', email: 'upi.payer@example.com', password: 'Passw0rd!x' } });
+  const T = reg.body.token;
+  const pj = await api('POST', '/api/projects', { token: T, body: { name: 'UPI Shop' } });
+  const pid = pj.body.id ?? pj.body.project?.id;
+  const P = { token: T, project: pid };
+  const ov = (await api('GET', '/api/billing/overview', P)).body;
+  assert.equal(ov.gateways.find((g) => g.key === 'manual').upi.upi_id, 'shop@okhdfcbank');
+  const plan = ov.plans.find((p) => p.name === 'Professional');
+  const total = plan.pricing.monthly.total;
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const up = async () => (await api('POST', '/api/uploads', { token: T, body: { filename: 'pay.png', mime: 'image/png', data: png } })).body.url;
+  const co = await api('POST', '/api/billing/checkout', { ...P, body: { plan_id: plan.id, cycle: 'monthly', gateway: 'manual' } });
+  assert.equal(co.status, 200); assert.equal(co.body.upi.upi_id, 'shop@okhdfcbank');
+  const id = co.body.payment_id, shot = await up();
+  const proof = (b) => api('POST', `/api/billing/payments/${id}/proof`, { ...P, body: b });
+  assert.equal((await proof({ screenshot_url: '/uploads/nope.png', amount: total, utr: '123456789012' })).status, 400, 'screenshot must be our own upload');
+  assert.equal((await proof({ screenshot_url: shot, amount: total, utr: '12' })).status, 400, 'UTR required');
+  // paid too little → not activated, waits for the admin
+  const low = await proof({ screenshot_url: shot, amount: total - 100, utr: '123456789012' });
+  assert.equal(low.status, 200); assert.equal(low.body.status, 'review');
+  assert.equal((await api('GET', '/api/billing/overview', P)).body.current.hasSubscription, false);
+  // correct amount → activated at once with an invoice
+  const ok = await proof({ screenshot_url: shot, amount: total, utr: '123456789012' });
+  assert.equal(ok.body.status, 'paid'); assert.match(ok.body.invoice, /^COX-/);
+  assert.equal((await api('GET', '/api/billing/overview', P)).body.current.hasSubscription, true);
+  // the same UTR cannot activate a second payment
+  const co2 = await api('POST', '/api/billing/checkout', { ...P, body: { plan_id: plan.id, cycle: 'yearly', gateway: 'manual' } });
+  const dup = await api('POST', `/api/billing/payments/${co2.body.payment_id}/proof`, { ...P, body: { screenshot_url: await up(), amount: co2.body.amount, utr: '123456789012' } });
+  assert.equal(dup.status, 400);
+  // invoice downloads as a file and lists the UTR
+  const invs = (await api('GET', '/api/billing/invoices', P)).body.invoices;
+  const dl = await fetch(`${base}/api/billing/invoices/${invs[0].id}/download`, { headers: { Authorization: `Bearer ${T}`, 'X-Project-Id': String(pid) } });
+  assert.match(dl.headers.get('content-disposition'), /attachment; filename="COX-/);
+  const html = await dl.text(); assert.match(html, /123456789012/); assert.match(html, /INVOICE/);
+  // admin sees the proof, then revokes: plan taken back, invoice void
+  const row = (await api('GET', '/api/admin/payments', A)).body.payments.find((x) => x.id === id);
+  assert.equal(row.review, 'auto'); assert.equal(row.proof_amount, total);
+  assert.equal((await api('POST', `/api/admin/payments/${id}/reject`, { ...A, body: { note: 'Not in bank' } })).status, 200);
+  assert.equal((await api('GET', '/api/billing/overview', P)).body.current.hasSubscription, false);
+  assert.equal((await api('GET', '/api/billing/invoices', P)).body.invoices.find((i) => i.payment_id === id).status, 'void');
+  assert.equal((await api('PUT', '/api/admin/gateways/manual', { ...A, body: { enabled: false } })).status, 200);
+});

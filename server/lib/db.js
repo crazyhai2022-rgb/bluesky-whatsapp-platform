@@ -279,3 +279,8 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 // additive migration for databases created before wallet support
 try { db.exec('ALTER TABLE users ADD COLUMN avatar TEXT'); } catch { /* column already exists */ }
 try { db.exec('ALTER TABLE payments ADD COLUMN wallet_used REAL NOT NULL DEFAULT 0'); } catch { /* column already exists */ }
+// UPI / QR manual payments: the customer's proof (screenshot, amount, UTR) and the admin's follow-up check
+for (const c of ['proof_url TEXT', 'proof_amount REAL', 'utr TEXT', 'proof_at TEXT', "review TEXT NOT NULL DEFAULT ''", 'review_note TEXT', 'payer_name TEXT', 'payer_phone TEXT']) {
+  try { db.exec(`ALTER TABLE payments ADD COLUMN ${c}`); } catch { /* column already exists */ }
+}
+try { db.exec(`UPDATE gateways SET name='UPI / QR (manual)', methods='["UPI","QR code"]' WHERE key='manual' AND name LIKE 'Bank transfer%'`); } catch { /* gateways not seeded yet */ }

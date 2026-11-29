@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { q } from '../lib/db.js';
-import { inProject, perm } from '../lib/auth.js';
+import { inProject, perm, throttle } from '../lib/auth.js';
 import { decrypt } from '../lib/crypto.js';
 import { now, required, badRequest, notFound, parseJson, HttpError } from '../lib/util.js';
 import { getSettings, projectPlan, parsePlan, usage, publicUrl, audit, walletBalance } from '../lib/core.js';
@@ -37,7 +37,7 @@ export default function (app) {
   app.get('/api/billing/overview', inProject, (ctx) => {
     const s = getSettings();
     const { plan, subscription, hasSubscription } = projectPlan(ctx.project.id);
-    const gateways = q.all('SELECT * FROM gateways WHERE enabled=1 ORDER BY sort_order').map((g) => ({ key: g.key, name: g.name, scope: g.scope, mode: g.key === 'manual' ? 'manual' : g.mode, methods: parseJson(g.methods, []), instructions: g.key === 'manual' ? parseJson(g.config, {}).instructions || '' : undefined }));
+    const gateways = q.all('SELECT * FROM gateways WHERE enabled=1 ORDER BY sort_order').map((g) => ({ key: g.key, name: g.name, scope: g.scope, mode: g.key === 'manual' ? 'manual' : g.mode, methods: parseJson(g.methods, []), instructions: g.key === 'manual' ? parseJson(g.config, {}).instructions || '' : undefined, upi: g.key === 'manual' ? (({ upi_id, payee_name, qr_url }) => ({ upi_id: upi_id || '', payee_name: payee_name || '', qr_url: qr_url || '' }))(parseJson(g.config, {})) : undefined }));
     const used = usage(ctx.project.id);
     return {
       current: { plan, subscription, hasSubscription, usage: used },
@@ -100,7 +100,7 @@ export default function (app) {
     if (payable <= 0) { const pay = q.get('SELECT * FROM payments WHERE id=?', id); const invoice = markPaid(pay, 'wallet'); return { payment_id: id, gateway: 'wallet', mode: 'wallet', amount: 0, paid: true, invoice, currency: s.currency, plan: plan.name }; }
     price.total = payable;
     const out = { payment_id: id, gateway: g.key, mode, amount: payable, currency: s.currency, plan: plan.name, wallet_used: wallet };
-    if (g.key === 'manual') return { ...out, instructions: parseJson(g.config, {}).instructions || 'Contact support to complete payment.' };
+    if (g.key === 'manual') { const mc = parseJson(g.config, {}); return { ...out, instructions: mc.instructions || '', upi: { upi_id: mc.upi_id || '', payee_name: mc.payee_name || '', qr_url: mc.qr_url || '' } }; }
     if (mode === 'test') return out;
 
     const c = gwConfig(g);
@@ -155,6 +155,63 @@ export default function (app) {
     }
     if (!paid) return { ok: false, status: 'pending', message: 'Payment not completed yet' };
     return { ok: true, status: 'paid', invoice: markPaid(p, providerId) };
+  });
+
+  /* ---------- UPI / QR: the customer uploads proof, the amount is checked, the plan activates, the admin re-checks later ---------- */
+  app.post('/api/billing/payments/:id/proof', inProject, perm('billing.manage'), (ctx) => {
+    throttle('proof:' + ctx.user.id, 12, 3600e3);
+    const p = q.get('SELECT * FROM payments WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!p) throw notFound('Payment not found');
+    if (p.gateway !== 'manual') throw badRequest('Proof is only needed for UPI / QR payments');
+    if (p.status === 'paid') return { ok: true, status: 'paid', already: true };
+    if (!['pending_manual', 'rejected'].includes(p.status)) throw badRequest('This payment can no longer take a proof. Start a new payment.');
+    const b = ctx.body || {};
+    const shot = String(b.screenshot_url || '');
+    const file = shot.startsWith('/uploads/') ? shot.slice(9) : '';
+    if (!file || !q.get('SELECT 1 FROM uploads WHERE filename=? AND user_id=? AND mime LIKE ?', file, ctx.user.id, 'image/%')) throw badRequest('Upload a screenshot of your payment (PNG or JPG)');
+    const amount = Number(b.amount);
+    if (!(amount > 0) || amount > 10000000) throw badRequest('Enter the amount you paid');
+    const utr = String(b.utr || '').replace(/\s/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{8,30}$/.test(utr)) throw badRequest('Enter the UPI reference / UTR number from your payment app (12 digits)');
+    if (q.get(`SELECT 1 FROM payments WHERE utr=? AND id<>? AND (status='paid' OR proof_at IS NOT NULL)`, utr, p.id)) throw badRequest('This UTR was already used for another payment. Check the number or contact support.');
+    q.run('UPDATE payments SET proof_url=?, proof_amount=?, utr=?, proof_at=?, payer_name=?, payer_phone=?, status=?, review_note=NULL WHERE id=?',
+      shot, amount, utr, now(), String(b.name || ctx.user.name || '').slice(0, 80), String(b.phone || ctx.user.phone || '').replace(/[^\d+ ]/g, '').slice(0, 20), 'pending_manual', p.id);
+    audit(ctx.user.id, ctx.project.id, 'billing.proof', { payment: p.id, amount, utr });
+    const fresh = q.get('SELECT * FROM payments WHERE id=?', p.id);
+    if (amount + 0.01 >= p.total) {
+      const invoice = markPaid(fresh, utr);
+      q.run(`UPDATE payments SET review='auto' WHERE id=?`, p.id);
+      return { ok: true, status: 'paid', invoice, message: 'Payment received. Your plan is active and your invoice is ready.' };
+    }
+    q.run(`UPDATE payments SET review_note=? WHERE id=?`, `Customer paid ${amount}, plan costs ${p.total}`, p.id);
+    return { ok: true, status: 'review', message: `You entered ₹${amount}, but this plan costs ₹${p.total}. Our team will check it and activate your plan.`, short_by: Math.round((p.total - amount) * 100) / 100 };
+  });
+
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const inr = (n, cur = 'INR') => new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(n || 0);
+  app.get('/api/billing/invoices/:id/download', inProject, (ctx) => {
+    const inv = q.get('SELECT * FROM invoices WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
+    if (!inv) throw notFound('Invoice not found');
+    const s = getSettings(), pay = q.get('SELECT * FROM payments WHERE id=?', inv.payment_id) || {};
+    const owner = q.get('SELECT name,email,phone FROM users WHERE id=?', ctx.project.owner_id) || {};
+    const name = pay.payer_name || owner.name, phone = pay.payer_phone || owner.phone;
+    const logo = s.logo_url ? (s.logo_url.startsWith('/') ? publicUrl() + s.logo_url : s.logo_url) : '';
+    const row = (l, v, b) => `<tr><td>${l}</td><td class="r${b ? ' b' : ''}">${v}</td></tr>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Invoice ${esc(inv.number)}</title><style>
+*{box-sizing:border-box}body{font:14px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1b2330;margin:0;background:#f3f5f7}.pg{max-width:780px;margin:24px auto;background:#fff;padding:44px;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.08)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:3px solid #0b5d52;padding-bottom:20px}.top img{height:54px}h1{margin:0;font-size:30px;color:#0b5d52;letter-spacing:.04em}.m{color:#6b7686}.st{display:inline-block;padding:3px 12px;border-radius:99px;font-weight:700;font-size:12px;background:#dcfce7;color:#166534}.st.void{background:#fee2e2;color:#991b1b}
+.cols{display:flex;gap:30px;margin:26px 0}.cols>div{flex:1}.cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b7686;margin-bottom:4px}
+table{width:100%;border-collapse:collapse;margin-top:6px}th{background:#0b5d52;color:#fff;text-align:left;padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}th.r,td.r{text-align:right}td{padding:11px 12px;border-bottom:1px solid #e6e9ee}td.b{font-weight:800;font-size:17px}tfoot td{border:0}
+.tot{margin-left:auto;width:320px;margin-top:10px}.foot{margin-top:34px;padding-top:16px;border-top:1px solid #e6e9ee;color:#6b7686;font-size:12px;text-align:center}
+@media print{body{background:#fff}.pg{box-shadow:none;margin:0;padding:20px}.np{display:none}}</style></head><body><div class="pg">
+<div class="top"><div>${logo ? `<img src="${esc(logo)}" alt="">` : `<b style="font-size:22px">${esc(s.company_name || s.brand_name)}</b>`}<div class="m" style="margin-top:8px;white-space:pre-line">${esc(s.company_name || s.brand_name)}\n${esc(s.company_address || '')}${s.tax_number ? `\n${esc(s.tax_label || 'GST')} No: ${esc(s.tax_number)}` : ''}\n${esc(s.support_email || '')}</div></div>
+<div style="text-align:right"><h1>INVOICE</h1><div class="b" style="font-weight:700">${esc(inv.number)}</div><div class="m">${new Date(inv.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</div><div style="margin-top:6px"><span class="st ${inv.status === 'void' ? 'void' : ''}">${inv.status === 'void' ? 'VOID' : 'PAID'}</span></div></div></div>
+<div class="cols"><div><div class="cap">Billed to</div><b>${esc(name)}</b><div class="m">${esc(owner.email)}${phone ? `<br>${esc(phone)}` : ''}<br>Project: ${esc(ctx.project.name)}</div></div>
+<div><div class="cap">Payment</div><div>Method: <b>${esc(String(inv.gateway || '').replace('manual', 'UPI / QR'))}</b></div>${pay.utr ? `<div>UPI ref / UTR: <b>${esc(pay.utr)}</b></div>` : ''}${pay.paid_at ? `<div class="m">Paid on ${new Date(pay.paid_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>` : ''}</div></div>
+<table><thead><tr><th>Description</th><th class="r">Amount</th></tr></thead><tbody><tr><td><b>${esc(inv.plan_name)}</b> plan, ${esc(inv.cycle)} subscription</td><td class="r">${inr(inv.subtotal, inv.currency)}</td></tr></tbody></table>
+<table class="tot"><tbody>${inv.tax ? row(esc(s.tax_label || 'Tax') + (s.tax_rate ? ` (${esc(s.tax_rate)}%)` : ''), inr(inv.tax, inv.currency)) : ''}${row('Total paid', inr(inv.total, inv.currency), true)}</tbody></table>
+<div class="foot">This is a computer-generated invoice and needs no signature. Thank you for choosing ${esc(s.brand_name)}.<br><a class="np" href="#" onclick="window.print();return false">Print / Save as PDF</a></div></div></body></html>`;
+    ctx.rawResponse = { body: html, type: 'text/html; charset=utf-8', headers: { 'Content-Disposition': `attachment; filename="${inv.number}.html"`, 'Cache-Control': 'no-store' } };
   });
 
   /* ---------- provider webhooks (server-to-server) ---------- */

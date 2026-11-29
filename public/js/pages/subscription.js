@@ -1,4 +1,5 @@
 import { get, post } from '../api.js';
+import { openCheckout, downloadInvoice } from './checkout.js';
 import { S, can, hooks } from '../state.js';
 import { h, mount, icon, btn, input, select, field, check, pageHead, toast, openModal, confirmDialog, loading, statusBadge, badge, notice, tabs, fmtDate, num, money, cap, empty } from '../ui.js';
 
@@ -38,11 +39,12 @@ export default async function render({ el, query }) {
                 p.trial_days > 0 && !ov.trial_used ? btn(`Start ${p.trial_days}-day free trial`, { size: 'sm', disabled: !canPay, onClick: async () => { await post('/api/billing/activate-free', { plan_id: p.id, trial: true }); toast('Trial started', 'ok'); reload(); } }) : null)));
         })), !canPay ? notice('info', 'Only the project owner can change the plan.') : null);
     } else if (tab === 'invoices') {
-      mount(body, h('div', { class: 'card' }, inv.invoices.length ? h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Invoice', 'Date', 'Plan', 'Amount', 'Status', ''].map((x) => h('th', {}, x)))), h('tbody', {}, inv.invoices.map((i) => h('tr', {}, h('td', { class: 'mono' }, i.number), h('td', {}, fmtDate(i.created_at)), h('td', {}, `${i.plan_name} (${i.cycle})`), h('td', {}, money(i.total, i.currency)), h('td', {}, statusBadge(i.status)), h('td', {}, btn('View', { size: 'sm', onClick: () => viewInvoice(i.id) })))))) : empty({ title: 'No invoices yet', text: 'An invoice is created after every successful payment.' })));
+      mount(body, h('div', { class: 'card' }, inv.invoices.length ? h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Invoice', 'Date', 'Plan', 'Amount', 'Status', ''].map((x) => h('th', {}, x)))), h('tbody', {}, inv.invoices.map((i) => h('tr', {}, h('td', { class: 'mono' }, i.number), h('td', {}, fmtDate(i.created_at)), h('td', {}, `${i.plan_name} (${i.cycle})`), h('td', {}, money(i.total, i.currency)), h('td', {}, statusBadge(i.status)), h('td', { class: 'right nowrap' }, btn('View', { size: 'sm', onClick: () => viewInvoice(i.id) }), btn('Download', { size: 'sm', icon: 'download', onClick: () => downloadInvoice(i) })))))) : empty({ title: 'No invoices yet', text: 'An invoice is created after every successful payment.' })));
     } else if (tab === 'history') {
       mount(body, h('div', { class: 'card' }, inv.history.length ? h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Plan', 'Billing', 'Started', 'Ends', 'Amount', 'Status'].map((x) => h('th', {}, x)))), h('tbody', {}, inv.history.map((x) => h('tr', {}, h('td', {}, h('b', {}, x.plan_name)), h('td', {}, cap(x.cycle)), h('td', {}, fmtDate(x.started_at)), h('td', {}, fmtDate(x.ends_at)), h('td', {}, x.amount ? money(x.amount, ov.currency) : 'Free'), h('td', {}, statusBadge(x.status)))))) : empty({ title: 'No plan history yet', text: 'Your plan changes will be listed here.' })));
     } else {
-      mount(body, h('div', { class: 'card' }, inv.payments.length ? h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Date', 'Plan', 'Method', 'Amount', 'Status'].map((x) => h('th', {}, x)))), h('tbody', {}, inv.payments.map((p) => h('tr', {}, h('td', {}, fmtDate(p.created_at)), h('td', {}, `${p.plan_name} (${p.cycle})`), h('td', {}, cap(p.gateway), p.mode === 'test' ? h('span', { class: 'badge', style: { marginLeft: '6px' } }, 'test') : null), h('td', {}, money(p.total, p.currency)), h('td', {}, statusBadge(p.status)))))) : empty({ title: 'No payments yet' })));
+      const PAY_LABEL = { pending_manual: (p) => (p.proof_at ? 'Under review' : 'Awaiting payment'), paid: () => 'Paid', failed: () => 'Failed', rejected: () => 'Rejected', created: () => 'Not completed' };
+      mount(body, h('div', { class: 'card' }, inv.payments.length ? h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Date', 'Plan', 'Method', 'Amount', 'Status', ''].map((x) => h('th', {}, x)))), h('tbody', {}, inv.payments.map((p) => { const lab = (PAY_LABEL[p.status] || (() => cap(p.status)))(p), inv1 = inv.invoices.find((i) => i.payment_id === p.id); return h('tr', {}, h('td', {}, fmtDate(p.created_at)), h('td', {}, `${p.plan_name} (${p.cycle})`), h('td', {}, p.gateway === 'manual' ? 'UPI / QR' : cap(p.gateway), p.mode === 'test' ? h('span', { class: 'badge', style: { marginLeft: '6px' } }, 'test') : null), h('td', {}, money(p.total, p.currency)), h('td', {}, badge(lab, p.status === 'paid' ? 'ok' : p.status === 'pending_manual' ? 'warn' : 'bad'), p.review_note && p.status !== 'paid' ? h('div', { class: 'small muted' }, p.review_note) : null), h('td', { class: 'right nowrap' }, p.gateway === 'manual' && ['pending_manual', 'rejected'].includes(p.status) && !p.proof_at || p.status === 'rejected' ? btn('Upload proof', { size: 'sm', kind: 'primary', onClick: () => resumeProof(p) }) : null, inv1 ? btn('Invoice', { size: 'sm', icon: 'download', onClick: () => downloadInvoice(inv1) }) : null)); }))) : empty({ title: 'No payments yet' })));
     }
   };
   const days = sub?.ends_at ? Math.ceil((new Date(sub.ends_at) - Date.now()) / 86400000) : null;
@@ -60,23 +62,15 @@ export default async function render({ el, query }) {
       h('div', { class: 'row', style: { alignItems: 'flex-start' } }, h('div', { class: 'grow' }, h('b', {}, seller.name), h('div', { class: 'small muted', style: { whiteSpace: 'pre-line' } }, seller.address || ''), seller.tax_number ? h('div', { class: 'small' }, `${seller.tax_label} No: ${seller.tax_number}`) : null), h('div', { class: 'right' }, h('b', {}, i.number), h('div', { class: 'small muted' }, fmtDate(i.created_at)), statusBadge(i.status))),
       h('div', { class: 'mt' }, h('div', { class: 'small muted' }, 'Billed to'), h('b', {}, buyer.name), h('div', { class: 'small' }, `${buyer.email} · Project: ${buyer.project}`)),
       h('table', { class: 't mt' }, h('thead', {}, h('tr', {}, h('th', {}, 'Description'), h('th', { class: 'right' }, 'Amount'))), h('tbody', {}, h('tr', {}, h('td', {}, `${i.plan_name} plan, ${i.cycle}`), h('td', {}, money(i.subtotal, i.currency))), i.tax ? h('tr', {}, h('td', {}, seller.tax_label), h('td', {}, money(i.tax, i.currency))) : null, h('tr', {}, h('td', {}, h('b', {}, 'Total')), h('td', {}, h('b', {}, money(i.total, i.currency)))))), h('div', { class: 'small muted mt' }, `Paid via ${cap(i.gateway)}`)),
-      actions: [{ label: 'Print', onClick: () => { window.print(); return false; }, keepOpen: true }, { label: 'Close', primary: true }] }));
+      actions: [{ label: 'Download', onClick: async () => { try { await downloadInvoice(i); } catch (e) { toast(e.message, 'err'); } return false; }, keepOpen: true }, { label: 'Print', onClick: () => { window.print(); return false; }, keepOpen: true }, { label: 'Close', primary: true }] }));
   }
 
   function checkout(p, pr, done) {
-    if (!ov.gateways.length) return openModal({ title: 'No payment method available', body: notice('warn', 'The platform admin has not enabled a payment gateway yet. Contact ', S.brand.support_email, ' to activate your plan.'), actions: [{ label: 'Close', primary: true }] });
-    let useWallet = false;
-    const gw = select(ov.gateways.map((g) => [g.key, `${g.name}${g.mode === 'test' ? ' (test mode)' : ''}: ${g.methods.join(', ')}`]), ov.gateways[0].key), phone = input({ placeholder: '10-digit mobile (needed by some gateways)', value: S.user.phone || '' });
-    openModal({ title: `Subscribe to ${p.name} (${cycle})`, body: h('div', {},
-      h('table', { class: 't' }, h('tbody', {}, h('tr', {}, h('td', {}, `${p.name} · ${cap(cycle)}`), h('td', { class: 'right' }, money(pr.subtotal, ov.currency))), ov.tax.enabled ? h('tr', {}, h('td', {}, `${ov.tax.label} (${ov.tax.rate}%)`), h('td', { class: 'right' }, money(pr.tax, ov.currency))) : null, h('tr', {}, h('td', {}, h('b', {}, 'Total payable')), h('td', { class: 'right' }, h('b', {}, money(pr.total, ov.currency)))))),
-      h('div', { class: 'mt' }), field('Pay with', gw), field('Mobile number', phone),
-      ov.wallet > 0 ? check(`Use wallet balance (${money(ov.wallet, ov.currency)} available, from Invite & Earn)`, false, (v) => (useWallet = v)) : null),
-      actions: [{ label: 'Cancel' }, { label: `Pay ${money(pr.total, ov.currency)}`, primary: true, onClick: async () => {
-        const r = await post('/api/billing/checkout', { plan_id: p.id, cycle, gateway: gw.value, phone: phone.value, use_wallet: useWallet });
-        if (r.paid) { toast(`Paid with wallet. Invoice ${r.invoice}`, 'ok'); return done(); }
-        await pay(r, done);
-      } }] });
+    if (!ov.gateways.length) return openModal({ title: 'No payment method available', body: notice('warn', 'The platform admin has not enabled a payment method yet. Contact ', S.brand.support_email, ' to activate your plan.'), actions: [{ label: 'Close', primary: true }] });
+    openCheckout({ ov, plan: p, cycle, pricing: pr, onDone: (fin) => { if (fin) done(); else reloadQuiet(); }, payOther: (r) => pay(r, done) });
   }
+  const reloadQuiet = () => hooks.reloadProject();
+  const resumeProof = (pm) => openCheckout({ ov, plan: { name: pm.plan_name }, cycle: pm.cycle, pricing: { subtotal: pm.subtotal, tax: pm.tax, total: pm.total }, existing: { payment_id: pm.id, amount: pm.total, total: pm.total, plan_name: pm.plan_name, cycle: pm.cycle, upi: ov.gateways.find((g) => g.key === 'manual')?.upi || {} }, onDone: (fin) => { if (fin) reload(); } });
 
   async function pay(r, done) {
     const confirm = async (extra = {}) => { const c = await post('/api/billing/confirm', { payment_id: r.payment_id, ...extra }); if (c.status === 'paid') { toast(`Payment successful${c.invoice ? `. Invoice ${c.invoice}` : ''}`, 'ok'); done(); } else toast(c.message || 'Payment not completed', 'err'); };

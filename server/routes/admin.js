@@ -10,7 +10,7 @@ export const GATEWAY_FIELDS = {
   razorpay: [{ k: 'key_id', label: 'Key ID', secret: false }, { k: 'key_secret', label: 'Key Secret', secret: true }, { k: 'webhook_secret', label: 'Webhook Secret', secret: true }],
   cashfree: [{ k: 'app_id', label: 'App ID (Client ID)', secret: false }, { k: 'secret_key', label: 'Secret Key', secret: true }, { k: 'webhook_secret', label: 'Webhook Secret (optional)', secret: true }],
   stripe: [{ k: 'publishable_key', label: 'Publishable Key', secret: false }, { k: 'secret_key', label: 'Secret Key', secret: true }, { k: 'webhook_secret', label: 'Webhook Signing Secret', secret: true }],
-  manual: [{ k: 'instructions', label: 'Payment instructions (bank / UPI details shown at checkout)', secret: false, textarea: true }],
+  manual: [{ k: 'upi_id', label: 'UPI ID (e.g. yourname@okhdfcbank)', secret: false }, { k: 'payee_name', label: 'Name shown to the customer', secret: false }, { k: 'qr_url', label: 'UPI QR code image', secret: false, image: true }, { k: 'instructions', label: 'Extra instructions (optional)', secret: false, textarea: true }],
 };
 
 const gatewayView = (g) => {
@@ -146,6 +146,11 @@ export default function (app) {
       if (f.secret && String(v).startsWith('••••')) continue; // unchanged masked value
       cfg[f.k] = f.secret ? encrypt(String(v).trim()) : String(v).trim();
     }
+    if (g.key === 'manual') {
+      if (cfg.upi_id && !/^[\w.\-]{2,}@[a-zA-Z][\w.\-]{1,}$/.test(cfg.upi_id)) throw badRequest('UPI ID looks wrong. It should look like name@bank');
+      if (cfg.qr_url && !/^(\/uploads\/|https:\/\/)/.test(cfg.qr_url)) throw badRequest('Upload the QR code image again');
+      if (ctx.body.enabled && !cfg.upi_id && !cfg.qr_url) throw badRequest('Add your UPI ID or QR code before turning this on');
+    }
     const mode = ['test', 'live'].includes(ctx.body.mode) ? ctx.body.mode : g.mode;
     const enabled = ctx.body.enabled === undefined ? !!g.enabled : !!ctx.body.enabled;
     if (enabled && mode === 'live' && g.key !== 'manual') {
@@ -163,8 +168,30 @@ export default function (app) {
   app.post('/api/admin/payments/:id/mark-paid', adminOnly, (ctx) => {
     const p = q.get('SELECT * FROM payments WHERE id=?', ctx.params.id);
     if (!p) throw notFound('Payment not found');
-    if (p.status === 'paid') throw badRequest('Already paid');
-    markPaid(p, 'manual-' + Date.now());
+    if (p.status === 'paid') {
+      if (p.review === 'auto') { q.run(`UPDATE payments SET review='confirmed', review_note=? WHERE id=?`, String(ctx.body?.note || '').slice(0, 300) || null, p.id); audit(ctx.user.id, null, 'admin.payment_confirm', { id: p.id }); return { ok: true }; }
+      throw badRequest('Already paid');
+    }
+    markPaid(p, p.utr || 'manual-' + Date.now());
+    q.run(`UPDATE payments SET review='confirmed' WHERE id=?`, p.id);
+    audit(ctx.user.id, null, 'admin.payment_confirm', { id: p.id });
+    return { ok: true };
+  });
+  // The money never arrived (or the screenshot was fake): take the plan back and void the invoice.
+  app.post('/api/admin/payments/:id/reject', adminOnly, (ctx) => {
+    const p = q.get('SELECT * FROM payments WHERE id=?', ctx.params.id);
+    if (!p) throw notFound('Payment not found');
+    const note = String(ctx.body?.note || '').trim().slice(0, 300) || 'Payment could not be verified';
+    tx(() => {
+      if (p.status === 'paid') {
+        const sub = q.get(`SELECT id FROM subscriptions WHERE project_id=? AND plan_id=? AND cycle=? AND status IN ('active','trial') ORDER BY id DESC LIMIT 1`, p.project_id, p.plan_id, p.cycle);
+        if (sub) q.run(`UPDATE subscriptions SET status='cancelled' WHERE id=?`, sub.id);
+        q.run(`UPDATE invoices SET status='void' WHERE payment_id=?`, p.id);
+        if (p.wallet_used > 0) q.run(`INSERT INTO wallet_tx(user_id,amount,type,note,created_at) VALUES(?,?,?,?,?)`, p.user_id, p.wallet_used, 'refund', `Payment #${p.id} reversed`, now());
+        q.run(`UPDATE payments SET status='failed', review='revoked', review_note=? WHERE id=?`, note, p.id);
+      } else q.run(`UPDATE payments SET status='rejected', review='rejected', review_note=? WHERE id=?`, note, p.id);
+    });
+    audit(ctx.user.id, null, 'admin.payment_reject', { id: p.id, note });
     return { ok: true };
   });
 
