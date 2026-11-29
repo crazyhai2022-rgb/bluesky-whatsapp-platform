@@ -71,10 +71,10 @@ export function openCheckout({ ov, plan, cycle, pricing, existing, onDone, payOt
   function upi() {
     const u = st.pay.upi || {}, amt = st.pay.amount;
     const link = u.upi_id ? `upi://pay?${new URLSearchParams({ pa: u.upi_id, pn: u.payee_name || S.brand.name, am: String(amt), cu: 'INR', tn: `${plan?.name || 'Plan'} #${st.pay.payment_id}` })}` : '';
-    const copyRow = (label, val) => h('div', { class: 'co-copy' }, h('span', {}, label), h('b', {}, val), btn('Copy', { size: 'sm', onClick: () => copyText(String(val).replace(/[₹,]/g, ''), 'Copied') }));
+    const copyRow = (label, val, canCopy = true) => h('div', { class: 'co-copy' }, h('span', {}, label), h('b', {}, val), canCopy ? btn('Copy', { size: 'sm', onClick: () => copyText(String(val), 'UPI ID copied') }) : h('span'));
     return h('div', { class: 'co-b' }, stepper(), h('h2', {}, 'Pay with UPI'), h('p', { class: 'co-sub' }, `Pay exactly ${money(amt, cur)}, then upload the screenshot in the next step.`),
       h('div', { class: 'co-upi' }, u.qr_url ? h('div', { class: 'co-qr' }, h('img', { src: u.qr_url, alt: 'UPI QR code' }), h('small', {}, 'Scan with any UPI app')) : null,
-        h('div', { class: 'grow' }, u.payee_name ? copyRow('Pay to', u.payee_name) : null, u.upi_id ? copyRow('UPI ID', u.upi_id) : null, copyRow('Amount', money(amt, cur)),
+        h('div', { class: 'grow' }, u.payee_name ? copyRow('Pay to', u.payee_name, false) : null, u.upi_id ? copyRow('UPI ID', u.upi_id) : null, copyRow('Amount', money(amt, cur), false),
           link ? h('a', { class: 'btn co-open', href: link }, icon('send', 'sm'), 'Open UPI app') : null)),
       !u.qr_url && !u.upi_id ? h('div', { class: 'co-err' }, 'The admin has not added a UPI ID or QR yet. Please contact support.') : null,
       st.pay.instructions ? h('p', { class: 'co-ins' }, st.pay.instructions) : null,

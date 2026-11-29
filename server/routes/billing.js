@@ -17,6 +17,12 @@ export function priceFor(plan, cycle, settings) {
   return { subtotal: r2(base), tax: r2(base * rate), total: r2(base + base * rate) };
 }
 
+// The UPI ID is read from its own field; if the admin typed it into the instructions box instead, find it there.
+const upiOf = (cfg) => {
+  const found = (cfg.upi_id || String(cfg.instructions || '').match(/[\w.\-]{2,}@[a-zA-Z][\w.\-]{1,}/)?.[0] || '').trim();
+  const instructions = cfg.upi_id ? cfg.instructions || '' : String(cfg.instructions || '').replace(found, '').replace(/^[\s:·\-–]+|[\s:·\-–]+$/g, '');
+  return { upi_id: found, payee_name: cfg.payee_name || '', qr_url: cfg.qr_url || '', instructions };
+};
 const gwConfig = (g) => {
   const c = parseJson(g.config, {});
   const out = {};
@@ -37,7 +43,7 @@ export default function (app) {
   app.get('/api/billing/overview', inProject, (ctx) => {
     const s = getSettings();
     const { plan, subscription, hasSubscription } = projectPlan(ctx.project.id);
-    const gateways = q.all('SELECT * FROM gateways WHERE enabled=1 ORDER BY sort_order').map((g) => ({ key: g.key, name: g.name, scope: g.scope, mode: g.key === 'manual' ? 'manual' : g.mode, methods: parseJson(g.methods, []), instructions: g.key === 'manual' ? parseJson(g.config, {}).instructions || '' : undefined, upi: g.key === 'manual' ? (({ upi_id, payee_name, qr_url }) => ({ upi_id: upi_id || '', payee_name: payee_name || '', qr_url: qr_url || '' }))(parseJson(g.config, {})) : undefined }));
+    const gateways = q.all('SELECT * FROM gateways WHERE enabled=1 ORDER BY sort_order').map((g) => ({ key: g.key, name: g.name, scope: g.scope, mode: g.key === 'manual' ? 'manual' : g.mode, methods: parseJson(g.methods, []), instructions: g.key === 'manual' ? upiOf(parseJson(g.config, {})).instructions : undefined, upi: g.key === 'manual' ? upiOf(parseJson(g.config, {})) : undefined }));
     const used = usage(ctx.project.id);
     return {
       current: { plan, subscription, hasSubscription, usage: used },
@@ -100,7 +106,7 @@ export default function (app) {
     if (payable <= 0) { const pay = q.get('SELECT * FROM payments WHERE id=?', id); const invoice = markPaid(pay, 'wallet'); return { payment_id: id, gateway: 'wallet', mode: 'wallet', amount: 0, paid: true, invoice, currency: s.currency, plan: plan.name }; }
     price.total = payable;
     const out = { payment_id: id, gateway: g.key, mode, amount: payable, currency: s.currency, plan: plan.name, wallet_used: wallet };
-    if (g.key === 'manual') { const mc = parseJson(g.config, {}); return { ...out, instructions: mc.instructions || '', upi: { upi_id: mc.upi_id || '', payee_name: mc.payee_name || '', qr_url: mc.qr_url || '' } }; }
+    if (g.key === 'manual') { const u = upiOf(parseJson(g.config, {})); return { ...out, instructions: u.instructions, upi: u }; }
     if (mode === 'test') return out;
 
     const c = gwConfig(g);
