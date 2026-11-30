@@ -2,7 +2,7 @@ import { q } from '../lib/db.js';
 import { inProject, perm } from '../lib/auth.js';
 import { encrypt, mask, decrypt } from '../lib/crypto.js';
 import { now, badRequest, parseJson, rand, normalizePhone, validPhone, required, HttpError, isHttpUrl } from '../lib/util.js';
-import { getSettings, getWa, getPS, setPS, publicUrl, audit } from '../lib/core.js';
+import { getSettings, metaAppSecret, getWa, getPS, setPS, publicUrl, audit } from '../lib/core.js';
 import * as wa from '../lib/wa.js';
 import { aiReply, AI_DEFAULTS, generatePrompt, validateKey } from '../lib/ai.js';
 import { providerByKey, publicProviders, ROLES, INDUSTRIES, TONES, STYLES } from '../lib/ai-providers.js';
@@ -26,7 +26,7 @@ export function waView(pid, project) {
     display_phone: c.display_phone, verified_name: c.verified_name, quality_rating: c.quality_rating,
     webhook_verified_at: c.webhook_verified_at, last_checked_at: c.last_checked_at,
     callback_url: `${publicUrl()}/webhooks/whatsapp/${pid}`, test_mode: wa.isMock(c),
-    tech_partner: { available: !!(s.tech_partner_enabled && s.meta_app_id && s.meta_config_id && process.env.META_APP_SECRET), status: c.tp_status, meta_app_id: s.meta_app_id, config_id: s.meta_config_id },
+    tech_partner: { available: !!(s.tech_partner_enabled && s.meta_app_id && s.meta_config_id && metaAppSecret()), status: c.tp_status, meta_app_id: s.meta_app_id, config_id: s.meta_config_id },
     project: { id: project.id, name: project.name },
   };
 }
@@ -114,16 +114,16 @@ export default function (app) {
   /* ---------- Path B: Meta Tech Partner / Embedded Signup (activates when admin enables it) ---------- */
   app.post('/api/settings/whatsapp/embedded-signup', inProject, perm('settings.manage'), async (ctx) => {
     const s = getSettings();
-    if (!(s.tech_partner_enabled && s.meta_app_id && s.meta_config_id && process.env.META_APP_SECRET))
+    if (!(s.tech_partner_enabled && s.meta_app_id && s.meta_config_id && metaAppSecret()))
       throw new HttpError(409, 'Meta Tech Partner onboarding is not active yet. Use the direct Cloud API setup, or ask the platform admin to enable it.');
     required(ctx.body, ['code', 'waba_id', 'phone_number_id']);
     const url = new URL(`https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v21.0'}/oauth/access_token`);
-    url.searchParams.set('client_id', s.meta_app_id); url.searchParams.set('client_secret', process.env.META_APP_SECRET); url.searchParams.set('code', ctx.body.code);
+    url.searchParams.set('client_id', s.meta_app_id); url.searchParams.set('client_secret', metaAppSecret()); url.searchParams.set('code', ctx.body.code);
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.access_token) throw new HttpError(502, `Meta token exchange failed: ${j.error?.message || r.statusText}`);
     q.run(`UPDATE wa_config SET mode='tech_partner', access_token=?, app_id=?, app_secret=?, business_account_id=?, phone_number_id=?, tp_status='onboarded', status='saved', status_message='Onboarded via Meta. Verify connection.', updated_at=? WHERE project_id=?`,
-      encrypt(j.access_token), s.meta_app_id, encrypt(process.env.META_APP_SECRET), digits(ctx.body.waba_id, 'WABA ID'), digits(ctx.body.phone_number_id, 'Phone Number ID'), now(), ctx.project.id);
+      encrypt(j.access_token), s.meta_app_id, encrypt(metaAppSecret()), digits(ctx.body.waba_id, 'WABA ID'), digits(ctx.body.phone_number_id, 'Phone Number ID'), now(), ctx.project.id);
     return { whatsapp: waView(ctx.project.id, ctx.project) };
   });
 

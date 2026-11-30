@@ -1,5 +1,5 @@
 import { q } from './db.js';
-import { decrypt } from './crypto.js';
+import { decrypt, encrypt } from './crypto.js';
 import { now, parseJson, HttpError, monthStart } from './util.js';
 
 /* ---------- platform settings (Admin → General & Branding) ---------- */
@@ -45,6 +45,16 @@ export function getSettings() {
   const out = { ...SETTING_DEFAULTS };
   for (const r of q.all('SELECT key, value FROM settings')) out[r.key] = parseJson(r.value, r.value);
   return out;
+}
+// Meta App Secret for Tech Partner onboarding: saved encrypted from Admin → General (falls back to the META_APP_SECRET env variable)
+export function metaAppSecret() {
+  const r = q.get(`SELECT value FROM platform_secrets WHERE key='meta_app_secret'`)?.value;
+  if (r) { try { return decrypt(r); } catch { /* fall through */ } }
+  return process.env.META_APP_SECRET || '';
+}
+export function saveMetaAppSecret(v) {
+  if (!v) q.run(`DELETE FROM platform_secrets WHERE key='meta_app_secret'`);
+  else q.run(`INSERT INTO platform_secrets(key,value) VALUES('meta_app_secret',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, encrypt(v));
 }
 export function setSettings(obj) {
   for (const [k, v] of Object.entries(obj)) {

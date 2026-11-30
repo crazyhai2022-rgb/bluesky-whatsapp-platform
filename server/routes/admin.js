@@ -5,7 +5,7 @@ import { now, required, badRequest, notFound, parseJson, youtubeId, isHttpUrl, H
 import { rowView, INDUSTRIES, GROUPS } from '../lib/examples.js';
 import { flowRowView } from '../lib/example-flows.js';
 import { cleanGraph } from '../lib/flowgraph.js';
-import { getSettings, setSettings, parsePlan, projectPlan, usage, audit, publicUrl } from '../lib/core.js';
+import { getSettings, setSettings, metaAppSecret, saveMetaAppSecret, parsePlan, projectPlan, usage, audit, publicUrl } from '../lib/core.js';
 
 export const GATEWAY_FIELDS = {
   razorpay: [{ k: 'key_id', label: 'Key ID', secret: false }, { k: 'key_secret', label: 'Key Secret', secret: true }, { k: 'webhook_secret', label: 'Webhook Secret', secret: true }],
@@ -24,9 +24,15 @@ const gatewayView = (g) => {
 
 export default function (app) {
   /* ---------- general & branding ---------- */
-  app.get('/api/admin/settings', adminOnly, () => ({ settings: getSettings() }));
+  app.get('/api/admin/settings', adminOnly, () => { const sec = metaAppSecret(); return { settings: { ...getSettings(), meta_app_secret: sec ? mask(sec) : '', meta_app_secret_set: !!sec } }; });
   app.put('/api/admin/settings', adminOnly, (ctx) => {
     const b = ctx.body;
+    if (typeof b.meta_app_secret === 'string') {
+      const v = b.meta_app_secret.trim();
+      if (/\s/.test(v)) throw badRequest('Meta App Secret must not contain spaces');
+      if (!v.includes('•')) saveMetaAppSecret(v);
+    }
+    delete b.meta_app_secret; delete b.meta_app_secret_set;
     if (b.accent_color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(b.accent_color)) throw badRequest('Accent color must be a hex value like #1f6feb');
     if (b.brand_name !== undefined && !String(b.brand_name).trim()) throw badRequest('Brand name cannot be empty');
     for (const k of ['logo_url', 'mark_url', 'favicon_url', 'website_url']) if (b[k] && !String(b[k]).startsWith('/uploads/') && !isHttpUrl(b[k])) throw badRequest(`${k} must be a valid URL or an uploaded file`);
