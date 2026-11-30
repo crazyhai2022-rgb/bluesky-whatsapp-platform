@@ -48,7 +48,7 @@ export default async function render({ el, query }) {
     }
   };
   const days = sub?.ends_at ? Math.ceil((new Date(sub.ends_at) - Date.now()) / 86400000) : null;
-  mount(el, pageHead({ title: 'Billing & Payments', subtitle: 'Your plan, usage, payments and invoices.', tutorial: 'subscription', actions: [h('a', { class: 'btn meta-bill', href: ov.meta_billing_url, target: '_blank', rel: 'noopener noreferrer', title: 'Opens your WhatsApp billing page on Meta, where you add a payment method' }, icon('meta', 'sm'), 'Check Your Meta Bill')] }),
+  mount(el, pageHead({ title: 'Billing & Payments', subtitle: 'Your plan, usage, payments and invoices.', tutorial: 'subscription', actions: [h('a', { class: 'btn meta-bill', href: ov.meta_billing_url, target: '_blank', rel: 'noopener noreferrer', title: 'Opens your WhatsApp billing page on Meta, where you add a payment method' }, h('img', { src: '/brand/meta-logo.svg', alt: '', width: '26', height: '26' }), 'Check Your Meta Bill')] }),
     sub?.status === 'trial' ? notice('warn', h('b', {}, 'Trial: '), `${days} day(s) left (ends ${fmtDate(sub.ends_at)}). Choose a plan below to continue after that.`) : null, sub?.status === 'trial' ? h('div', { class: 'mb' }) : null,
     h('div', { class: 'grid g2 mb' }, h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Current plan'), cur.hasSubscription ? statusBadge(sub.status) : badge('No plan selected', 'warn')),
       h('div', { class: 'card-b' }, h('div', { class: 'row' }, h('div', { class: 'price', style: { fontSize: '22px', fontWeight: 650 } }, plan?.name || '—'), sub ? h('span', { class: 'muted' }, `${cap(sub.cycle)} · renews ${fmtDate(sub.ends_at)}${days !== null && days <= 14 ? ` (${days} days)` : ''}`) : null),
