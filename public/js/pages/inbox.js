@@ -82,7 +82,7 @@ export default async function render({ el, onCleanup }) {
   function drawList() {
     const keep = rowsBox.scrollTop;
     mount(rowsBox, st.convs.length ? st.convs.map((c) => h('div', { class: `conv ${st.active === c.id ? 'active' : ''}`, tabindex: '0', role: 'button', onClick: () => open(c.id), onKeydown: (e) => e.key === 'Enter' && open(c.id) },
-        avatar(c), h('div', { class: 'meta' }, h('b', {}, c.name || c.phone), h('span', {}, c.last_message_preview || '')), h('div', { class: 'col', style: { alignItems: 'flex-end', gap: '4px' } }, h('span', { class: 'small muted' }, timeAgo(c.last_message_at)), c.unread ? h('span', { class: 'unread' }, c.unread) : null)))
+        avatar(c), h('div', { class: 'meta' }, h('b', {}, c.name || c.phone), h('span', {}, c.last_message_preview || '')), h('div', { class: 'col', style: { alignItems: 'flex-end', gap: '4px' } }, h('span', { class: 'small muted' }, timeAgo(c.last_message_at)), c.unread && !(st.active === c.id && !document.hidden) ? h('span', { class: 'unread' }, c.unread) : null)))
         : empty({ title: 'No conversations', text: st.filter === 'all' && !st.search ? 'Messages from customers will show up here.' : 'Nothing matches this filter.' }));
     rowsBox.scrollTop = keep;
     const sim = S.status?.test_mode && can('inbox.reply');
@@ -238,7 +238,6 @@ export default async function render({ el, onCleanup }) {
     if (st.refreshing) return; st.refreshing = true;
     try {
       await loadList();
-      if (st.active && !st.demo) { const r = await get(`/api/inbox/conversations/${st.active}`); const a = st.data?.messages, b = r.messages; if (manual || !a || a.length !== b.length || b.some((x, i) => x.status !== a[i]?.status)) { st.data = r; if (manual || !document.activeElement?.matches?.('textarea,input')) drawChat(); } }
       if (manual) toast('Refreshed', 'ok');
     } catch (e) { if (manual) toast(e.message || 'Could not refresh', 'err'); }
     st.refreshing = false;
