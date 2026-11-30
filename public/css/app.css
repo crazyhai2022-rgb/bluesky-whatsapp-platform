@@ -835,3 +835,4 @@ body.co-open { overflow: hidden; }
 .tpl-btns{display:flex;flex-direction:column;gap:4px;margin-top:8px}.tpl-btns span{text-align:center;padding:7px;border-radius:8px;background:rgba(0,0,0,.05);color:#0a7a6a;font-weight:600;font-size:13px}
 .bubble img,.bubble video{max-width:100%;border-radius:8px;display:block;margin-bottom:6px}
 .btn.spin svg{animation:cxspin .7s linear infinite}@keyframes cxspin{to{transform:rotate(360deg)}}
+.fb-node{cursor:grab}.fb-node.moving{cursor:grabbing;z-index:5}.fb-port{cursor:crosshair}.fb-port::after{content:"";position:absolute;inset:-9px}

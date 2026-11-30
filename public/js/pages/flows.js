@@ -41,7 +41,7 @@ export default async function render({ el }) {
         else { const r = await post('/api/flows', body); f = { ...body, id: r.id, active: true }; }
         ctx = null; st.tab = 'mine'; load();
       } });
-    if (fromTemplate) toast('Added. Click any text or button on a block to change it, then press Save flow.', 'ok');
+    if (fromTemplate) toast('Added. Click a block to edit it on the right, drag blocks anywhere, then press Save flow.', 'ok');
   }
   // "Use this Template": first fill in your business details, so every message already carries your own name; then edit anything in the builder
   function useTemplate(x) {

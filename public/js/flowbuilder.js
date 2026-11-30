@@ -101,7 +101,6 @@ export function openBuilder({ flow, templates = [], agents = [], flows = [], rea
         h('div', { class: 'fb-nb' }, m.trigger_type === 'keyword' ? `When a customer sends: ${m.trigger_value || '(add keywords)'}` : m.trigger_type === 'new_contact' ? 'When a new contact messages you first' : 'On any incoming message'),
         h('div', { class: 'fb-ports' }, h('div', { class: 'fb-pr' }, h('span', {}, 'Begin'), h('i', { class: 'fb-port', 'data-n': 'start', 'data-p': 'out' }))));
     }
-    if (['text', 'media', 'list', 'question'].includes(n.type)) return editableCard(n);
     const meta = NODE[n.type];
     const ports = portsOf(n);
     const bad = !readOnly && issue(n);
@@ -167,15 +166,16 @@ export function openBuilder({ flow, templates = [], agents = [], flows = [], rea
   }
   function wireNode(card, n) {
     card.querySelectorAll('.fb-ta').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
-    const head = card.querySelector('.fb-nh');
-    card.addEventListener('pointerdown', (e) => { if (e.target.closest('.fb-port,.fb-x')) return; if (!readOnly && n.type !== 'start') select(n.id); });
-    head.addEventListener('pointerdown', (e) => {
-      if (readOnly || e.target.closest('.fb-x')) return;
+        // the whole block is a handle: press anywhere on it to select it, drag to move it anywhere
+    card.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.fb-port,.fb-x')) return;
+      if (!readOnly && n.type !== 'start') select(n.id);
+      if (readOnly) return;
       e.preventDefault(); e.stopPropagation();
-      const sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y; head.setPointerCapture(e.pointerId);
+      const sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y; card.setPointerCapture(e.pointerId); card.classList.add('moving');
       const mv = (ev) => { n.x = Math.round(ox + (ev.clientX - sx) / view.k); n.y = Math.round(oy + (ev.clientY - sy) / view.k); card.style.left = `${n.x}px`; card.style.top = `${n.y}px`; redrawEdges(); touch(); };
-      const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); };
-      head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up);
+      const up = () => { card.classList.remove('moving'); card.removeEventListener('pointermove', mv); card.removeEventListener('pointerup', up); card.removeEventListener('pointercancel', up); };
+      card.addEventListener('pointermove', mv); card.addEventListener('pointerup', up); card.addEventListener('pointercancel', up);
     });
     card.querySelectorAll('.fb-port').forEach((p) => p.addEventListener('pointerdown', (e) => {
       if (readOnly) return;
