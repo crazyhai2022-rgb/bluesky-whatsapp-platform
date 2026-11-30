@@ -23,7 +23,7 @@ const P = {
   plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0V8zM12 18v4"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
-  flowtree: '<circle cx="4.5" cy="12" r="2.3"/><circle cx="19.5" cy="4.5" r="2.3"/><circle cx="19.5" cy="12" r="2.3"/><circle cx="19.5" cy="19.5" r="2.3"/><path d="M6.8 12h10.4M6.8 12c4 0 4-7.5 10.4-7.5M6.8 12c4 0 4 7.5 10.4 7.5"/>',
+  flowtree: '<rect x="1.8" y="8.6" width="6.4" height="6.8" rx="1.8"/><circle cx="19" cy="4.8" r="2.4"/><circle cx="19" cy="12" r="2.4"/><circle cx="19" cy="19.2" r="2.4"/><path d="M8.2 12h3.6M11.8 4.8v14.4M11.8 4.8h4.8M11.8 12h4.8M11.8 19.2h4.8"/>',
   meta: '<path d="M6 8c-2.2 0-4 1.8-4 4s1.8 4 4 4c4 0 6-8 12-8 2.2 0 4 1.8 4 4s-1.8 4-4 4c-6 0-8-8-12-8z"/>',
   facebook: '<path d="M15 3h-2.5A3.5 3.5 0 0 0 9 6.5V9H6v4h3v8h4v-8h3l1-4h-4V6.5c0-.3.2-.5.5-.5H15V3z"/>',
   instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/>',
