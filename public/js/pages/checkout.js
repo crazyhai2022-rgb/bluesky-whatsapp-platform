@@ -67,13 +67,29 @@ export function openCheckout({ ov, plan, cycle, pricing, existing, onDone, payOt
       h('div', { class: 'co-methods' }, ov.gateways.map((g) => h('button', { class: 'co-m', disabled: st.busy, onClick: () => choose(g) }, h('span', { class: 'co-mi' }, icon(g.key === 'manual' ? 'qr' : 'card', 'sm')), h('span', { class: 'grow' }, h('b', {}, g.key === 'manual' ? 'UPI / QR code' : g.name), h('small', {}, g.key === 'manual' ? 'Scan the QR with PhonePe, Google Pay, Paytm or any UPI app' : g.methods.join(' · ') + (g.mode === 'test' ? ' (test mode)' : ''))), icon('chevronr', 'sm')))), errBox());
   }
 
+  // our own QR for this exact payment: the UPI ID, payee and amount are inside it, so the customer never types the amount. Company logo sits in the middle.
+  function upiQr(text) {
+    const qr = window.qrcode(0, 'H'); qr.addData(text); qr.make();
+    const n = qr.getModuleCount(), px = 8, quiet = 3, size = (n + quiet * 2) * px, cv = h('canvas', { width: size, height: size, class: 'co-qrc', role: 'img', 'aria-label': 'UPI QR code with the amount filled in' }), c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, size, size); c.fillStyle = '#0b1f1b';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) c.fillRect((k + quiet) * px, (r + quiet) * px, px, px);
+    const logo = S.brand?.logo_url;
+    if (logo) {
+      const box = Math.round(size * 0.22), x = Math.round((size - box) / 2);
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x - 6, x - 6, box + 12, box + 12, 14); c.fill(); const sc = Math.min(box / img.width, box / img.height), w = img.width * sc, hh = img.height * sc; c.drawImage(img, x + (box - w) / 2, x + (box - hh) / 2, w, hh); };
+      img.src = logo;
+    }
+    return cv;
+  }
+
   /* ---- step: pay via UPI ---- */
   function upi() {
     const u = st.pay.upi || {}, amt = st.pay.amount;
-    const link = u.upi_id ? `upi://pay?${new URLSearchParams({ pa: u.upi_id, pn: u.payee_name || S.brand.name, am: String(amt), cu: 'INR', tn: `${plan?.name || 'Plan'} #${st.pay.payment_id}` })}` : '';
+    const link = u.upi_id ? `upi://pay?${new URLSearchParams({ pa: u.upi_id, pn: u.payee_name || S.brand.name, am: Number(amt).toFixed(2), cu: 'INR', tn: `${plan?.name || 'Plan'} #${st.pay.payment_id}` })}` : '';
     const copyRow = (label, val, canCopy = true) => h('div', { class: 'co-copy' }, h('span', {}, label), h('b', {}, val), canCopy ? btn('Copy', { size: 'sm', onClick: () => copyText(String(val), 'UPI ID copied') }) : h('span'));
     return h('div', { class: 'co-b' }, stepper(), h('h2', {}, 'Pay with UPI'), h('p', { class: 'co-sub' }, `Pay exactly ${money(amt, cur)}, then upload the screenshot in the next step.`),
-      h('div', { class: 'co-upi' }, u.qr_url ? h('div', { class: 'co-qr' }, h('img', { src: u.qr_url, alt: 'UPI QR code' }), h('small', {}, 'Scan with any UPI app')) : null,
+      h('div', { class: 'co-upi' }, link && window.qrcode ? h('div', { class: 'co-qr' }, upiQr(link), h('small', {}, `Scan with any UPI app. ${money(amt, cur)} is filled in for you`)) : u.qr_url ? h('div', { class: 'co-qr' }, h('img', { src: u.qr_url, alt: 'UPI QR code' }), h('small', {}, 'Scan with any UPI app')) : null,
         h('div', { class: 'grow' }, u.payee_name ? copyRow('Pay to', u.payee_name, false) : null, u.upi_id ? copyRow('UPI ID', u.upi_id) : null, copyRow('Amount', money(amt, cur), false),
           link ? h('a', { class: 'btn co-open', href: link }, icon('send', 'sm'), 'Open UPI app') : null)),
       !u.qr_url && !u.upi_id ? h('div', { class: 'co-err' }, 'The admin has not added a UPI ID or QR yet. Please contact support.') : null,
