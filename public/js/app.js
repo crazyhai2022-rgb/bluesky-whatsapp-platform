@@ -21,7 +21,7 @@ const NAV = [
   ['team', 'Team Role (Team Management)', 'shield', 'team.manage', 'Team Role'],
   ['projects', 'All Projects', 'folder', null, 'All Projects'],
 ];
-const ADMIN_NAV = [['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/website', 'Website (public pages)', 'globe', null, 'Website'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/examples', 'Example Templates', 'file', null, 'Examples'], ['admin/automations', 'Automation Flows', 'loopflow', null, 'Automations'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
+const ADMIN_NAV = [['admin/dashboard', 'Dashboard', 'grid', null, 'Dashboard'], ['admin/general', 'General & Branding', 'palette', null, 'Branding'], ['admin/website', 'Website (public pages)', 'globe', null, 'Website'], ['admin/users', 'Users', 'users', null, 'Users'], ['admin/plans', 'Plans & Pricing', 'rupee', null, 'Plans'], ['admin/payments', 'Payment Gateways & Billing', 'card', null, 'Payments'], ['admin/examples', 'Example Templates', 'file', null, 'Examples'], ['admin/automations', 'Automation Flows', 'loopflow', null, 'Automations'], ['admin/tutorials', 'Tutorial Videos', 'video', null, 'Tutorials'], '---', ['projects', 'All Projects', 'folder', null, 'All Projects']];
 
 // Pages that hold several features as tabs: [tab key, label, loader, permission]
 const HUBS = {
@@ -202,7 +202,7 @@ function renderTopbar() {
   mount(menu, h('div', { class: 'head' }, h('b', {}, S.user.name), h('div', { class: 'muted small' }, S.user.email)), h('hr'),
     h('div', { class: 'menu-title' }, 'Appearance'), themePicker(), h('hr'),
     h('a', { href: '#/profile' }, icon('user', 'sm'), 'My profile'), h('a', { href: '#/projects' }, icon('folder', 'sm'), 'Switch project'),
-    S.user.is_admin ? h('a', { href: '#/admin/general' }, icon('shield', 'sm'), 'Admin panel') : null, h('hr'),
+    S.user.is_admin ? h('a', { href: '#/admin/dashboard' }, icon('shield', 'sm'), 'Admin panel') : null, h('hr'),
     h('button', { onClick: () => logout() }, icon('logout', 'sm'), 'Sign out'));
   document.addEventListener('click', () => menu.classList.add('hidden'));
   const pm = h('div', { class: 'dropdown-menu hidden' });

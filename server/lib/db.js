@@ -292,3 +292,8 @@ for (const c of ['proof_url TEXT', 'proof_amount REAL', 'utr TEXT', 'proof_at TE
   try { db.exec(`ALTER TABLE payments ADD COLUMN ${c}`); } catch { /* column already exists */ }
 }
 try { db.exec(`UPDATE gateways SET name='UPI / QR (manual)', methods='["UPI","QR code"]' WHERE key='manual' AND name LIKE 'Bank transfer%'`); } catch { /* gateways not seeded yet */ }
+
+// Admin dashboard: anonymous website/app visits (random browser id, no IP stored) and "online now" for signed-in users
+db.exec(`CREATE TABLE IF NOT EXISTS site_visits (id INTEGER PRIMARY KEY AUTOINCREMENT, vid TEXT NOT NULL, area TEXT NOT NULL, path TEXT, ref TEXT, day TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS site_visits_day ON site_visits(day, vid);`);
+try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT'); } catch { /* column already exists */ }

@@ -837,3 +837,4 @@ body.co-open { overflow: hidden; }
 .btn.spin svg{animation:cxspin .7s linear infinite}@keyframes cxspin{to{transform:rotate(360deg)}}
 .fb-node{cursor:grab}.fb-node.moving{cursor:grabbing;z-index:5}.fb-port{cursor:crosshair}.fb-port::after{content:"";position:absolute;inset:-9px}
 .co-qr .co-qrc { width: 200px; height: 200px; display: block; border-radius: 8px; }
+.ad-h{margin:18px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.ad-tile.ok .n{color:#15803d}.ad-tile.warn .n{color:#b45309}

@@ -12,7 +12,11 @@ export function authed(ctx) {
   const user = q.get('SELECT id,name,email,phone,avatar,is_admin,status FROM users WHERE id=?', p.uid);
   if (!user || user.status !== 'active') throw unauthorized('This account is not active.');
   ctx.user = user;
+  // "online now" for the admin dashboard: stamp at most once a minute
+  const t = Date.now(), seen = lastSeen.get(user.id) || 0;
+  if (t - seen > 60000) { lastSeen.set(user.id, t); try { q.run('UPDATE users SET last_seen_at=? WHERE id=?', new Date(t).toISOString(), user.id); } catch { /* ignore */ } }
 }
+const lastSeen = new Map();
 
 export function adminOnly(ctx) {
   authed(ctx);
