@@ -46,6 +46,7 @@ export default function (app) {
     const gateways = q.all('SELECT * FROM gateways WHERE enabled=1 ORDER BY sort_order').map((g) => ({ key: g.key, name: g.name, scope: g.scope, mode: g.key === 'manual' ? 'manual' : g.mode, methods: parseJson(g.methods, []), instructions: g.key === 'manual' ? upiOf(parseJson(g.config, {})).instructions : undefined, upi: g.key === 'manual' ? upiOf(parseJson(g.config, {})) : undefined }));
     const used = usage(ctx.project.id);
     return {
+      meta_billing_url: (() => { const wid = q.get('SELECT business_account_id FROM wa_config WHERE project_id=?', ctx.project.id)?.business_account_id; return wid ? `https://business.facebook.com/billing_hub/accounts/details/?asset_id=${encodeURIComponent(wid)}&account_type=whatsapp-business-account` : 'https://business.facebook.com/billing_hub/payment_methods'; })(),
       current: { plan, subscription, hasSubscription, usage: used },
       plans: q.all('SELECT * FROM plans WHERE visible=1 ORDER BY sort_order,id').map(parsePlan).map((p) => ({ ...p, pricing: Object.fromEntries(Object.keys(CYCLE_FIELD).map((c) => [c, priceFor(p, c, s)])) })),
       gateways, tax: { enabled: !!s.tax_enabled, label: s.tax_label, rate: s.tax_rate, inclusive: !!s.prices_include_tax }, currency: s.currency,

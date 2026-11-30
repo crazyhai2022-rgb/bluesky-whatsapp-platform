@@ -3,6 +3,14 @@ import { S, can, hooks } from '../state.js';
 import { h, mount, clear, icon, btn, input, textarea, select, field, pageHead, tutorialParts, avatar, toast, openModal, fmtTime, fmtDate, timeAgo, badge, pills, empty, loading, cap, notice, debounce } from '../ui.js';
 
 const dayKey = (d) => new Date(d).toDateString();
+// Meta errors can carry a link and need action in Meta (e.g. add a payment method): make the link clickable and add a clear button.
+const META_BILLING = 'https://business.facebook.com/billing_hub/payment_methods';
+function errView(text) {
+  const parts = String(text).split(/(https:\/\/[^\s]+)/g), url = String(text).match(/https:\/\/(?:business|www)\.facebook\.com\/[^\s]+/)?.[0];
+  const billing = /payment|billing|eligib|currency/i.test(text);
+  return h('div', { class: 'small', style: { color: 'var(--bad)', overflowWrap: 'anywhere' } }, parts.map((x) => (/^https:\/\//.test(x) ? h('a', { href: x, target: '_blank', rel: 'noopener noreferrer', style: { color: 'inherit', textDecoration: 'underline' } }, 'open on Meta') : x)),
+    billing ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: url || META_BILLING, target: '_blank', rel: 'noopener noreferrer' }, 'Add payment method on Meta →')) : null);
+}
 const tick = (m) => (m.direction !== 'out' ? null : m.status === 'failed' ? h('span', { title: m.error, style: { color: 'var(--bad)' } }, '⚠ failed') : m.status === 'queued' || m.status === 'sending' ? '🕓' : m.status === 'sent' ? '✓' : h('span', { style: { color: m.status === 'read' ? '#2563eb' : 'inherit' } }, '✓✓'));
 
 const EXAMPLE_LIST = [['Example Customer 1', 'Yes, please confirm.'], ['Example Customer 2', 'When can I visit?'], ['Example Customer 3', 'Payment done!'], ['Example Customer 4', 'Annual plan please'], ['Example Customer 5', '4 PM please']];
@@ -121,7 +129,7 @@ export default async function render({ el, onCleanup }) {
         m.type === 'video' && m.media_url ? h('video', { src: m.media_url, controls: true }) : null,
         ['document', 'audio'].includes(m.type) && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, `${cap(m.type)} attachment`) : null,
         m.template_name ? h('div', { class: 'small muted' }, `Template: ${m.template_name}`) : null, m.body,
-        h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? h('div', { class: 'small', style: { color: 'var(--bad)' } }, m.error) : null));
+        h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? errView(m.error) : null));
     }
     const demo = !!st.data.demo, closed = !contact.window_open;
     if (demo) { const bs = body.querySelectorAll('.bubble'); messages.forEach((m, i) => { if (m.cta && bs[i]) bs[i].after(h('div', { class: 'wa-cta' }, icon('phone', 'sm'), m.cta)); }); }
