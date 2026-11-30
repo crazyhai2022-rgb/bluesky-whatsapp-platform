@@ -816,3 +816,17 @@ body.co-open { overflow: hidden; }
 .fd-side h2 { color: #fff; }
 .fb-bar { flex-wrap: nowrap; } .fb-bar .input { width: auto; flex: 0 0 auto; } .fb-bar > input.input:first-of-type { width: 220px; } .fb-bar > select.input { width: 250px; max-width: 250px; } .fb-bar > input.input:not(:first-of-type) { flex: 1 1 160px; min-width: 120px; max-width: 360px; } .fb-bar .btn { flex: none; }
 @media (max-width: 900px) { .fb-bar { flex-wrap: wrap; } .fb-bar > select.input { width: 200px; } }
+
+/* sidebar: the selected item shows its icon inside a round white badge */
+.app:not([data-nav="full"]) .nav a.active { background: transparent; box-shadow: inset 3px 0 0 #fff; }
+.app:not([data-nav="full"]) .nav a.active svg { width: 42px; height: 42px; padding: 10px; border-radius: 50%; background: #fff; color: #0a4a42; box-sizing: border-box; margin-top: -2px; }
+.app:not([data-nav="full"]) .nav a.active .short { margin-top: -1px; }
+.app:not([data-nav="full"]) .nav a { min-height: 58px; }
+.fb-edit { padding: 8px 10px 4px; background: #f6f1ea; border-top: 1px solid #eadfd0; } .fb-ta { width: 100%; border: 1px solid #e3d9c9; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; line-height: 1.4; resize: none; background: #fff; min-height: 64px; overflow: hidden; color: #1b2330; } .fb-ta:focus { outline: 2px solid var(--accent); outline-offset: -1px; } .fb-ta[readonly] { background: #fffdfa; }
+.fb-cntrow { text-align: right; } .fb-cnt { font-size: 10.5px; color: #8a8f98; white-space: nowrap; }
+.fb-media { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #7c3aed; background: #fff; border: 1px dashed #d8cdfb; border-radius: 8px; padding: 8px; margin-bottom: 6px; }
+.fb-pr.edit { gap: 6px; padding: 5px 28px 5px 8px; background: #fff; } .fb-bi { flex: 1; min-width: 0; border: 1px solid transparent; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: #0b6fa8; padding: 5px 4px; border-radius: 6px; } .fb-bi:hover { border-color: #e5e7eb; } .fb-bi:focus { border-color: var(--accent); outline: none; background: #fff; } .fb-bi[readonly] { pointer-events: none; }
+.fb-rm { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #eef0f3; color: #6b7280; display: grid; place-items: center; cursor: pointer; padding: 0; flex: none; } .fb-rm .mi { font-size: 13px; } .fb-rm:hover { background: #fee2e2; color: #dc2626; }
+.fb-add { display: block; width: 100%; border: 0; border-top: 1px solid #f1f4f6; background: #fff; padding: 8px; font: inherit; font-size: 12.5px; font-weight: 600; color: #475569; cursor: pointer; border-radius: 0 0 12px 12px; } .fb-add:hover { background: #f8fafc; color: var(--accent); }
+.fb-attr { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #fff; font-size: 12px; color: #64748b; border-top: 1px solid #f1f4f6; } .fb-attr .fb-bi { border-color: #e5e7eb; }
+.fb-pr.edit:last-child { border-radius: 0 0 12px 12px; }

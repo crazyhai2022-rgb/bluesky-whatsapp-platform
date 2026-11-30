@@ -1,8 +1,8 @@
 import { get, post, put, del } from '../api.js';
-import { can } from '../state.js';
+import { can, S } from '../state.js';
 import { openBuilder } from '../flowbuilder.js';
 import { flowPhone, mi } from '../flowphone.js';
-import { h, mount, btn, input, pageHead, toast, confirmDialog, empty, loading, toggle, num } from '../ui.js';
+import { h, mount, btn, input, field, pageHead, toast, confirmDialog, openModal, empty, loading, toggle, num } from '../ui.js';
 
 const TRIGGER = { keyword: 'Keyword', any_message: 'Any message', new_contact: 'New contact' };
 const PER_PAGE = 12;
@@ -41,17 +41,25 @@ export default async function render({ el }) {
         else { const r = await post('/api/flows', body); f = { ...body, id: r.id, active: true }; }
         ctx = null; st.tab = 'mine'; load();
       } });
-    if (fromTemplate) toast('Template added to your flows. Change anything you like, then press Save.', 'ok');
+    if (fromTemplate) toast('Added. Click any text or button on a block to change it, then press Save flow.', 'ok');
   }
-  async function useTemplate(x) {
+  // "Use this Template": first fill in your business details, so every message already carries your own name; then edit anything in the builder
+  function useTemplate(x) {
     if (!manage) return toast('Only people who can manage flows can add templates', 'err');
-    try {
-      const r = await post('/api/flows', { name: x.title, trigger_type: x.trigger_type, trigger_value: x.trigger_value, graph: x.graph, active: false });
-      ctx = null;
-      const c = await context();
-      const created = c.flows.find((f) => f.id === r.id) || { id: r.id, name: x.title, trigger_type: x.trigger_type, trigger_value: x.trigger_value, graph: x.graph, active: false };
-      st.tab = 'mine'; load(); edit(created, true);
-    } catch (e) { toast(e.message, 'err'); }
+    const biz = input({ value: S.project?.name || '', maxlength: 60, placeholder: 'Your business name' }), phone = input({ value: S.brand?.support_phone || '', placeholder: 'Contact number (optional)' }), site = input({ placeholder: 'https://yourwebsite.com (optional)' });
+    openModal({ title: 'Make it yours', body: h('div', {}, h('p', { class: 'muted', style: { marginTop: 0 } }, `“${x.title}” will be added to your flows with your details filled in. You can then change every message, button and step.`),
+      field('Business name', biz, { hint: 'Replaces the business name in all messages.' }), field('Contact number', phone), field('Website', site)),
+      actions: [{ label: 'Cancel' }, { label: 'Add to my flows', primary: true, onClick: async () => {
+        const put1 = (v) => String(v || '').replace(/\{\{\s*business_name\s*\}\}/g, biz.value.trim() || '{{business_name}}').replace(/\{\{\s*support_phone\s*\}\}/g, phone.value.trim() || '{{support_phone}}').replace(/\{\{\s*website\s*\}\}/g, site.value.trim() || '{{website}}');
+        const graph = JSON.parse(JSON.stringify(x.graph));
+        for (const n of graph.nodes) { for (const k of ['text', 'value', 'invalid_text']) if (typeof n[k] === 'string') n[k] = put1(n[k]); }
+        try {
+          const r = await post('/api/flows', { name: x.title, trigger_type: x.trigger_type, trigger_value: x.trigger_value, graph, active: false });
+          ctx = null; const c = await context();
+          const created = c.flows.find((f) => f.id === r.id) || { id: r.id, name: x.title, trigger_type: x.trigger_type, trigger_value: x.trigger_value, graph, active: false };
+          st.tab = 'mine'; load(); edit(created, true);
+        } catch (e) { toast(e.message, 'err'); return false; }
+      } }] });
   }
 
   const perk = (p) => h('div', { class: 'gx-perk' }, mi(p.icon || 'bolt'), h('span', {}, p.label));

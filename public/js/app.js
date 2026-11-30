@@ -15,7 +15,7 @@ const NAV = [
   ['settings', 'Settings, WhatsApp & QR', 'settings', null, 'Settings'],
   ['integrations', 'Integrations & Orders', 'plug', ['integrations.manage', 'orders.view'], 'Integrations'],
   ['chatbot', 'AI Chatbot & Rules', 'sparkles', null, 'AI Chatbot'],
-  ['flows', 'Automation Flows', 'loopflow', null, 'Automation'],
+  ['flows', 'Automation Flows', 'flowtree', null, 'Automation'],
   '---',
   ['referral', 'Invite & Earn (Referrals)', 'gift', null, 'Invite & Earn'],
   ['team', 'Team Role (Team Management)', 'shield', 'team.manage', 'Team Role'],

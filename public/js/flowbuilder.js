@@ -101,6 +101,7 @@ export function openBuilder({ flow, templates = [], agents = [], flows = [], rea
         h('div', { class: 'fb-nb' }, m.trigger_type === 'keyword' ? `When a customer sends: ${m.trigger_value || '(add keywords)'}` : m.trigger_type === 'new_contact' ? 'When a new contact messages you first' : 'On any incoming message'),
         h('div', { class: 'fb-ports' }, h('div', { class: 'fb-pr' }, h('span', {}, 'Begin'), h('i', { class: 'fb-port', 'data-n': 'start', 'data-p': 'out' }))));
     }
+    if (['text', 'media', 'list', 'question'].includes(n.type)) return editableCard(n);
     const meta = NODE[n.type];
     const ports = portsOf(n);
     const bad = !readOnly && issue(n);
@@ -111,6 +112,41 @@ export function openBuilder({ flow, templates = [], agents = [], flows = [], rea
       h('div', { class: 'fb-nb' }, clip(preview(n), 110) || h('em', {}, 'Empty')),
       ports.length ? h('div', { class: 'fb-ports' }, ports.map((p) => h('div', { class: 'fb-pr' }, h('span', {}, clip(p.label, 22)), h('i', { class: 'fb-port', 'data-n': n.id, 'data-p': p.id })))) : h('div', { class: 'fb-end' }, 'Flow ends here'));
     return card;
+  }
+
+  /* message-style blocks are edited right on the card: type the text, rename buttons, add or remove them */
+  function editableCard(n) {
+    const meta = NODE[n.type], bad = !readOnly && issue(n), ro = readOnly ? { readonly: true } : {};
+    const sync = () => { if (selected === n.id) drawDrawer(); touch(); };
+    const counter = (v, max) => h('span', { class: 'fb-cnt' }, `${String(v).length}/${max}`);
+    const cnt = counter(n.text, 1024);
+    const ta = h('textarea', { class: 'fb-ta', rows: 3, maxlength: 1024, placeholder: n.type === 'question' ? 'Type your question…' : 'Type your message…', value: n.text, ...ro,
+      onInput: (e) => { n.text = e.target.value; cnt.textContent = `${n.text.length}/1024`; e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight}px`; redrawEdges(); sync(); } });
+    const dropEdges = (port) => { for (let j = edges.length - 1; j >= 0; j--) if (edges[j].from === n.id && edges[j].port === port) edges.splice(j, 1); };
+    const optRow = (opt, max, onType, onRemove) => {
+      const c = counter(opt.title, max);
+      return h('div', { class: 'fb-pr edit' }, readOnly ? null : h('button', { type: 'button', class: 'fb-rm', title: 'Remove', 'aria-label': 'Remove', onClick: onRemove }, mi('close')),
+        h('input', { class: 'fb-bi', value: opt.title, maxlength: max, placeholder: n.type === 'list' ? 'Item title' : 'Button name', ...ro, onInput: (e) => { onType(e.target.value); c.textContent = `${e.target.value.length}/${max}`; redrawEdges(); sync(); } }), c,
+        h('i', { class: 'fb-port', 'data-n': n.id, 'data-p': opt.id }));
+    };
+    const rows = [];
+    if (n.type === 'text' || n.type === 'media') {
+      n.buttons.forEach((b, i) => rows.push(optRow(b, 20, (v) => { b.title = v; }, () => { dropEdges(b.id); n.buttons.splice(i, 1); touch(); renderNode(n); if (selected === n.id) drawDrawer(); })));
+      if (!n.buttons.length) rows.push(h('div', { class: 'fb-pr' }, h('span', {}, 'Next'), h('i', { class: 'fb-port', 'data-n': n.id, 'data-p': 'out' })));
+      if (!readOnly && n.buttons.length < 3) rows.push(h('button', { type: 'button', class: 'fb-add', onClick: () => { dropEdges('out'); n.buttons.push({ id: `b${rid()}`, title: '' }); touch(); renderNode(n); if (selected === n.id) drawDrawer(); } }, '+ Add Button'));
+    } else if (n.type === 'list') {
+      const all = n.sections.flatMap((sec) => sec.rows.map((r) => ({ sec, r })));
+      all.forEach(({ sec, r }) => rows.push(optRow(r, 24, (v) => { r.title = v; }, () => { dropEdges(r.id); sec.rows.splice(sec.rows.indexOf(r), 1); if (!sec.rows.length && n.sections.length > 1) n.sections.splice(n.sections.indexOf(sec), 1); touch(); renderNode(n); if (selected === n.id) drawDrawer(); })));
+      if (!readOnly && all.length < 10) rows.push(h('button', { type: 'button', class: 'fb-add', onClick: () => { n.sections.at(-1).rows.push({ id: `r${rid()}`, title: '', description: '' }); touch(); renderNode(n); if (selected === n.id) drawDrawer(); } }, '+ Add Item'));
+    } else {
+      rows.push(h('div', { class: 'fb-attr' }, h('span', {}, 'Save answer as'), h('input', { class: 'fb-bi', value: n.attr, placeholder: 'e.g. city', ...ro, onInput: (e) => { n.attr = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'); e.target.value = n.attr; sync(); } })));
+      rows.push(h('div', { class: 'fb-pr' }, h('span', {}, 'Next'), h('i', { class: 'fb-port', 'data-n': n.id, 'data-p': 'out' })));
+    }
+    return h('div', { class: `fb-node${selected === n.id ? ' sel' : ''}${bad ? ' bad' : ''}`, 'data-n': n.id, style: { left: `${n.x}px`, top: `${n.y}px`, width: `${W}px` } },
+      h('i', { class: 'fb-in', 'data-n': n.id, title: 'Connect a line here' }),
+      h('div', { class: 'fb-nh', style: { background: meta.color } }, mi(meta.icon), h('b', {}, meta.label), bad ? h('span', { class: 'fb-warn', title: bad }, mi('error_outline')) : null,
+        readOnly ? null : h('button', { type: 'button', class: 'fb-x', 'aria-label': 'Delete block', title: 'Delete block', onClick: (e) => { e.stopPropagation(); removeNode(n.id); } }, mi('delete'))),
+      h('div', { class: 'fb-edit' }, n.type === 'media' ? h('div', { class: 'fb-media' }, mi(n.media_type === 'image' ? 'image' : n.media_type === 'video' ? 'videocam' : 'description'), n.media_url ? n.media_type : 'Add the file on the right →') : null, ta, h('div', { class: 'fb-cntrow' }, cnt)), ...rows);
   }
   function issue(n) {
     if (['text', 'list', 'question'].includes(n.type) && !String(n.text).trim()) return 'Write the message';
@@ -130,6 +166,7 @@ export function openBuilder({ flow, templates = [], agents = [], flows = [], rea
     wireNode(neu, n); requestAnimationFrame(redrawEdges);
   }
   function wireNode(card, n) {
+    card.querySelectorAll('.fb-ta').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
     const head = card.querySelector('.fb-nh');
     card.addEventListener('pointerdown', (e) => { if (e.target.closest('.fb-port,.fb-x')) return; if (!readOnly && n.type !== 'start') select(n.id); });
     head.addEventListener('pointerdown', (e) => {
