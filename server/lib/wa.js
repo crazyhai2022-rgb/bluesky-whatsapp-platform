@@ -51,15 +51,17 @@ export async function sendRaw(cfg, to, payload) {
   return { id: r.messages?.[0]?.id };
 }
 export const sendText = (cfg, to, body) => sendRaw(cfg, to, { type: 'text', text: { body, preview_url: true } });
+// Meta fetches media itself, so the link must be a full https:// address (uploads are stored as /uploads/…)
+export const absUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : `${(process.env.PUBLIC_URL || '').replace(/\/$/, '')}${String(u || '').startsWith('/') ? '' : '/'}${u || ''}`);
 export const sendMedia = (cfg, to, kind, link, caption) =>
-  sendRaw(cfg, to, { type: kind, [kind]: { link, ...(caption && kind !== 'audio' ? { caption } : {}) } });
+  sendRaw(cfg, to, { type: kind, [kind]: { link: absUrl(link), ...(caption && kind !== 'audio' ? { caption } : {}) } });
 
 /** Build the "components" array for a template send, from stored template + variable values. */
 export function buildComponents(tpl, vars = []) {
   const comps = [];
   if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(tpl.header_type) && tpl.header_media_url) {
     const k = tpl.header_type.toLowerCase();
-    comps.push({ type: 'header', parameters: [{ type: k, [k]: { link: tpl.header_media_url } }] });
+    comps.push({ type: 'header', parameters: [{ type: k, [k]: { link: absUrl(tpl.header_media_url) } }] });
   }
   if (vars.length) comps.push({ type: 'body', parameters: vars.map((v) => ({ type: 'text', text: String(v ?? '') || '-' })) });
   return comps;

@@ -952,3 +952,13 @@ test('UPI / QR billing: admin setup, proof upload, amount check, auto-activate, 
   assert.equal((await api('GET', '/api/billing/invoices', P)).body.invoices.find((i) => i.payment_id === id).status, 'void');
   assert.equal((await api('PUT', '/api/admin/gateways/manual', { ...A, body: { enabled: false } })).status, 200);
 });
+
+test('template header media is sent to Meta as a full https:// link (not /uploads/…)', async () => {
+  const { buildComponents } = await import('../server/lib/wa.js');
+  process.env.PUBLIC_URL = 'https://codeofx.com';
+  try {
+    const c = buildComponents({ header_type: 'IMAGE', header_media_url: '/uploads/abc.jpg' }, []);
+    assert.equal(c[0].parameters[0].image.link, 'https://codeofx.com/uploads/abc.jpg');
+    assert.equal(buildComponents({ header_type: 'IMAGE', header_media_url: 'https://x.io/a.jpg' }, [])[0].parameters[0].image.link, 'https://x.io/a.jpg');
+  } finally { process.env.PUBLIC_URL = 'http://localhost:0'; }
+});
