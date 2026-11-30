@@ -18,7 +18,11 @@ function interactiveView(m) {
   return h('div', { class: 'ia-btns' }, items.map((t) => h('span', { class: 'ia-btn' }, p.subtype === 'list' ? `☰ ${t}` : t)),
     p.subtype === 'list' ? h('div', { class: 'ia-list' }, (p.sections || []).flatMap((s) => (s.rows || []).map((r) => h('span', {}, r.title)))) : null);
 }
-const tick = (m) => (m.direction !== 'out' ? null : m.status === 'failed' ? h('span', { title: m.error, style: { color: 'var(--bad)' } }, '⚠ failed') : m.status === 'queued' || m.status === 'sending' ? '🕓' : m.status === 'sent' ? '✓' : h('span', { style: { color: m.status === 'read' ? '#2563eb' : 'inherit' } }, '✓✓'));
+const tplView = (m) => { try { return (typeof m.payload === 'string' ? JSON.parse(m.payload) : m.payload)?.view || {}; } catch { return {}; } };
+const tplHead = (m) => { const v = tplView(m); return v.header_type === 'IMAGE' && m.media_url ? h('img', { src: m.media_url, alt: 'Template image', loading: 'lazy' }) : v.header_type === 'VIDEO' && m.media_url ? h('video', { src: m.media_url, controls: true }) : v.header_type === 'DOCUMENT' && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, 'Document attachment') : v.header_type === 'TEXT' && v.header_text ? h('b', { style: { display: 'block' } }, v.header_text) : null; };
+const tplFoot = (m) => { const v = tplView(m); return [v.footer ? h('div', { class: 'small muted' }, v.footer) : null, (v.buttons || []).length ? h('div', { class: 'tpl-btns' }, v.buttons.map((b) => h('span', {}, b.text || b.title || b.label || 'Button'))) : null]; };
+const ck = (cls) => { const e = document.createElement('span'); e.className = `ck ${cls}`; e.innerHTML = '<svg viewBox="0 0 18 11" width="17" height="11" aria-hidden="true"><path d="M1 5.8 4.6 9.4 11.2 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.2 8.2l.9.9L14.8 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="ck2"/></svg>'; return e; };
+const tick = (m) => (m.direction !== 'out' ? null : m.status === 'failed' ? h('span', { title: m.error, style: { color: 'var(--bad)' } }, '⚠ failed') : m.status === 'queued' || m.status === 'sending' ? h('span', { class: 'ck wait', title: 'Sending' }, '🕓') : m.status === 'sent' ? ck('sent') : ck(m.status === 'read' ? 'read' : 'dlv'));
 
 const EXAMPLE_LIST = [['Example Customer 1', 'Yes, please confirm.'], ['Example Customer 2', 'When can I visit?'], ['Example Customer 3', 'Payment done!'], ['Example Customer 4', 'Annual plan please'], ['Example Customer 5', '4 PM please']];
 const exampleConvs = () => EXAMPLE_LIST.map(([name, p], i) => ({ id: `ex${i + 1}`, name, phone: '', last_message_preview: p, last_message_at: new Date(Date.now() - i * 3600e3).toISOString(), unread: 0, demo: true }));
@@ -73,7 +77,7 @@ export default async function render({ el, onCleanup }) {
     filterBtn.classList.toggle('on', ['mine', 'unassigned'].includes(st.filter));
   }
   mount(listBox, h('div', { class: 'conv-top' }, h('div', { class: 'conv-search' }, icon('search', 'sm'), searchIn), can('contacts.manage') ? h('button', { type: 'button', class: 'conv-fbtn add', 'aria-label': 'Add contact / new chat', title: 'Add contact / new chat', onClick: newChat }, icon('userplus')) : null, filterBtn, menu),
-    h('div', { class: 'conv-bar' }, pillBox, simSlot, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: loadList })), rowsBox);
+    h('div', { class: 'conv-bar' }, pillBox, simSlot, btn('', { icon: 'refresh', kind: 'icon ghost', aria: 'Refresh', onClick: () => refreshAll(true) })), rowsBox);
   drawPills();
   function drawList() {
     const keep = rowsBox.scrollTop;
@@ -135,7 +139,9 @@ export default async function render({ el, onCleanup }) {
         m.type === 'image' && m.media_url ? h('img', { src: m.media_url, alt: 'Image', loading: 'lazy' }) : null,
         m.type === 'video' && m.media_url ? h('video', { src: m.media_url, controls: true }) : null,
         ['document', 'audio'].includes(m.type) && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, `${cap(m.type)} attachment`) : null,
+        m.type === 'template' ? tplHead(m) : null,
         m.template_name ? h('div', { class: 'small muted' }, `Template: ${m.template_name}`) : null, m.body,
+        m.type === 'template' ? tplFoot(m) : null,
         m.type === 'interactive' ? interactiveView(m) : null,
         h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? errView(m.error) : null));
     }
@@ -227,7 +233,18 @@ export default async function render({ el, onCleanup }) {
   await loadList();
   const LAST = `inbox_last_${S.project?.id}`; let q = new URLSearchParams(location.hash.split('?')[1] || '').get('contact'); if (!q) { try { q = sessionStorage.getItem(LAST); } catch { /* ignore */ } }
   if (q) { const id = /^ex\d+$/.test(q) ? q : +q; if (id) { try { await open(id); } catch { /* chat no longer exists */ } } }
-  st.timer = setInterval(async () => { if (document.hidden) return; try { await loadList(); if (st.active && !st.demo && !document.activeElement?.matches?.('textarea,input')) { const prev = st.data?.messages.length; const r = await get(`/api/inbox/conversations/${st.active}`); if (r.messages.length !== prev || r.messages.at(-1)?.status !== st.data.messages.at(-1)?.status) { st.data = r; drawChat(); } } } catch { /* ignore transient */ } }, 6000);
-  onCleanup(() => { clearInterval(st.timer); hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
+  // one refresh for everything: list, open chat, top-bar status. Also runs by itself every 2s when the cheap change-check says something is new.
+  async function refreshAll(manual) {
+    if (st.refreshing) return; st.refreshing = true;
+    try {
+      await loadList();
+      if (st.active && !st.demo) { const r = await get(`/api/inbox/conversations/${st.active}`); const a = st.data?.messages, b = r.messages; if (manual || !a || a.length !== b.length || b.some((x, i) => x.status !== a[i]?.status)) { st.data = r; if (manual || !document.activeElement?.matches?.('textarea,input')) drawChat(); } }
+      if (manual) toast('Refreshed', 'ok');
+    } catch (e) { if (manual) toast(e.message || 'Could not refresh', 'err'); }
+    st.refreshing = false;
+  }
+  hooks.pageRefresh = () => refreshAll(false);
+  st.timer = setInterval(async () => { if (document.hidden || st.demo) return; try { const { v } = await get('/api/inbox/version'); if (v !== st.ver) { st.ver = v; await refreshAll(false); } } catch { /* ignore transient */ } }, 2000);
+  onCleanup(() => { clearInterval(st.timer); hooks.pageRefresh = null; hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
   void clear; void loading;
 }

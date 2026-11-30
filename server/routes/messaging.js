@@ -228,11 +228,26 @@ export default function (app) {
     return { conversations: rows.map((c) => ({ ...c, window_open: windowOpen(c), bot_paused: !!c.bot_paused, blocked: !!c.blocked })), unread_total: q.val('SELECT COUNT(*) FROM contacts WHERE project_id=? AND unread>0', ctx.project.id) };
   });
 
+  // tiny change-detector: the page asks this every 2 seconds and only reloads the chat when something really changed
+  app.get('/api/inbox/version', inProject, perm('inbox.view'), (ctx) => {
+    const r = q.get('SELECT COALESCE(MAX(id),0) AS i, COALESCE(MAX(updated_at),\'\') AS u, COUNT(*) AS n FROM messages WHERE project_id=?', ctx.project.id);
+    return { v: `${r.i}.${r.u}.${r.n}` };
+  });
+
   app.get('/api/inbox/conversations/:id', inProject, perm('inbox.view'), (ctx) => {
     const c = q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
     if (!c) throw notFound('Conversation not found');
     q.run('UPDATE contacts SET unread=0 WHERE id=?', c.id);
     const messages = q.all(`SELECT id,direction,type,body,media_url,template_name,payload,status,source,error,created_at FROM messages WHERE contact_id=? ORDER BY id DESC LIMIT 150`, c.id).reverse();
+    // older template messages: look the template up so the chat can still show its picture, footer and buttons
+    const tcache = {};
+    for (const m of messages) if (m.type === 'template' && m.template_name) {
+      const tp = tcache[m.template_name] ??= q.get('SELECT header_type,header_text,header_media_url,footer,buttons FROM templates WHERE project_id=? AND name=? ORDER BY id DESC', ctx.project.id, m.template_name) || null;
+      if (!tp) continue;
+      const pl = parseJson(m.payload, {});
+      if (!pl.view) { pl.view = { header_type: tp.header_type, header_text: tp.header_text, footer: tp.footer, buttons: parseJson(tp.buttons, []) }; m.payload = JSON.stringify(pl); }
+      m.media_url ||= tp.header_media_url || null;
+    }
     const orders = q.all('SELECT id,status,total,currency,items,created_at FROM orders WHERE contact_id=? ORDER BY id DESC LIMIT 5', c.id).map((o) => ({ ...o, items: parseJson(o.items, []) }));
     return { contact: { ...c, tags: parseJson(c.tags, []), blocked: !!c.blocked, bot_paused: !!c.bot_paused, window_open: windowOpen(c) }, messages, orders, quick_replies: parseJson(q.get(`SELECT value FROM project_settings WHERE project_id=? AND key='automation'`, ctx.project.id)?.value, {}).quick_replies || [] };
   });

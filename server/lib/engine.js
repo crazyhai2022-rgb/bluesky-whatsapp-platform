@@ -37,6 +37,11 @@ function touchContact(contactId, { text, inbound }) {
 /** Queue an outbound message. It is delivered by the worker (processQueue). */
 export function queueOut(projectId, contact, spec) {
   const t = now();
+  // remember how a template looks (header picture/video, footer, buttons) so the chat can show it like WhatsApp does
+  if (spec.type === 'template' && spec.template_name) {
+    const tp = q.get('SELECT header_type,header_text,header_media_url,footer,buttons FROM templates WHERE project_id=? AND name=? ORDER BY id DESC', projectId, spec.template_name);
+    if (tp) spec = { ...spec, media_url: spec.media_url ?? tp.header_media_url ?? null, payload: { ...(spec.payload || {}), view: { header_type: tp.header_type, header_text: tp.header_text, footer: tp.footer, buttons: parseJson(tp.buttons, []) } } };
+  }
   const r = q.run(
     `INSERT INTO messages(project_id,contact_id,phone,direction,type,body,media_url,template_name,payload,status,source,campaign_id,sent_by,created_at,updated_at)
      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
