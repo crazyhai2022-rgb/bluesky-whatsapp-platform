@@ -5,6 +5,8 @@ import { checkLimit, getWa } from '../lib/core.js';
 import * as wa from '../lib/wa.js';
 import { userView, INDUSTRIES, GROUPS } from '../lib/examples.js';
 import { flowRowView } from '../lib/example-flows.js';
+import { cleanGraph, stepsToGraph, execute } from '../lib/flowgraph.js';
+import { flowEnv } from '../lib/engine.js';
 import { queueOut, processQueue, windowOpen, startCampaign, audienceContacts, runFlow, matchRule, handleInbound, upsertContact, personalize } from '../lib/engine.js';
 
 const tplView = (t) => ({ ...t, buttons: parseJson(t.buttons, []), sample_values: parseJson(t.sample_values, []), variables: wa.countVars(t.body) });
@@ -230,7 +232,7 @@ export default function (app) {
     const c = q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
     if (!c) throw notFound('Conversation not found');
     q.run('UPDATE contacts SET unread=0 WHERE id=?', c.id);
-    const messages = q.all(`SELECT id,direction,type,body,media_url,template_name,status,source,error,created_at FROM messages WHERE contact_id=? ORDER BY id DESC LIMIT 150`, c.id).reverse();
+    const messages = q.all(`SELECT id,direction,type,body,media_url,template_name,payload,status,source,error,created_at FROM messages WHERE contact_id=? ORDER BY id DESC LIMIT 150`, c.id).reverse();
     const orders = q.all('SELECT id,status,total,currency,items,created_at FROM orders WHERE contact_id=? ORDER BY id DESC LIMIT 5', c.id).map((o) => ({ ...o, items: parseJson(o.items, []) }));
     return { contact: { ...c, tags: parseJson(c.tags, []), blocked: !!c.blocked, bot_paused: !!c.bot_paused, window_open: windowOpen(c) }, messages, orders, quick_replies: parseJson(q.get(`SELECT value FROM project_settings WHERE project_id=? AND key='automation'`, ctx.project.id)?.value, {}).quick_replies || [] };
   });
@@ -261,7 +263,7 @@ export default function (app) {
       }
     }
     await processQueue();
-    return { message: q.get('SELECT id,direction,type,body,media_url,template_name,status,source,error,created_at FROM messages WHERE id=?', id) };
+    return { message: q.get('SELECT id,direction,type,body,media_url,template_name,payload,status,source,error,created_at FROM messages WHERE id=?', id) };
   });
 
   app.put('/api/inbox/conversations/:id', inProject, perm('inbox.reply'), (ctx) => {
@@ -302,24 +304,26 @@ export default function (app) {
       return s;
     });
   }
-  const flowView = (f) => ({ ...f, steps: parseJson(f.steps, []), active: !!f.active });
+  const flowView = (f) => { const steps = parseJson(f.steps, []); return { ...f, steps, graph: f.graph ? parseJson(f.graph, null) : stepsToGraph(steps), legacy: !f.graph, active: !!f.active }; };
   app.get('/api/flows/examples', inProject, () => ({ examples: q.all('SELECT * FROM example_flows WHERE active=1 ORDER BY sort_order, id').map(flowRowView) }));
   app.get('/api/flows', inProject, (ctx) => ({ flows: q.all('SELECT * FROM flows WHERE project_id=? ORDER BY id DESC', ctx.project.id).map(flowView) }));
   const flowBody = (b, pid) => {
     required(b, ['name', 'trigger_type']);
     if (!['keyword', 'any_message', 'new_contact'].includes(b.trigger_type)) throw badRequest('Invalid trigger');
     if (b.trigger_type === 'keyword' && !String(b.trigger_value || '').trim()) throw badRequest('Enter at least one trigger keyword (comma separated)');
-    return { name: b.name.trim(), trigger_type: b.trigger_type, trigger_value: b.trigger_type === 'keyword' ? b.trigger_value.trim() : null, steps: JSON.stringify(cleanSteps(b.steps, pid)), active: b.active === false ? 0 : 1 };
+    const graph = b.graph ? cleanGraph(b.graph) : null;
+    if (graph) for (const n of graph.nodes) { if (n.type === 'template' && !q.get('SELECT 1 FROM templates WHERE id=? AND project_id=?', n.template_id, pid)) throw badRequest('A Template block has no approved template chosen.'); }
+    return { name: b.name.trim(), trigger_type: b.trigger_type, trigger_value: b.trigger_type === 'keyword' ? b.trigger_value.trim() : null, steps: graph ? '[]' : JSON.stringify(cleanSteps(b.steps, pid)), graph: graph ? JSON.stringify(graph) : null, active: b.active === false ? 0 : 1 };
   };
   app.post('/api/flows', inProject, perm('flows.manage'), (ctx) => {
     const f = flowBody(ctx.body, ctx.project.id);
     checkLimit(ctx.project.id, 'flows');
-    return { id: Number(q.run('INSERT INTO flows(project_id,name,trigger_type,trigger_value,steps,active,created_at) VALUES(?,?,?,?,?,?,?)', ctx.project.id, f.name, f.trigger_type, f.trigger_value, f.steps, f.active, now()).lastInsertRowid) };
+    return { id: Number(q.run('INSERT INTO flows(project_id,name,trigger_type,trigger_value,steps,graph,active,created_at) VALUES(?,?,?,?,?,?,?,?)', ctx.project.id, f.name, f.trigger_type, f.trigger_value, f.steps, f.graph, f.active, now()).lastInsertRowid) };
   });
   app.put('/api/flows/:id', inProject, perm('flows.manage'), (ctx) => {
     if (!q.get('SELECT 1 FROM flows WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id)) throw notFound('Flow not found');
     const f = flowBody(ctx.body, ctx.project.id);
-    q.run('UPDATE flows SET name=?,trigger_type=?,trigger_value=?,steps=?,active=? WHERE id=?', f.name, f.trigger_type, f.trigger_value, f.steps, f.active, ctx.params.id);
+    q.run('UPDATE flows SET name=?,trigger_type=?,trigger_value=?,steps=?,graph=?,active=? WHERE id=?', f.name, f.trigger_type, f.trigger_value, f.steps, f.graph, f.active, ctx.params.id);
     return { ok: true };
   });
   app.post('/api/flows/:id/toggle', inProject, perm('flows.manage'), (ctx) => {
@@ -327,11 +331,25 @@ export default function (app) {
     return { active: !!q.get('SELECT active FROM flows WHERE id=?', ctx.params.id)?.active };
   });
   app.delete('/api/flows/:id', inProject, perm('flows.manage'), (ctx) => { q.run('DELETE FROM flows WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id); return { ok: true }; });
+  /** Live demo / builder test: runs the graph for a pretend customer. Nothing is sent and nothing is saved. */
+  app.post('/api/flows/simulate', inProject, (ctx) => {
+    const b = ctx.body || {};
+    const graph = cleanGraph(b.graph, { strict: false });
+    const contact = { id: 0, name: String(b.name || 'Customer').slice(0, 40), phone: '919800000000', attrs: '{}' };
+    const env = { ...flowEnv(ctx.project.id, contact), simulate: true };
+    return execute(graph, b.state?.vars ? b.state : { vars: {}, awaiting: null }, b.input ? { text: String(b.input.text || '').slice(0, 500), replyId: b.input.replyId || null } : null, env)
+      .then((r) => ({ out: r.out, state: r.state, done: r.done, unhandled: !!r.unhandled, business_name: env.vars.business_name, support_phone: env.vars.support_phone }));
+  });
   /** Dry-run: shows exactly what the flow would send, without sending. */
   app.post('/api/flows/:id/test', inProject, perm('flows.manage'), async (ctx) => {
     const f = q.get('SELECT * FROM flows WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
     if (!f) throw notFound('Flow not found');
     const contact = ctx.body.contact_id ? q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.body.contact_id, ctx.project.id) : { id: 0, name: 'Test Customer', phone: '910000000000', city: 'Mumbai' };
+    if (f.graph) {
+      const r = await execute(cleanGraph(parseJson(f.graph, null), { strict: false }), { vars: {}, awaiting: null }, null, { ...flowEnv(ctx.project.id, contact), simulate: true });
+      const line = (o) => (o.kind === 'delay' ? `Wait ${o.seconds}s` : o.kind === 'template' ? 'Send template' : o.kind === 'media' ? `Send ${o.media_type}: ${o.caption || ''}` : `Send: ${o.text}${o.buttons ? `  [${o.buttons.map((x) => x.title).join(' | ')}]` : o.sections ? '  [list menu]' : ''}`);
+      return { log: [...r.out.map(line), ...(r.state.awaiting ? ['…then waits for the customer to answer'] : [])] };
+    }
     return { log: await runFlow(ctx.project.id, contact, f, { dryRun: true }) };
   });
 

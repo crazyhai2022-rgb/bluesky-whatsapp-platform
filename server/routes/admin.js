@@ -4,6 +4,7 @@ import { encrypt, decrypt, mask, hashPassword } from '../lib/crypto.js';
 import { now, required, badRequest, notFound, parseJson, youtubeId, isHttpUrl, HttpError } from '../lib/util.js';
 import { rowView, INDUSTRIES, GROUPS } from '../lib/examples.js';
 import { flowRowView } from '../lib/example-flows.js';
+import { cleanGraph } from '../lib/flowgraph.js';
 import { getSettings, setSettings, parsePlan, projectPlan, usage, audit, publicUrl } from '../lib/core.js';
 
 export const GATEWAY_FIELDS = {
@@ -244,6 +245,8 @@ export default function (app) {
     if (!['keyword', 'any_message', 'new_contact'].includes(b.trigger_type)) throw badRequest('Invalid trigger');
     const kw = String(b.trigger_value || '').trim();
     if (b.trigger_type === 'keyword' && !kw) throw badRequest('Enter at least one trigger keyword (comma separated)');
+    const meta = { category: String(b.category || 'General').slice(0, 40), badge: String(b.badge || '').slice(0, 20), tagline: String(b.tagline || '').slice(0, 80), tags: JSON.stringify((Array.isArray(b.tags) ? b.tags : []).map((x) => String(x).slice(0, 24)).slice(0, 6)), perks: JSON.stringify((Array.isArray(b.perks) ? b.perks : []).slice(0, 3).map((x) => ({ icon: String(x.icon || '').slice(0, 40), label: String(x.label || '').slice(0, 40) }))) };
+    if (b.graph) return { title, description: String(b.description || '').slice(0, 300), trigger_type: b.trigger_type, trigger_value: b.trigger_type === 'keyword' ? kw : '', steps: [], graph: JSON.stringify(cleanGraph(b.graph)), active: b.active === false ? 0 : 1, ...meta };
     const steps = (Array.isArray(b.steps) ? b.steps : []).map((s, i) => {
       if (!GALLERY_STEPS.includes(s?.type)) throw badRequest(`Step ${i + 1}: this step type is not available in ready-made automations`);
       if (s.type === 'send_text') { const text = String(s.text || '').trim(); if (!text) throw badRequest(`Step ${i + 1}: message text is required`); if (text.length > 1000) throw badRequest(`Step ${i + 1}: message is too long (max 1000 characters)`); return { type: 'send_text', text }; }
@@ -253,20 +256,20 @@ export default function (app) {
     });
     if (!steps.length) throw badRequest('Add at least one step');
     if (steps.length > 12) throw badRequest('Up to 12 steps');
-    return { title, description: String(b.description || '').slice(0, 300), trigger_type: b.trigger_type, trigger_value: b.trigger_type === 'keyword' ? kw : '', steps, active: b.active === false ? 0 : 1 };
+    return { title, description: String(b.description || '').slice(0, 300), trigger_type: b.trigger_type, trigger_value: b.trigger_type === 'keyword' ? kw : '', steps, graph: null, active: b.active === false ? 0 : 1, ...meta };
   }
   app.get('/api/admin/example-flows', adminOnly, () => ({ flows: q.all('SELECT * FROM example_flows ORDER BY sort_order, id').map(flowRowView) }));
   app.post('/api/admin/example-flows', adminOnly, (ctx) => {
     const v = exampleFlowBody(ctx.body), t = now();
     let slug = v.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'automation', n = 2; const base = slug;
     while (q.get('SELECT 1 FROM example_flows WHERE slug=?', slug)) slug = `${base}-${n++}`;
-    const r = q.run('INSERT INTO example_flows(slug,title,description,trigger_type,trigger_value,steps,sort_order,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)', slug, v.title, v.description, v.trigger_type, v.trigger_value, JSON.stringify(v.steps), q.val('SELECT COALESCE(MAX(sort_order),0)+1 FROM example_flows'), v.active, t, t);
+    const r = q.run('INSERT INTO example_flows(slug,title,description,trigger_type,trigger_value,steps,graph,category,badge,tagline,tags,perks,sort_order,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', slug, v.title, v.description, v.trigger_type, v.trigger_value, JSON.stringify(v.steps), v.graph, v.category, v.badge, v.tagline, v.tags, v.perks, q.val('SELECT COALESCE(MAX(sort_order),0)+1 FROM example_flows'), v.active, t, t);
     return { flow: flowRowView(q.get('SELECT * FROM example_flows WHERE id=?', Number(r.lastInsertRowid))) };
   });
   app.put('/api/admin/example-flows/:id', adminOnly, (ctx) => {
     if (!q.get('SELECT 1 FROM example_flows WHERE id=?', ctx.params.id)) throw notFound('Automation not found');
     const v = exampleFlowBody(ctx.body);
-    q.run('UPDATE example_flows SET title=?,description=?,trigger_type=?,trigger_value=?,steps=?,active=?,updated_at=? WHERE id=?', v.title, v.description, v.trigger_type, v.trigger_value, JSON.stringify(v.steps), v.active, now(), ctx.params.id);
+    q.run('UPDATE example_flows SET title=?,description=?,trigger_type=?,trigger_value=?,steps=?,graph=?,category=?,badge=?,tagline=?,tags=?,perks=?,active=?,updated_at=? WHERE id=?', v.title, v.description, v.trigger_type, v.trigger_value, JSON.stringify(v.steps), v.graph, v.category, v.badge, v.tagline, v.tags, v.perks, v.active, now(), ctx.params.id);
     return { flow: flowRowView(q.get('SELECT * FROM example_flows WHERE id=?', ctx.params.id)) };
   });
   app.delete('/api/admin/example-flows/:id', adminOnly, (ctx) => { q.run('DELETE FROM example_flows WHERE id=?', ctx.params.id); return { ok: true }; });

@@ -11,7 +11,7 @@ function extractText(m) {
   switch (m.type) {
     case 'text': return { text: m.text?.body || '', type: 'text' };
     case 'button': return { text: m.button?.text || m.button?.payload || '', type: 'text' };
-    case 'interactive': return { text: m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '', type: 'text' };
+    case 'interactive': return { text: m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '', replyId: m.interactive?.button_reply?.id || m.interactive?.list_reply?.id || null, type: 'text' };
     case 'image': case 'video': case 'audio': case 'document': case 'sticker':
       return { text: m[m.type]?.caption || `[${m.type}]`, type: m.type === 'sticker' ? 'image' : m.type };
     case 'location': return { text: `[location] ${m.location?.latitude},${m.location?.longitude}`, type: 'text' };
@@ -44,8 +44,8 @@ export default function (app) {
         const v = ch.value || {};
         const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
         for (const m of v.messages || []) {
-          const { text, type } = extractText(m);
-          await handleInbound({ projectId: pid, phone: m.from, name: names[m.from], text, type, waId: m.id });
+          const { text, type, replyId } = extractText(m);
+          await handleInbound({ projectId: pid, phone: m.from, name: names[m.from], text, type, replyId, waId: m.id });
           n++;
         }
         for (const s of v.statuses || []) {

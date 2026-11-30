@@ -53,6 +53,18 @@ export async function sendRaw(cfg, to, payload) {
 export const sendText = (cfg, to, body) => sendRaw(cfg, to, { type: 'text', text: { body, preview_url: true } });
 // Meta fetches media itself, so the link must be a full https:// address (uploads are stored as /uploads/…)
 export const absUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : `${(process.env.PUBLIC_URL || '').replace(/\/$/, '')}${String(u || '').startsWith('/') ? '' : '/'}${u || ''}`);
+/** Tap-to-reply buttons (up to 3) or a list menu (up to 10 rows). `p` = { subtype:'buttons'|'list', buttons, button, sections, media } */
+export function sendInteractive(cfg, to, body, p) {
+  const text = String(body || ' ').slice(0, 1024);
+  let interactive;
+  if (p.subtype === 'list') {
+    interactive = { type: 'list', body: { text }, action: { button: String(p.button || 'Select').slice(0, 20), sections: p.sections.map((s) => ({ ...(s.title ? { title: s.title.slice(0, 24) } : {}), rows: s.rows.map((r) => ({ id: r.id, title: r.title.slice(0, 24), ...(r.description ? { description: r.description.slice(0, 72) } : {}) })) })) } };
+  } else {
+    interactive = { type: 'button', body: { text }, action: { buttons: p.buttons.slice(0, 3).map((b) => ({ type: 'reply', reply: { id: b.id, title: b.title.slice(0, 20) } })) } };
+    if (p.media?.url) interactive.header = { type: p.media.type, [p.media.type]: { link: absUrl(p.media.url) } };
+  }
+  return sendRaw(cfg, to, { type: 'interactive', interactive });
+}
 export const sendMedia = (cfg, to, kind, link, caption) =>
   sendRaw(cfg, to, { type: kind, [kind]: { link: absUrl(link), ...(caption && kind !== 'audio' ? { caption } : {}) } });
 

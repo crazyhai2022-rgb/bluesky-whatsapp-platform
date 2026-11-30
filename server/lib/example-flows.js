@@ -1,6 +1,7 @@
 // Platform-managed "Ready-made automations": the admin edits them, every project can copy one into its own flows.
 import { q } from './db.js';
 import { now, parseJson } from './util.js';
+import { stepsToGraph } from './flowgraph.js';
 
 const SEED = [
   { slug: 'welcome-new-customers', title: 'Welcome new customers', description: 'Greets every new person who messages you for the first time, shows what you can help with, and tags them as a new lead.', trigger_type: 'new_contact', trigger_value: '',
@@ -21,4 +22,8 @@ export function seedExampleFlows() {
   const t = now();
   SEED.forEach((f, i) => q.run('INSERT INTO example_flows(slug,title,description,trigger_type,trigger_value,steps,sort_order,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,1,?,?)', f.slug, f.title, f.description, f.trigger_type, f.trigger_value, JSON.stringify(f.steps), i + 1, t, t));
 }
-export const flowRowView = (r) => ({ id: r.id, slug: r.slug, title: r.title, description: r.description || '', trigger_type: r.trigger_type, trigger_value: r.trigger_value || '', steps: parseJson(r.steps, []), sort_order: r.sort_order, active: !!r.active });
+export const flowRowView = (r) => {
+  const steps = parseJson(r.steps, []);
+  return { id: r.id, slug: r.slug, title: r.title, description: r.description || '', trigger_type: r.trigger_type, trigger_value: r.trigger_value || '', steps, graph: r.graph ? parseJson(r.graph, null) : stepsToGraph(steps),
+    category: r.category || 'General', badge: r.badge || '', tagline: r.tagline || '', tags: parseJson(r.tags, []), perks: parseJson(r.perks, []), sort_order: r.sort_order, active: !!r.active };
+};

@@ -279,6 +279,14 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 // additive migration for databases created before wallet support
 try { db.exec('ALTER TABLE users ADD COLUMN avatar TEXT'); } catch { /* column already exists */ }
 try { db.exec('ALTER TABLE payments ADD COLUMN wallet_used REAL NOT NULL DEFAULT 0'); } catch { /* column already exists */ }
+// Flow Builder: graph flows, the gallery's card details, per-customer flow state and saved answers
+for (const c of ['flows ADD COLUMN graph TEXT', 'example_flows ADD COLUMN graph TEXT', 'example_flows ADD COLUMN category TEXT', 'example_flows ADD COLUMN badge TEXT', 'example_flows ADD COLUMN tagline TEXT', 'example_flows ADD COLUMN tags TEXT', 'example_flows ADD COLUMN perks TEXT', "contacts ADD COLUMN attrs TEXT NOT NULL DEFAULT '{}'"]) {
+  try { db.exec(`ALTER TABLE ${c}`); } catch { /* column already exists */ }
+}
+db.exec(`CREATE TABLE IF NOT EXISTS flow_sessions (
+  contact_id INTEGER PRIMARY KEY REFERENCES contacts(id) ON DELETE CASCADE, project_id INTEGER NOT NULL, flow_id INTEGER NOT NULL,
+  state TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL
+)`);
 // UPI / QR manual payments: the customer's proof (screenshot, amount, UTR) and the admin's follow-up check
 for (const c of ['proof_url TEXT', 'proof_amount REAL', 'utr TEXT', 'proof_at TEXT', "review TEXT NOT NULL DEFAULT ''", 'review_note TEXT', 'payer_name TEXT', 'payer_phone TEXT']) {
   try { db.exec(`ALTER TABLE payments ADD COLUMN ${c}`); } catch { /* column already exists */ }

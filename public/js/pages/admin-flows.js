@@ -1,50 +1,46 @@
 import { get, post, put, del } from '../api.js';
-import { flowCanvas } from '../flowcanvas.js';
-import { h, mount, btn, input, textarea, select, field, pageHead, toast, openModal, confirmDialog, empty, loading, badge, notice, toggle } from '../ui.js';
+import { openBuilder } from '../flowbuilder.js';
+import { openDemo, BLANK } from './flows.js';
+import { mi } from '../flowphone.js';
+import { h, mount, btn, input, textarea, field, pageHead, toast, openModal, confirmDialog, empty, loading, badge, notice, toggle } from '../ui.js';
 
-const TRIGGER = { keyword: 'Customer sends a keyword', any_message: 'Any incoming message', new_contact: 'A new contact messages you first' };
-const STEPS = { send_text: 'Send text message', wait: 'Wait', add_tag: 'Add tag', pause_bot: 'Hand over to a human' };
-const summary = (s) => `${STEPS[s.type]}${s.type === 'send_text' ? `: “${String(s.text).slice(0, 70)}${String(s.text).length > 70 ? '…' : ''}”` : s.type === 'wait' ? ` ${s.seconds}s` : s.type === 'add_tag' ? `: ${s.tag}` : ''}`;
-
-// Admin → Automation Flows: the ready-made automations every project can copy from its Automation Flows page.
+// Admin → Automation Flows: the template gallery every project sees under Automation → Templates.
 export default async function render(box) {
-  let flows = [];
+  let flows = [], q = '', cat = 'All';
   const load = async () => { mount(box, loading()); flows = (await get('/api/admin/example-flows')).flows; draw(); };
-  function draw() {
-    mount(box, pageHead({ title: 'Automation Flows', subtitle: 'Ready-made automations customers can copy into their own project with one click (Automation Flows → Ready-made automations). Edit the wording, triggers and steps here, or add new ones.', actions: [btn('Add Automation', { kind: 'primary', icon: 'plus', onClick: () => editor(null) })] }),
-      notice('info', 'Customers get their own editable copy. Changes you make here do not alter copies they already created. Use {{first_name}}, {{name}}, {{phone}} and {{city}} as placeholders in messages.'), h('div', { class: 'mb' }),
-      flows.length ? h('div', { class: 'grid g2' }, flows.map((f) => h('div', { class: `card${f.active ? '' : ' example off'}` }, h('div', { class: 'card-h' }, h('h3', {}, f.title), f.active ? badge('Visible', 'ok') : badge('Hidden', 'warn')),
-        h('div', { class: 'card-b col' }, h('p', { class: 'muted', style: { margin: 0 } }, f.description || '—'),
-          h('div', {}, h('span', { class: 'muted' }, 'Trigger: '), TRIGGER[f.trigger_type], f.trigger_value ? [': ', ...f.trigger_value.split(',').map((k) => h('span', { class: 'tag', style: { marginLeft: '4px' } }, k.trim()))] : null),
-          flowCanvas({ trigger: f, steps: f.steps, compact: true }),
-          h('div', { class: 'row wrap' }, btn('Edit', { size: 'sm', icon: 'edit', onClick: () => editor(f) }),
-            btn(f.active ? 'Hide' : 'Show', { size: 'sm', onClick: async () => { await put(`/api/admin/example-flows/${f.id}`, { ...f, active: !f.active }); await load(); } }),
-            btn('', { size: 'sm', icon: 'trash', kind: 'icon danger', aria: `Delete ${f.title}`, onClick: async () => { if (await confirmDialog({ title: 'Delete automation', message: `Delete “${f.title}” from the ready-made list? Copies customers already made are kept.`, confirmLabel: 'Delete', danger: true })) { await del(`/api/admin/example-flows/${f.id}`); toast('Deleted', 'ok'); await load(); } } })))))) : h('div', { class: 'card' }, empty({ title: 'No ready-made automations', text: 'Add one so customers can start from a working example.' })));
-  }
+  const save = async (f, body) => { try { if (f?.id) await put(`/api/admin/example-flows/${f.id}`, body); else await post('/api/admin/example-flows', body); toast('Template saved', 'ok'); await load(); return true; } catch (e) { toast(e.message, 'err'); return false; } };
+
   function editor(f) {
-    const m = f ? JSON.parse(JSON.stringify(f)) : { title: '', description: '', trigger_type: 'keyword', trigger_value: '', steps: [{ type: 'send_text', text: '' }], active: true };
-    const title = input({ value: m.title, maxlength: 80, placeholder: 'e.g. Book a demo', onInput: () => (m.title = title.value) });
-    const desc = textarea({ value: m.description, rows: 2, maxlength: 300, placeholder: 'One or two lines explaining what it does', onInput: () => (m.description = desc.value) });
-    const kw = h('div', { class: m.trigger_type === 'keyword' ? '' : 'hidden' }, field('Keywords', input({ value: m.trigger_value, placeholder: 'price, pricing, cost', onInput: (e) => (m.trigger_value = e.target.value) }), { hint: 'Comma separated.' }));
-    const tt = select(Object.entries(TRIGGER), m.trigger_type, { onChange: () => { m.trigger_type = tt.value; kw.classList.toggle('hidden', tt.value !== 'keyword'); paint(); } });
-    const list = h('div'), canvasBox = h('div', { style: { margin: '6px 0 14px' } });
-    const paint = () => mount(canvasBox, flowCanvas({ trigger: m, steps: m.steps, onSelect: focusStep, onAdd: addStep }));
-    const focusStep = (i) => { const el = list.children[i]; if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); };
-    const addStep = () => { if (m.steps.length >= 12) return toast('Up to 12 steps', 'err'); m.steps.push({ type: 'send_text', text: '' }); draw(); setTimeout(() => focusStep(m.steps.length - 1), 60); };
-    const drawList = () => mount(list, [...m.steps.map((s, i) => h('div', { class: 'step-card' }, h('span', { class: 'no' }, i + 1), h('div', { class: 'grow col' },
-      select(Object.entries(STEPS), s.type, { onChange: (e) => { const t = e.target.value; Object.keys(s).forEach((k) => delete s[k]); s.type = t; if (t === 'wait') s.seconds = 5; draw(); } }),
-      s.type === 'send_text' ? textarea({ value: s.text || '', rows: 3, placeholder: 'Hi {{first_name}}! …', onInput: (e) => (s.text = e.target.value) }) : null,
-      s.type === 'wait' ? h('div', { class: 'row' }, input({ type: 'number', min: 1, max: 300, value: s.seconds || 5, style: { width: '100px' }, onInput: (e) => (s.seconds = +e.target.value) }), h('span', { class: 'muted' }, 'seconds (max 300)')) : null,
-      s.type === 'add_tag' ? input({ value: s.tag || '', placeholder: 'Tag name', onInput: (e) => (s.tag = e.target.value) }) : null,
-      s.type === 'pause_bot' ? h('div', { class: 'small muted' }, 'Stops the bot for this chat so your team can reply in Live Chat.') : null),
-      h('div', { class: 'col gap-4' }, btn('', { icon: 'up', kind: 'icon ghost', size: 'sm', aria: 'Move up', disabled: i === 0, onClick: () => { [m.steps[i - 1], m.steps[i]] = [m.steps[i], m.steps[i - 1]]; draw(); } }),
-        btn('', { icon: 'down', kind: 'icon ghost', size: 'sm', aria: 'Move down', disabled: i === m.steps.length - 1, onClick: () => { [m.steps[i + 1], m.steps[i]] = [m.steps[i], m.steps[i + 1]]; draw(); } }),
-        btn('', { icon: 'trash', kind: 'icon ghost', size: 'sm', aria: 'Remove step', disabled: m.steps.length === 1, onClick: () => { m.steps.splice(i, 1); draw(); } })))),
-      btn('Add step', { size: 'sm', icon: 'plus', onClick: () => { if (m.steps.length >= 12) return toast('Up to 12 steps', 'err'); m.steps.push({ type: 'send_text', text: '' }); draw(); } })]);
-    const draw = () => { drawList(); paint(); };
-    draw();
-    openModal({ title: f ? `Edit “${f.title}”` : 'Add ready-made automation', size: 'xl', body: h('div', { onInput: paint }, field('Title', title), field('Description', desc), h('div', { class: 'grid g2' }, field('When should it start?', tt), kw), canvasBox, h('div', { class: 'lbl', style: { margin: '4px 0 8px' } }, 'Steps (run in order)'), list, h('div', { class: 'mt' }, toggle(m.active, (v) => (m.active = v), 'Visible to customers'))),
-      actions: [{ label: 'Cancel' }, { label: 'Save automation', primary: true, onClick: async () => { try { if (f) await put(`/api/admin/example-flows/${f.id}`, m); else await post('/api/admin/example-flows', m); } catch (e) { toast(e.message, 'err'); return false; } toast('Saved', 'ok'); await load(); } }] });
+    const m = f ? JSON.parse(JSON.stringify(f)) : { ...BLANK(), title: '', description: '', category: 'General', badge: '', tagline: '', tags: [], perks: [], active: true };
+    m.graph ||= BLANK().graph;
+    const t = (label, key, props = {}) => field(label, input({ value: m[key] || '', ...props, onInput: (e) => (m[key] = e.target.value) }), props.hint ? { hint: props.hint } : {});
+    const tags = input({ value: (m.tags || []).join(', '), placeholder: 'Booking, Clinic', onInput: (e) => (m.tags = e.target.value.split(',').map((x) => x.trim()).filter(Boolean)) });
+    const perks = [0, 1, 2].map((i) => { const p = (m.perks[i] ||= { icon: '', label: '' }); return h('div', { class: 'row' }, input({ value: p.icon, placeholder: 'icon e.g. event_available', style: { maxWidth: '200px' }, onInput: (e) => (p.icon = e.target.value.trim()) }), input({ value: p.label, placeholder: `Highlight ${i + 1}`, onInput: (e) => (p.label = e.target.value) })); });
+    const edit = btn('Open flow builder', { icon: 'edit', onClick: () => openBuilder({ flow: { name: m.title, trigger_type: m.trigger_type, trigger_value: m.trigger_value, graph: m.graph }, onSave: async (b) => { m.graph = b.graph; m.trigger_type = b.trigger_type; m.trigger_value = b.trigger_value; toast('Blocks updated. Press Save template to publish.', 'ok'); } }) });
+    openModal({ title: f ? `Edit “${f.title}”` : 'Add a template', size: 'lg', body: h('div', {},
+      h('div', { class: 'grid g2' }, t('Title', 'title', { maxlength: 80 }), t('Card badge', 'badge', { maxlength: 20, placeholder: 'Essential' })),
+      t('Short line under the title', 'tagline', { maxlength: 80 }), field('Description', textarea({ value: m.description, rows: 2, maxlength: 300, onInput: (e) => (m.description = e.target.value) })),
+      h('div', { class: 'grid g2' }, t('Category (filter)', 'category', { maxlength: 40, placeholder: 'Healthcare' }), field('Tags', tags)),
+      h('div', { class: 'field' }, h('label', {}, 'Three highlights shown on the card'), h('div', { class: 'col', style: { gap: '6px' } }, perks), h('div', { class: 'hint' }, 'Icon names come from Google Material Icons (fonts.google.com/icons), for example event_available, shopping_cart, support_agent.')),
+      h('div', { class: 'row', style: { gap: '10px', marginTop: '6px' } }, edit, h('span', { class: 'muted small' }, `${m.graph.nodes.length} block(s). Keywords that start it: ${m.trigger_value || '—'}`))),
+      actions: [{ label: 'Cancel' }, { label: 'Save template', primary: true, onClick: async () => { const ok = await save(f, { ...m, perks: m.perks.filter((p) => p.label) }); return ok ? undefined : false; } }] });
+  }
+
+  const row = (f) => h('tr', {}, h('td', {}, h('b', {}, f.title), h('div', { class: 'muted small' }, f.tagline || f.description)), h('td', {}, f.category), h('td', {}, String(f.graph?.nodes?.length || 0)),
+    h('td', {}, toggle(f.active, async (v) => { await put(`/api/admin/example-flows/${f.id}`, { ...f, active: v }); f.active = v; toast(v ? 'Visible to customers' : 'Hidden', 'ok'); })),
+    h('td', { class: 'right nowrap' }, btn('Demo', { size: 'sm', icon: 'play', onClick: () => openDemo({ title: f.title, graph: f.graph }) }), btn('Edit', { size: 'sm', icon: 'edit', onClick: () => editor(f) }),
+      btn('', { size: 'sm', icon: 'trash', kind: 'icon danger', aria: `Delete ${f.title}`, onClick: async () => { if (await confirmDialog({ title: 'Delete template', message: `Delete “${f.title}”? Copies customers already made are not affected.`, confirmLabel: 'Delete', danger: true })) { await del(`/api/admin/example-flows/${f.id}`); toast('Template deleted', 'ok'); await load(); } } })));
+  const table = (list) => h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Template', 'Category', 'Blocks', 'Visible', ''].map((x) => h('th', {}, x)))), h('tbody', {}, list.map(row)));
+
+  function draw() {
+    const cats = ['All', ...[...new Set(flows.map((f) => f.category))].sort()];
+    const list = flows.filter((f) => (cat === 'All' || f.category === cat) && (!q || `${f.title} ${f.description}`.toLowerCase().includes(q.toLowerCase())));
+    const search = input({ type: 'search', value: q, placeholder: 'Search templates', 'aria-label': 'Search templates', style: { maxWidth: '320px' }, onInput: () => { q = search.value; clearTimeout(search._t); search._t = setTimeout(() => { draw(); document.querySelector('input[aria-label="Search templates"]')?.focus(); }, 250); } });
+    mount(box, pageHead({ title: 'Automation Flow Templates', subtitle: 'The ready-made flows customers see under Automation → Templates. Edit the blocks in the flow builder, change the card, hide or delete templates, or add new ones.', actions: [btn('Add template', { kind: 'primary', icon: 'plus', onClick: () => editor(null) })] }),
+      notice('info', 'Customers get their own editable copy when they press “Use this Template”. Changes here do not alter copies they already made.'), h('div', { class: 'mb' }),
+      h('div', { class: 'row wrap mb' }, search, h('select', { class: 'input', style: { maxWidth: '220px' }, 'aria-label': 'Category', onChange: (e) => { cat = e.target.value; draw(); } }, cats.map((c) => h('option', { value: c, selected: c === cat }, c)))),
+      list.length ? h('div', { class: 'card' }, h('div', { class: 'table-wrap' }, table(list))) : h('div', { class: 'card' }, empty({ title: 'No templates match' })));
+    void badge; void mi;
   }
   await load();
 }

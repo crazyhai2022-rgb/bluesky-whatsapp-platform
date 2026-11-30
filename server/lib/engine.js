@@ -9,6 +9,9 @@ import { getWa, getPS, projectPlan, usage } from './core.js';
 import * as wa from './wa.js';
 import { aiReply, AI_DEFAULTS } from './ai.js';
 import { decrypt } from './crypto.js';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { execute, cleanGraph, fmt } from './flowgraph.js';
 
 const WAIT_SCALE = Number(process.env.WAIT_SCALE ?? 1);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -81,6 +84,8 @@ export async function processQueue(limit = 40) {
           if (!tpl) throw new Error(`Template "${m.template_name}" no longer exists`);
           if (tpl.status !== 'APPROVED') throw new Error(`Template "${tpl.name}" is ${tpl.status}, only APPROVED templates can be sent`);
           res = await wa.sendTemplate(cfg, m.phone, tpl, p.vars || []);
+        } else if (m.type === 'interactive') {
+          res = await wa.sendInteractive(cfg, m.phone, m.body, parseJson(m.payload, {}));
         } else if (m.type === 'text') {
           res = await wa.sendText(cfg, m.phone, m.body);
         } else {
@@ -198,7 +203,7 @@ export function upsertContact(projectId, phone, name, source = 'whatsapp', opts 
   return { contact: c, created };
 }
 
-export async function handleInbound({ projectId, phone, name, text, type = 'text', mediaUrl = null, waId = null }) {
+export async function handleInbound({ projectId, phone, name, text, type = 'text', mediaUrl = null, waId = null, replyId = null }) {
   phone = normalizePhone(phone, '');
   if (!validPhone(phone)) return null;
   if (waId && q.get('SELECT 1 FROM messages WHERE wa_message_id=?', waId)) return null; // Meta retries webhooks
@@ -223,7 +228,7 @@ export async function handleInbound({ projectId, phone, name, text, type = 'text
     queueOut(projectId, fresh, { body: 'You are subscribed again. Thank you!', source: 'bot' });
     return fresh;
   }
-  if (!fresh.bot_paused) await runAutomation(projectId, fresh, text || '', created).catch((e) => console.error('[automation]', e.message));
+  if (!fresh.bot_paused) await runAutomation(projectId, fresh, text || '', created, { replyId, mediaUrl, type }).catch((e) => console.error('[automation]', e.message));
   return fresh;
 }
 
@@ -247,14 +252,20 @@ function inBusinessHours(auto) {
   return cur >= (h.start || '00:00') && cur <= (h.end || '23:59');
 }
 
-export async function runAutomation(projectId, contact, text, isNewContact) {
-  // 1. flows
+export async function runAutomation(projectId, contact, text, isNewContact, extra = {}) {
+  // 1. flows. A keyword (or a new contact) starts a flow; otherwise a flow that is waiting for this customer's answer continues.
   const flows = q.all('SELECT * FROM flows WHERE project_id=? AND active=1 ORDER BY id', projectId);
-  const flow = flows.find((f) =>
-    (f.trigger_type === 'new_contact' && isNewContact) ||
-    (f.trigger_type === 'keyword' && matchRule({ keywords: f.trigger_value, match_type: 'contains' }, text)) ||
-    f.trigger_type === 'any_message');
-  if (flow) { await runFlow(projectId, contact, flow); return 'flow'; }
+  const session = q.get('SELECT * FROM flow_sessions WHERE contact_id=?', contact.id);
+  const live = session && Date.now() - new Date(session.updated_at).getTime() < 24 * 3600e3 && flows.find((f) => f.id === session.flow_id && f.graph);
+  const starts = (f) => (f.trigger_type === 'new_contact' && isNewContact) || (f.trigger_type === 'keyword' && matchRule({ keywords: f.trigger_value, match_type: 'contains' }, text));
+  let flow = flows.find(starts);
+  if (!flow && live) {
+    const r = await continueGraphFlow(projectId, contact, live, session, { text, ...extra });
+    if (r !== 'unhandled') return 'flow';
+  }
+  if (session && !live) q.run('DELETE FROM flow_sessions WHERE contact_id=?', contact.id);
+  flow ||= flows.find((f) => f.trigger_type === 'any_message');
+  if (flow) { if (flow.graph) await startGraphFlow(projectId, contact, flow); else await runFlow(projectId, contact, flow); return 'flow'; }
   // 2. chatbot rules
   const rules = q.all('SELECT * FROM chatbot_rules WHERE project_id=? AND active=1 ORDER BY priority DESC, id', projectId);
   const rule = rules.find((r) => matchRule(r, text));
@@ -355,3 +366,82 @@ export async function runFlow(projectId, contact, flow, { dryRun = false } = {})
 }
 
 export { rand };
+
+
+/* ------------------------------------------------------------------ flow builder (graph flows) */
+async function safeHttp({ method, url, headers, body }) {
+  const u = new URL(url);
+  if (!/^https?:$/.test(u.protocol)) throw new Error('bad protocol');
+  const addrs = net.isIP(u.hostname) ? [{ address: u.hostname }] : await dns.lookup(u.hostname, { all: true });
+  const priv = (a) => /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc|fd|fe80)/i.test(a) || a === '::';
+  if (!addrs.length || addrs.some((a) => priv(a.address))) throw new Error('blocked address');
+  const h = Object.fromEntries(String(headers || '').split('\n').map((l) => l.split(/:(.*)/s).map((x) => x?.trim())).filter((p) => p[0] && p[1]));
+  const res = await fetch(url, { method, headers: { ...(method === 'POST' && body ? { 'Content-Type': 'application/json' } : {}), ...h }, body: method === 'POST' && body ? body : undefined, redirect: 'error', signal: AbortSignal.timeout(8000) });
+  const txt = (await res.text()).slice(0, 200000);
+  let data; try { data = JSON.parse(txt); } catch { data = { text: txt }; }
+  return { ok: res.ok, data };
+}
+
+export function flowEnv(projectId, contact) {
+  const prof = getPS(projectId, 'business_profile', {});
+  const proj = q.get('SELECT name FROM projects WHERE id=?', projectId);
+  const attrs = parseJson(contact?.attrs, {});
+  const name = contact?.name || '';
+  const settings = q.all(`SELECT key,value FROM settings WHERE key IN ('support_phone','website_url')`).reduce((a, r) => ({ ...a, [r.key]: parseJson(r.value, r.value) }), {});
+  return { vars: { ...attrs, name: name || 'there', first_name: name.split(' ')[0] || 'there', phone: contact?.phone || '', city: contact?.city || '', email: contact?.email || '', business_name: prof.company || proj?.name || 'our team', support_phone: settings.support_phone || '', website: prof.website || settings.website_url || '' } };
+}
+
+async function applyGraphResult(projectId, contact, flow, res, { depth = 0 } = {}) {
+  for (const o of res.out) {
+    if (o.kind === 'delay') { await sleep(Math.min(o.seconds, 30) * 1000 * WAIT_SCALE); continue; }
+    if (o.kind === 'text') queueOut(projectId, contact, { body: o.text, source: 'flow' });
+    else if (o.kind === 'buttons') queueOut(projectId, contact, { type: 'interactive', body: o.text, payload: { subtype: 'buttons', buttons: o.buttons, media: o.media }, source: 'flow' });
+    else if (o.kind === 'list') queueOut(projectId, contact, { type: 'interactive', body: o.text, payload: { subtype: 'list', button: o.button, sections: o.sections }, source: 'flow' });
+    else if (o.kind === 'media') queueOut(projectId, contact, { type: o.media_type, media_url: o.url, body: o.caption, source: 'flow' });
+    else if (o.kind === 'template') {
+      const tpl = q.get('SELECT * FROM templates WHERE id=? AND project_id=?', o.template_id, projectId);
+      if (tpl) queueOut(projectId, contact, { type: 'template', template_name: tpl.name, body: wa.fillTemplate(tpl.body, o.variables), payload: { vars: o.variables }, source: 'flow' });
+    }
+  }
+  for (const e of res.effects) {
+    if (e.type === 'add_tag' && e.tag) {
+      const tags = parseJson(q.get('SELECT tags FROM contacts WHERE id=?', contact.id)?.tags, []);
+      if (!tags.includes(e.tag)) q.run('UPDATE contacts SET tags=? WHERE id=?', JSON.stringify([...tags, e.tag]), contact.id);
+    } else if (e.type === 'pause_bot') q.run('UPDATE contacts SET bot_paused=1 WHERE id=?', contact.id);
+    else if (e.type === 'assign') q.run('UPDATE contacts SET assigned_to=? WHERE id=?', e.user_id || null, contact.id);
+    else if (e.type === 'set_attr') {
+      if (['name', 'email', 'city'].includes(e.attr)) q.run(`UPDATE contacts SET ${e.attr}=? WHERE id=?`, e.value, contact.id);
+      const attrs = parseJson(q.get('SELECT attrs FROM contacts WHERE id=?', contact.id)?.attrs, {});
+      attrs[e.attr] = e.value;
+      q.run('UPDATE contacts SET attrs=? WHERE id=?', JSON.stringify(attrs), contact.id);
+    }
+  }
+  if (res.done) q.run('DELETE FROM flow_sessions WHERE contact_id=?', contact.id);
+  else q.run('INSERT INTO flow_sessions(contact_id,project_id,flow_id,state,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(contact_id) DO UPDATE SET flow_id=excluded.flow_id, state=excluded.state, updated_at=excluded.updated_at', contact.id, projectId, flow.id, JSON.stringify(res.state), now());
+  const link = res.effects.find((e) => e.type === 'connect_flow' && e.flow_id);
+  if (link && depth < 3) {
+    const f2 = q.get('SELECT * FROM flows WHERE id=? AND project_id=? AND active=1', link.flow_id, projectId);
+    if (f2?.graph) await startGraphFlow(projectId, q.get('SELECT * FROM contacts WHERE id=?', contact.id), f2, { depth: depth + 1 });
+    else if (f2) await runFlow(projectId, contact, f2);
+  }
+}
+
+export async function startGraphFlow(projectId, contact, flow, { depth = 0 } = {}) {
+  const graph = cleanGraph(parseJson(flow.graph, null), { strict: false });
+  q.run('UPDATE flows SET runs=runs+1 WHERE id=?', flow.id);
+  const fresh = q.get('SELECT * FROM contacts WHERE id=?', contact.id) || contact;
+  const env = { ...flowEnv(projectId, fresh), http: safeHttp };
+  const res = await execute(graph, { vars: {}, awaiting: null }, null, env);
+  await applyGraphResult(projectId, fresh, flow, res, { depth });
+  return res;
+}
+
+export async function continueGraphFlow(projectId, contact, flow, session, input) {
+  const graph = cleanGraph(parseJson(flow.graph, null), { strict: false });
+  const fresh = q.get('SELECT * FROM contacts WHERE id=?', contact.id) || contact;
+  const env = { ...flowEnv(projectId, fresh), http: safeHttp };
+  const res = await execute(graph, parseJson(session.state, {}), input, env);
+  if (res.unhandled) { q.run('DELETE FROM flow_sessions WHERE contact_id=?', contact.id); return 'unhandled'; }
+  await applyGraphResult(projectId, fresh, flow, res);
+  return 'ok';
+}

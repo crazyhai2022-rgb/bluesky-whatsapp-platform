@@ -962,3 +962,65 @@ test('template header media is sent to Meta as a full https:// link (not /upload
     assert.equal(buildComponents({ header_type: 'IMAGE', header_media_url: 'https://x.io/a.jpg' }, [])[0].parameters[0].image.link, 'https://x.io/a.jpg');
   } finally { process.env.PUBLIC_URL = 'http://localhost:0'; }
 });
+
+test('Flow Builder: gallery of 72 flows, graph engine (buttons, list, questions, tags, hand-over), live run, demo, API hardening', async () => {
+  const { GALLERY, buildFlow } = await import('../server/lib/flow-gallery.js');
+  const { execute, cleanGraph } = await import('../server/lib/flowgraph.js');
+  assert.equal(GALLERY.length, 72);
+  for (const s of GALLERY) assert.ok(buildFlow(s).nodes.length >= 6, s.title);
+  const P = { token: tok.demo, project: demoPid };
+  const ex = (await api('GET', '/api/flows/examples', P)).body.examples;
+  assert.ok(ex.length >= 76 && ex.every((e) => e.graph?.nodes?.length), 'every automation opens in the builder');
+  const doc = ex.find((e) => e.title === 'Doctor Appointment');
+  assert.equal(doc.category, 'Healthcare'); assert.equal(doc.perks.length, 3);
+
+  // pure interpreter: start → pick a button → answer 3 questions (date is validated) → tag + confirmation
+  const g = cleanGraph(doc.graph);
+  const env = { vars: { business_name: 'Acme Clinic' }, simulate: true };
+  let r = await execute(g, { vars: {} }, null, env);
+  assert.equal(r.out[0].kind, 'buttons'); assert.match(r.out[0].text, /Acme Clinic/);
+  const first = r.out[0].buttons[0];
+  r = await execute(g, r.state, { text: first.title, replyId: first.id }, env);   // option info
+  r = await execute(g, r.state, { text: 'Continue', replyId: 'b1' }, env);        // → first question
+  assert.equal(r.state.awaiting.kind, 'question');
+  r = await execute(g, r.state, { text: 'Asha' }, env);                           // name
+  r = await execute(g, r.state, { text: 'banana' }, env);                         // not a date → asked again
+  assert.match(r.out[0].text, /date/i); assert.equal(r.state.awaiting.kind, 'question');
+  r = await execute(g, r.state, { text: '5 Dec' }, env);
+  r = await execute(g, r.state, { text: '4 PM' }, env);
+  assert.match(r.out.at(-1).text, /Asha/); assert.match(r.out.at(-1).text, /5 Dec/);
+  assert.ok(r.effects.some((e) => e.type === 'add_tag'));
+  // unrelated text while waiting for a button is not swallowed forever
+  let u = await execute(g, { vars: {} }, null, env);
+  for (let i = 0; i < 3; i++) u = await execute(g, u.state, { text: 'what is the weather' }, env);
+  assert.ok(u.unhandled, 'falls back to normal automation after 3 misses');
+
+  // rating list branches; hand-over pauses the bot
+  const fb = cleanGraph(ex.find((e) => e.title === 'User Satisfaction Bot').graph);
+  let k = await execute(fb, { vars: {} }, null, env); assert.equal(k.out[0].kind, 'list');
+  k = await execute(fb, k.state, { text: 'Poor', replyId: 'r4' }, env); assert.equal(k.state.awaiting.kind, 'question');
+  // validation: too many buttons / bad port edges are rejected or dropped
+  assert.throws(() => cleanGraph({ nodes: [{ id: 'a', type: 'text', text: 'x', buttons: [] }, { id: 'a', type: 'text', text: 'y' }] }), /repeated/i);
+  assert.equal(cleanGraph({ nodes: [{ id: 'a', type: 'text', text: 'hi', buttons: [{ id: 'b', title: 'x' }, { id: 'c', title: 'y' }, { id: 'd', title: 'z' }, { id: 'e', title: 'w' }] }], edges: [] }).nodes[0].buttons.length, 3);
+
+  // saved flow: builder test endpoint works without sending; a real inbound message runs it for a real contact
+  const sim = await api('POST', '/api/flows/simulate', { ...P, body: { graph: doc.graph } });
+  assert.equal(sim.status, 200); assert.equal(sim.body.out[0].kind, 'buttons');
+  const mk = await api('POST', '/api/flows', { ...P, body: { name: 'Clinic bot', trigger_type: 'keyword', trigger_value: 'zzclinic', graph: doc.graph } });
+  assert.equal(mk.status, 200);
+  const saved = (await api('GET', '/api/flows', P)).body.flows.find((f) => f.id === mk.body.id);
+  assert.equal(saved.legacy, false);
+  const { handleInbound, upsertContact } = await import('../server/lib/engine.js');
+  const ph = '919000011122';
+  upsertContact(demoPid, ph, 'Ravi', 'whatsapp', { quiet: true }); // not a brand-new contact, so the project's own welcome flow stays out of the way
+  await handleInbound({ projectId: demoPid, phone: ph, name: 'Ravi', text: 'zzclinic' });
+  const sent = () => api('GET', '/api/inbox/conversations', P).then((x) => x.body.conversations.find((c) => c.phone === ph));
+  const c1 = await sent(); assert.ok(c1);
+  const conv = (await api('GET', `/api/inbox/conversations/${c1.id}`, P)).body.messages;
+  const menu = conv.filter((m) => m.direction === 'out').at(-1);
+  assert.equal(menu.type, 'interactive'); assert.ok(JSON.parse(menu.payload).buttons.length === 3);
+  await handleInbound({ projectId: demoPid, phone: ph, name: 'Ravi', text: JSON.parse(menu.payload).buttons[0].title, replyId: 'b1' });
+  const after = (await api('GET', `/api/inbox/conversations/${c1.id}`, P)).body.messages.filter((m) => m.direction === 'out');
+  assert.equal(after.length, 2, 'the chosen option sent the next message');
+  await api('DELETE', `/api/flows/${mk.body.id}`, P);
+});
