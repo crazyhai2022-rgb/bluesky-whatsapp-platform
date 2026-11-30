@@ -237,6 +237,7 @@ export default async function render({ el, onCleanup }) {
   async function refreshAll(manual) {
     if (st.refreshing) return; st.refreshing = true;
     try {
+      if (st.active && !st.demo) { const r = await get(`/api/inbox/conversations/${st.active}`); const a = st.data?.messages, b = r.messages; if (manual || !a || a.length !== b.length || b.some((x, i) => x.status !== a[i]?.status)) { st.data = r; if (manual || !document.activeElement?.matches?.('textarea,input')) drawChat(); } }
       await loadList();
       if (manual) toast('Refreshed', 'ok');
     } catch (e) { if (manual) toast(e.message || 'Could not refresh', 'err'); }
