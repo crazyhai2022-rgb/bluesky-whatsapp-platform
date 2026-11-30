@@ -3,12 +3,13 @@ import { openCheckout, downloadInvoice } from './checkout.js';
 import { S, can, hooks } from '../state.js';
 import { h, mount, icon, btn, input, select, field, check, pageHead, toast, openModal, confirmDialog, loading, statusBadge, badge, notice, tabs, fmtDate, num, money, cap, empty } from '../ui.js';
 
-let tab = 'plans', cycle = 'yearly';
+let tab = 'plans', cycle = 'monthly';
 const CYCLE_LABEL = { monthly: 'month', quarterly: 'quarter', yearly: 'year' };
 const LIMITS = [['contacts', 'Contacts'], ['messages', 'Messages / month'], ['templates', 'Templates'], ['team_members', 'Team members'], ['projects', 'Projects']];
 const loadScript = (src) => new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = h('script', { src, onLoad: res, onError: () => rej(new Error('Could not load the payment window. Check your connection or ad blocker.')) }); document.body.append(s); });
 
 export default async function render({ el, query }) {
+  cycle = 'monthly'; // every visit starts on the Monthly price
   mount(el, loading());
   // return from a hosted payment page (Stripe / Cashfree redirect back here)
   const returned = query.stripe_payment || query.cf_payment;
