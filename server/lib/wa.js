@@ -45,10 +45,26 @@ export async function verifyConnection(cfg) {
   return { display_phone: phone.display_phone_number, verified_name: phone.verified_name, quality_rating: phone.quality_rating };
 }
 
+// Meta downloads header pictures/videos itself and gives up quickly ("server hosting media content did not respond back in time").
+// So we open the link once first (warms the host's cache), and if Meta still times out we try again a couple of times.
+const mediaLinks = (o, out = []) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'link' && typeof v === 'string') out.push(v); else mediaLinks(v, out); } return out; };
+const TIMEOUT_ERR = /did not respond back in time|media upload error|131053|timed? ?out/i;
 export async function sendRaw(cfg, to, payload) {
   if (isMock(cfg)) return { id: 'wamid.MOCK' + rand(10), mock: true };
-  const r = await graph(cfg, 'POST', `${cfg.phone_number_id}/messages`, { body: { messaging_product: 'whatsapp', to, ...payload } });
-  return { id: r.messages?.[0]?.id };
+  const links = mediaLinks(payload);
+  await Promise.all(links.map(async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); await r.arrayBuffer(); } catch { /* Meta will report it */ } }));
+  let lastErr;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await graph(cfg, 'POST', `${cfg.phone_number_id}/messages`, { body: { messaging_product: 'whatsapp', to, ...payload } });
+      return { id: r.messages?.[0]?.id };
+    } catch (e) {
+      lastErr = e;
+      if (!links.length || !TIMEOUT_ERR.test(String(e.message))) break;
+      await new Promise((ok) => setTimeout(ok, 2500));
+    }
+  }
+  throw lastErr;
 }
 export const sendText = (cfg, to, body) => sendRaw(cfg, to, { type: 'text', text: { body, preview_url: true } });
 // Meta fetches media itself, so the link must be a full https:// address (uploads are stored as /uploads/…)

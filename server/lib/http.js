@@ -105,7 +105,7 @@ export function createApp({ publicDir, uploadsDir, htmlTransform }) {
         const ext = path.extname(file).toLowerCase();
         // Never render uploaded SVG/HTML inline from our origin
         const dangerous = ['.svg', '.html', '.htm', '.js'].includes(ext);
-        return serveFile(res, file, dangerous ? { 'Content-Disposition': 'attachment', 'Content-Type': 'application/octet-stream' } : {});
+        return serveFile(res, file, dangerous ? { 'Content-Disposition': 'attachment', 'Content-Type': 'application/octet-stream' } : { 'Cache-Control': 'public, max-age=31536000, immutable' }); // random file names: safe to cache for a year, so the CDN serves it fast when Meta downloads it
       }
 
       let file = safeJoin(publicDir, pathname === '/' ? 'index.html' : pathname.slice(1));
