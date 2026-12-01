@@ -15,7 +15,7 @@ export default function (app) {
   /* top-bar status chips (API status, unread conversations, quality) */
   app.get('/api/status', inProject, (ctx) => {
     const wa = getWa(ctx.project.id);
-    return { api: wa?.status || 'not_configured', quality: wa?.quality_rating || null, display_phone: wa?.display_phone || null, unread: ctx.perms.includes('inbox.view') ? q.val('SELECT COUNT(*) FROM contacts WHERE project_id=? AND unread>0', ctx.project.id) : 0, test_mode: wa ? (wa.access_token || '').startsWith('MOCK') : false };
+    return { waba_id: wa?.business_account_id || '', api: wa?.status || 'not_configured', quality: wa?.quality_rating || null, display_phone: wa?.display_phone || null, unread: ctx.perms.includes('inbox.view') ? q.val('SELECT COUNT(*) FROM contacts WHERE project_id=? AND unread>0', ctx.project.id) : 0, test_mode: wa ? (wa.access_token || '').startsWith('MOCK') : false };
   });
 
   /* ================= dashboard ================= */
