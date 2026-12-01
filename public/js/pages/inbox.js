@@ -10,9 +10,11 @@ function errView(text, showBtn = true) {
   // the raw Meta text is hard to read: say it in plain words (the original stays in the tooltip)
   if (/131037|display name|eligibility/i.test(text)) {
     const waba = S.status?.waba_id, pay = waba ? `https://business.facebook.com/billing_hub/accounts/details/?asset_id=${encodeURIComponent(waba)}&account_type=whatsapp-business-account` : META_BILLING;
-    return h('div', { class: 'small', title: String(text), style: { color: 'var(--bad)' } }, 'Not sent: Meta is blocking this WhatsApp number until the account is ready.',
-      showBtn ? h('div', {}, h('div', { class: 'muted', style: { margin: '4px 0 6px' } }, 'Most often this is the payment method. It must be added to the WhatsApp (Messaging) account, not the Ad account. Also check that the display name is approved.'),
-        h('div', { class: 'row wrap', style: { gap: '6px' } }, h('a', { class: 'btn sm primary', href: pay, target: '_blank', rel: 'noopener noreferrer' }, 'Add payment method on Meta →'), h('a', { class: 'btn sm', href: META_NAME, target: '_blank', rel: 'noopener noreferrer' }, 'Check display name →'))) : null);
+    const name = /display name/i.test(text), money = /payment|eligib|currency/i.test(text) && !name;
+    const why = name ? 'Meta has not approved the display name of this WhatsApp number yet.' : money ? 'Meta needs a payment method on the WhatsApp (Messaging) account.' : 'Meta is blocking this WhatsApp number until the account is ready.';
+    return h('div', { class: 'small', title: String(text), style: { color: 'var(--bad)' } }, `Not sent: ${why}`,
+      showBtn ? h('div', {}, h('div', { class: 'muted', style: { margin: '4px 0 6px' } }, name ? 'Open the number in WhatsApp Manager → Profile → Display name and check its status. Once it shows Approved, messages go out. Then resend the failed ones.' : 'Add it on the Messaging accounts tab (not Ad accounts). Then resend the failed messages.'),
+        h('div', { class: 'row wrap', style: { gap: '6px' } }, name ? h('a', { class: 'btn sm primary', href: META_NAME, target: '_blank', rel: 'noopener noreferrer' }, 'Check display name →') : h('a', { class: 'btn sm primary', href: pay, target: '_blank', rel: 'noopener noreferrer' }, 'Add payment method on Meta →'), name ? null : h('a', { class: 'btn sm', href: META_NAME, target: '_blank', rel: 'noopener noreferrer' }, 'Check display name →'))) : null);
   }
   return errViewRaw(text);
 }

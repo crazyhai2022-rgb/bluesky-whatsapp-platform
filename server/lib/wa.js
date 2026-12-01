@@ -48,11 +48,12 @@ export async function verifyConnection(cfg) {
 // Meta downloads header pictures/videos itself and gives up quickly ("server hosting media content did not respond back in time").
 // So we open the link once first (warms the host's cache), and if Meta still times out we try again a couple of times.
 const mediaLinks = (o, out = []) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'link' && typeof v === 'string') out.push(v); else mediaLinks(v, out); } return out; };
+const warmed = new Map(); // links we already opened in the last 10 minutes: no need to open them again before every send
 const TIMEOUT_ERR = /did not respond back in time|media upload error|131053|timed? ?out/i;
 export async function sendRaw(cfg, to, payload) {
   if (isMock(cfg)) return { id: 'wamid.MOCK' + rand(10), mock: true };
-  const links = mediaLinks(payload);
-  await Promise.all(links.map(async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); await r.arrayBuffer(); } catch { /* Meta will report it */ } }));
+  const links = mediaLinks(payload), cold = links.filter((u) => !(warmed.get(u) > Date.now() - 600000));
+  await Promise.all(cold.map(async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); await r.arrayBuffer(); if (r.ok) warmed.set(u, Date.now()); } catch { /* Meta will report it */ } }));
   let lastErr;
   for (let i = 0; i < 3; i++) {
     try {
