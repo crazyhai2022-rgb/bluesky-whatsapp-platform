@@ -20,6 +20,7 @@ function statusPanel(w) {
   return h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Connection status'), statusBadge(w.status)),
     h('div', { class: 'card-b' }, h('dl', { class: 'kv' }, h('dt', {}, 'Mode'), h('dd', {}, w.mode === 'tech_partner' ? 'Meta Tech Partner' : 'Direct Cloud API'), h('dt', {}, 'Number'), h('dd', {}, w.display_phone || '—'), h('dt', {}, 'Business name'), h('dd', {}, w.verified_name || '—'), h('dt', {}, 'Quality'), h('dd', {}, w.quality_rating ? badge(w.quality_rating, w.quality_rating === 'GREEN' ? 'ok' : 'warn') : '—'),
       h('dt', {}, 'Webhook'), h('dd', {}, w.webhook_verified_at ? badge(`Verified ${fmtDateTime(w.webhook_verified_at)}`, 'ok') : badge('Not verified yet', 'warn')), h('dt', {}, 'Last check'), h('dd', {}, fmtDateTime(w.last_checked_at))),
+      w.business_account_id ? h('div', { class: 'mt' }, h('a', { class: 'btn', href: `https://business.facebook.com/latest/whatsapp_manager/phone_numbers/?asset_id=${encodeURIComponent(w.business_account_id)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Change display name on Meta →'), h('div', { class: 'small muted', style: { marginTop: '6px' } }, 'Opens WhatsApp Manager → Phone numbers. Click your number → Profile → Display name.')) : null,
       w.status_message && w.status !== 'connected' ? h('div', { class: `notice ${kind === 'bad' ? 'bad' : 'info'} mt` }, icon('info'), w.status_message) : null));
 }
 

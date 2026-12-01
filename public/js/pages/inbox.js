@@ -5,11 +5,13 @@ import { h, mount, clear, icon, btn, input, textarea, select, field, pageHead, t
 const dayKey = (d) => new Date(d).toDateString();
 // Meta errors can carry a link and need action in Meta (e.g. add a payment method): make the link clickable and add a clear button.
 const META_BILLING = 'https://business.facebook.com/billing_hub/payment_methods';
+const META_NAME = 'https://business.facebook.com/latest/whatsapp_manager/phone_numbers/';
 function errView(text) {
   const parts = String(text).split(/(https:\/\/[^\s]+)/g), url = String(text).match(/https:\/\/(?:business|www)\.facebook\.com\/[^\s]+/)?.[0];
   const billing = /payment|billing|eligib|currency/i.test(text);
   return h('div', { class: 'small', style: { color: 'var(--bad)', overflowWrap: 'anywhere' } }, parts.map((x) => (/^https:\/\//.test(x) ? h('a', { href: x, target: '_blank', rel: 'noopener noreferrer', style: { color: 'inherit', textDecoration: 'underline' } }, 'open on Meta') : x)),
-    billing ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: url || META_BILLING, target: '_blank', rel: 'noopener noreferrer' }, 'Add payment method on Meta →')) : null);
+    billing ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: url || META_BILLING, target: '_blank', rel: 'noopener noreferrer' }, 'Add payment method on Meta →')) : null,
+    /131037|display name/i.test(text) ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: META_NAME, target: '_blank', rel: 'noopener noreferrer' }, 'Fix display name on Meta →')) : null);
 }
 // Tap-to-reply buttons and list menus sent by a flow, shown the way the customer sees them
 function interactiveView(m) {
