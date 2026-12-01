@@ -6,12 +6,17 @@ const dayKey = (d) => new Date(d).toDateString();
 // Meta errors can carry a link and need action in Meta (e.g. add a payment method): make the link clickable and add a clear button.
 const META_BILLING = 'https://business.facebook.com/billing_hub/payment_methods';
 const META_NAME = 'https://business.facebook.com/latest/whatsapp_manager/phone_numbers/';
-function errView(text) {
+function errView(text, showBtn = true) {
+  // the raw Meta text is hard to read: say it in plain words (the original stays in the tooltip)
+  if (/131037|display name/i.test(text)) return h('div', { class: 'small', title: String(text), style: { color: 'var(--bad)' } }, 'Not sent: Meta has not approved your WhatsApp display name yet.',
+    showBtn ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: META_NAME, target: '_blank', rel: 'noopener noreferrer' }, 'Set display name on Meta →'), h('div', { class: 'muted', style: { marginTop: '4px' } }, 'Once Meta approves it (usually a few hours), messages go out normally. Then resend the failed ones.')) : null);
+  return errViewRaw(text);
+}
+function errViewRaw(text) {
   const parts = String(text).split(/(https:\/\/[^\s]+)/g), url = String(text).match(/https:\/\/(?:business|www)\.facebook\.com\/[^\s]+/)?.[0];
   const billing = /payment|billing|eligib|currency/i.test(text);
   return h('div', { class: 'small', style: { color: 'var(--bad)', overflowWrap: 'anywhere' } }, parts.map((x) => (/^https:\/\//.test(x) ? h('a', { href: x, target: '_blank', rel: 'noopener noreferrer', style: { color: 'inherit', textDecoration: 'underline' } }, 'open on Meta') : x)),
-    billing ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: url || META_BILLING, target: '_blank', rel: 'noopener noreferrer' }, 'Add payment method on Meta →')) : null,
-    /131037|display name/i.test(text) ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: META_NAME, target: '_blank', rel: 'noopener noreferrer' }, 'Fix display name on Meta →')) : null);
+    billing ? h('div', { style: { marginTop: '6px' } }, h('a', { class: 'btn sm primary', href: url || META_BILLING, target: '_blank', rel: 'noopener noreferrer' }, 'Add payment method on Meta →')) : null);
 }
 // Tap-to-reply buttons and list menus sent by a flow, shown the way the customer sees them
 function interactiveView(m) {
@@ -135,6 +140,7 @@ export default async function render({ el, onCleanup }) {
     const body = h('div', { class: 'chat-body', id: 'chat-body', 'data-cid': String(contact.id) });
     let last = null;
     if (st.data.demo) body.append(h('div', { class: 'chat-label' }, 'Example: How conversations turn into sales'));
+    const lastErrId = [...messages].reverse().find((x) => x.error)?.id;
     for (const m of messages) {
       if (!st.data.demo && dayKey(m.created_at) !== last) { last = dayKey(m.created_at); body.append(h('div', { class: 'day-sep' }, fmtDate(m.created_at))); }
       body.append(h('div', { class: `bubble ${m.direction === 'out' ? 'out' : ''} ${['bot', 'flow', 'ai'].includes(m.source) ? 'bot' : ''} ${m.status === 'failed' ? 'failed' : ''}` },
@@ -145,7 +151,7 @@ export default async function render({ el, onCleanup }) {
         m.template_name ? h('div', { class: 'small muted' }, `Template: ${m.template_name}`) : null, m.body,
         m.type === 'template' ? tplFoot(m) : null,
         m.type === 'interactive' ? interactiveView(m) : null,
-        h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? errView(m.error) : null));
+        h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? errView(m.error, m.id === lastErrId) : null));
     }
     const demo = !!st.data.demo, closed = !contact.window_open;
     if (demo) { const bs = body.querySelectorAll('.bubble'); messages.forEach((m, i) => { if (m.cta && bs[i]) bs[i].after(h('div', { class: 'wa-cta' }, icon('phone', 'sm'), m.cta)); }); }
