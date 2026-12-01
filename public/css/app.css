@@ -838,3 +838,4 @@ body.co-open { overflow: hidden; }
 .fb-node{cursor:grab}.fb-node.moving{cursor:grabbing;z-index:5}.fb-port{cursor:crosshair}.fb-port::after{content:"";position:absolute;inset:-9px}
 .co-qr .co-qrc { width: 200px; height: 200px; display: block; border-radius: 8px; }
 .ad-h{margin:18px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.ad-tile.ok .n{color:#15803d}.ad-tile.warn .n{color:#b45309}
+.tpl-btns a.tpl-btn-link{text-align:center;padding:7px;border-radius:8px;background:rgba(0,0,0,.05);color:#0a7a6a;font-weight:600;font-size:13px;text-decoration:none;cursor:pointer}.tpl-btns a.tpl-btn-link:hover{background:rgba(10,122,106,.12)}

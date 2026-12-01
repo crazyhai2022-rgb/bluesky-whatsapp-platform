@@ -297,3 +297,5 @@ try { db.exec(`UPDATE gateways SET name='UPI / QR (manual)', methods='["UPI","QR
 db.exec(`CREATE TABLE IF NOT EXISTS site_visits (id INTEGER PRIMARY KEY AUTOINCREMENT, vid TEXT NOT NULL, area TEXT NOT NULL, path TEXT, ref TEXT, day TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS site_visits_day ON site_visits(day, vid);`);
 try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT'); } catch { /* column already exists */ }
+
+try { db.exec('ALTER TABLE campaigns ADD COLUMN header_media_url TEXT'); } catch { /* column already exists */ }

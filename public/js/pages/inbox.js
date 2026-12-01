@@ -33,7 +33,12 @@ function interactiveView(m) {
 }
 const tplView = (m) => { try { return (typeof m.payload === 'string' ? JSON.parse(m.payload) : m.payload)?.view || {}; } catch { return {}; } };
 const tplHead = (m) => { const v = tplView(m); return v.header_type === 'IMAGE' && m.media_url ? h('img', { src: m.media_url, alt: 'Template image', loading: 'lazy' }) : v.header_type === 'VIDEO' && m.media_url ? h('video', { src: m.media_url, controls: true }) : v.header_type === 'DOCUMENT' && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, 'Document attachment') : v.header_type === 'TEXT' && v.header_text ? h('b', { style: { display: 'block' } }, v.header_text) : null; };
-const tplFoot = (m) => { const v = tplView(m); return [v.footer ? h('div', { class: 'small muted' }, v.footer) : null, (v.buttons || []).length ? h('div', { class: 'tpl-btns' }, v.buttons.map((b) => h('span', {}, b.text || b.title || b.label || 'Button'))) : null]; };
+const tplFoot = (m) => {
+  const v = tplView(m); let vars = []; try { vars = (typeof m.payload === 'string' ? JSON.parse(m.payload) : m.payload)?.vars || []; } catch { /* ignore */ }
+  const btnEl = (b) => { const label = b.text || b.title || b.label || 'Button'; const url = b.type === 'URL' && b.url ? String(b.url).replace(/\{\{\s*1\s*\}\}/g, encodeURIComponent(vars[0] ?? '')) : b.type === 'PHONE_NUMBER' && b.phone_number ? `tel:${b.phone_number}` : '';
+    return url && /^(https?:|tel:)/i.test(url) ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', class: 'tpl-btn-link' }, b.type === 'URL' ? '↗ ' : '☎ ', label) : h('span', {}, b.type === 'QUICK_REPLY' ? '↩ ' : '', label); };
+  return [v.footer ? h('div', { class: 'small muted' }, v.footer) : null, (v.buttons || []).length ? h('div', { class: 'tpl-btns' }, v.buttons.map(btnEl)) : null];
+};
 const ck = (cls) => { const e = document.createElement('span'); e.className = `ck ${cls}`; e.innerHTML = '<svg viewBox="0 0 18 11" width="17" height="11" aria-hidden="true"><path d="M1 5.8 4.6 9.4 11.2 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.2 8.2l.9.9L14.8 1.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="ck2"/></svg>'; return e; };
 const tick = (m) => (m.direction !== 'out' ? null : m.status === 'failed' ? h('span', { title: m.error, style: { color: 'var(--bad)' } }, '⚠ failed') : m.status === 'queued' || m.status === 'sending' ? h('span', { class: 'ck wait', title: 'Sending' }, '🕓') : m.status === 'sent' ? ck('sent') : ck(m.status === 'read' ? 'read' : 'dlv'));
 

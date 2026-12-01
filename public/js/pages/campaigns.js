@@ -1,6 +1,6 @@
 import { get, post, del } from '../api.js';
 import { can, navigate, hooks } from '../state.js';
-import { h, mount, icon, btn, input, select, field, pageHead, tutorialParts, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, notice, fmtDateTime, num, check, pills } from '../ui.js';
+import { h, mount, icon, btn, input, select, field, pageHead, tutorialParts, toast, openModal, confirmDialog, empty, loading, statusBadge, badge, notice, fmtDateTime, num, check, pills, mediaField } from '../ui.js';
 import { waPreview } from './templates.js';
 
 const VAR_SOURCES = [['name', 'Contact name'], ['first_name', 'First name'], ['phone', 'Phone number'], ['city', 'City'], ['text', 'Fixed text…']];
@@ -79,8 +79,8 @@ async function details(id, reload) {
 async function create(done, prefill = {}) {
   const [{ templates }, { groups }, cts] = await Promise.all([get('/api/templates?status=APPROVED'), get('/api/groups'), get('/api/contacts?limit=5')]);
   if (!templates.length) return openModal({ title: 'Create a template first', body: h('div', {}, h('p', {}, 'You need an approved WhatsApp message template before creating a campaign. Templates make sure your messages follow WhatsApp\'s guidelines.'), notice('warn', 'Template approval by Meta usually takes 24–48 hours.')), actions: [{ label: 'Maybe later' }, { label: 'Create Template', primary: true, onClick: () => navigate('/templates') }] });
-  const m = { name: '', template_id: prefill.template_id ? +prefill.template_id : templates[0].id, audience: { type: 'all', group_ids: [], tags: [] }, variables: [], texts: [], when: 'now', schedule_at: '' };
-  const name = input({ placeholder: 'e.g. Diwali Sale Announcement', onInput: () => (m.name = name.value) }), tpl = select(templates.map((t) => [t.id, t.name]), m.template_id, { onChange: () => { m.template_id = +tpl.value; m.variables = []; drawVars(); } });
+  const m = { header_media_url: '', name: '', template_id: prefill.template_id ? +prefill.template_id : templates[0].id, audience: { type: 'all', group_ids: [], tags: [] }, variables: [], texts: [], when: 'now', schedule_at: '' };
+  const name = input({ placeholder: 'e.g. Diwali Sale Announcement', onInput: () => (m.name = name.value) }), tpl = select(templates.map((t) => [t.id, t.name]), m.template_id, { onChange: () => { m.template_id = +tpl.value; m.variables = []; m.header_media_url = ''; drawVars(); drawMedia(); } });
   const varsBox = h('div'), prev = h('div'), audBox = h('div'), count = h('div', { class: 'muted small' }), when = h('div');
   const cur = () => templates.find((t) => t.id === m.template_id);
   const drawVars = () => {
@@ -94,7 +94,13 @@ async function create(done, prefill = {}) {
     paintPrev();
   };
   const sample = () => m.variables.map((v) => (v.startsWith('text:') ? v.slice(5) || '…' : { name: 'Priya Sharma', first_name: 'Priya', phone: '919876543210', city: 'Mumbai' }[v]));
-  const paintPrev = () => mount(prev, waPreview(cur(), sample()));
+  const mediaBox = h('div');
+  const drawMedia = () => {
+    const t = cur(), kind = t.header_type;
+    if (!['IMAGE', 'VIDEO', 'DOCUMENT'].includes(kind)) return mount(mediaBox);
+    mount(mediaBox, mediaField({ label: `${kind === 'IMAGE' ? 'Picture' : kind === 'VIDEO' ? 'Video' : 'File'} for this campaign`, value: m.header_media_url || '', purpose: 'media', kind: kind === 'IMAGE' ? 'image' : 'file', accept: kind === 'IMAGE' ? 'image/png,image/jpeg,image/webp' : kind === 'VIDEO' ? 'video/mp4' : 'application/pdf', hint: 'Optional. Leave empty to use the template\'s own picture. Pick a new one to send a different picture only in this campaign.', onChange: (v) => { m.header_media_url = v || ''; paintPrev(); } }));
+  };
+  const paintPrev = () => mount(prev, waPreview(m.header_media_url ? { ...cur(), header_media_url: m.header_media_url } : cur(), sample()));
   const drawAud = () => {
     const sel = new Set(m.audience.group_ids);
     mount(audBox, pills([['all', 'All contacts'], ['group', 'Groups'], ['tags', 'Tags']], m.audience.type, (k) => { m.audience.type = k; drawAud(); }),
@@ -105,14 +111,14 @@ async function create(done, prefill = {}) {
   let tmr; const refreshCount = () => { clearTimeout(tmr); tmr = setTimeout(async () => { try { const r = await post('/api/campaigns/preview-audience', { audience: m.audience }); count.textContent = `${num(r.count)} contact(s) will receive this (unsubscribed and blocked contacts are skipped).`; } catch { /* */ } }, 200); };
   const sched = input({ type: 'datetime-local', onInput: () => (m.schedule_at = sched.value) });
   const drawWhen = () => mount(when, pills([['now', 'Send now'], ['later', 'Schedule']], m.when, (k) => { m.when = k; drawWhen(); }), m.when === 'later' ? h('div', { class: 'mt' }, sched, h('div', { class: 'small muted' }, 'Uses your browser\'s local time.')) : null);
-  drawVars(); drawAud(); drawWhen();
+  drawVars(); drawMedia(); drawAud(); drawWhen();
   void cts;
-  openModal({ title: 'Create campaign', size: 'xl', body: h('div', { class: 'grid split-modal' }, h('div', {}, field('Campaign name', name), field('Template', tpl), varsBox, h('div', { class: 'field mt' }, h('label', {}, 'Audience'), audBox), h('div', { class: 'field' }, h('label', {}, 'When'), when)), h('div', {}, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Preview'), prev,
+  openModal({ title: 'Create campaign', size: 'xl', body: h('div', { class: 'grid split-modal' }, h('div', {}, field('Campaign name', name), field('Template', tpl), mediaBox, varsBox, h('div', { class: 'field mt' }, h('label', {}, 'Audience'), audBox), h('div', { class: 'field' }, h('label', {}, 'When'), when)), h('div', {}, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Preview'), prev,
     prefill.contact_ids ? notice('info', 'Opened from Contacts: choose an audience above (selected contacts are not filtered automatically; tag them first to target them).') : null)),
     actions: [{ label: 'Cancel' }, { label: 'Create campaign', primary: true, onClick: async () => {
       if (!m.name.trim()) { toast('Give the campaign a name', 'err'); return false; }
       let schedule_at; if (m.when === 'later') { if (!m.schedule_at) { toast('Pick a date and time', 'err'); return false; } schedule_at = new Date(m.schedule_at).toISOString(); }
-      const r = await post('/api/campaigns', { name: m.name, template_id: m.template_id, audience: m.audience, variables: m.variables, schedule_at, send_now: m.when === 'now' });
+      const r = await post('/api/campaigns', { name: m.name, template_id: m.template_id, audience: m.audience, variables: m.variables, header_media_url: m.header_media_url || undefined, schedule_at, send_now: m.when === 'now' });
       toast(m.when === 'now' ? `Sending to ${r.audience_size} contact(s)` : `Scheduled for ${r.audience_size} contact(s)`, 'ok'); done();
     } }] });
   void badge;

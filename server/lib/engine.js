@@ -88,7 +88,7 @@ export async function processQueue(limit = 40) {
           const tpl = q.get('SELECT * FROM templates WHERE project_id=? AND name=? ORDER BY id DESC', m.project_id, m.template_name);
           if (!tpl) throw new Error(`Template "${m.template_name}" no longer exists`);
           if (tpl.status !== 'APPROVED') throw new Error(`Template "${tpl.name}" is ${tpl.status}, only APPROVED templates can be sent`);
-          res = await wa.sendTemplate(cfg, m.phone, tpl, p.vars || []);
+          res = await wa.sendTemplate(cfg, m.phone, p.header_url ? { ...tpl, header_media_url: p.header_url } : tpl, p.vars || []);
         } else if (m.type === 'interactive') {
           res = await wa.sendInteractive(cfg, m.phone, m.body, parseJson(m.payload, {}));
         } else if (m.type === 'text') {
@@ -170,7 +170,7 @@ export function startCampaign(campaignId) {
   const contacts = audienceContacts(c.project_id, parseJson(c.audience, {}));
   const variables = parseJson(c.variables, []);
   for (const ct of contacts) {
-    queueOut(c.project_id, ct, { type: 'template', template_name: tpl.name, body: wa.fillTemplate(tpl.body, campaignVars(ct, variables)), payload: { vars: campaignVars(ct, variables) }, source: 'campaign', campaign_id: c.id, sent_by: c.created_by });
+    queueOut(c.project_id, ct, { type: 'template', template_name: tpl.name, body: wa.fillTemplate(tpl.body, campaignVars(ct, variables)), payload: { vars: campaignVars(ct, variables), ...(c.header_media_url ? { header_url: c.header_media_url } : {}) }, media_url: c.header_media_url || undefined, source: 'campaign', campaign_id: c.id, sent_by: c.created_by });
   }
   q.run(`UPDATE campaigns SET status=?, started_at=?, total=?, completed_at=? WHERE id=?`, contacts.length ? 'running' : 'completed', now(), contacts.length, contacts.length ? null : now(), c.id);
   return contacts.length;

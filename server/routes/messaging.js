@@ -180,6 +180,11 @@ export default function (app) {
     const need = wa.countVars(tpl.body);
     const variables = (ctx.body.variables || []).slice(0, need);
     if (variables.length < need || variables.some((v) => !v)) throw badRequest(`Choose a value for each of the ${need} template variable(s)`);
+    let header = ctx.body.header_media_url ? String(ctx.body.header_media_url) : null;
+    if (header) {
+      if (!['IMAGE', 'VIDEO', 'DOCUMENT'].includes(tpl.header_type)) header = null;
+      else if (!header.startsWith('/uploads/') && !isHttpUrl(header)) throw badRequest('Use an uploaded file or a public https link for the picture');
+    }
     let status = 'draft', scheduled = null;
     if (ctx.body.schedule_at) {
       scheduled = new Date(ctx.body.schedule_at);
@@ -187,7 +192,7 @@ export default function (app) {
       if (scheduled.getTime() < Date.now() + 30000) throw badRequest('Schedule time must be in the future');
       status = 'scheduled'; scheduled = scheduled.toISOString();
     }
-    const r = q.run('INSERT INTO campaigns(project_id,name,template_id,audience,variables,status,scheduled_at,total,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)', ctx.project.id, ctx.body.name.trim(), tpl.id, JSON.stringify(audience), JSON.stringify(variables), status, scheduled, n, ctx.user.id, now());
+    const r = q.run('INSERT INTO campaigns(project_id,name,template_id,audience,variables,status,scheduled_at,total,created_by,created_at,header_media_url) VALUES(?,?,?,?,?,?,?,?,?,?,?)', ctx.project.id, ctx.body.name.trim(), tpl.id, JSON.stringify(audience), JSON.stringify(variables), status, scheduled, n, ctx.user.id, now(), header);
     const id = Number(r.lastInsertRowid);
     if (ctx.body.send_now) startCampaign(id);
     return { id, status: q.get('SELECT status FROM campaigns WHERE id=?', id).status, audience_size: n };
