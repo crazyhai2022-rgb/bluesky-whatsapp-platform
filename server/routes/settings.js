@@ -53,6 +53,13 @@ export default function (app) {
     return { whatsapp: waView(pid, ctx.project) };
   });
 
+  /** Disconnect: forget the saved Meta credentials so another number/account can be set up. Chats, contacts and templates stay. */
+  app.post('/api/settings/whatsapp/disconnect', inProject, perm('settings.manage'), (ctx) => {
+    q.run(`UPDATE wa_config SET app_id=NULL, app_secret=NULL, access_token=NULL, business_account_id=NULL, phone_number_id=NULL, verify_token=?, status='not_configured', status_message='Disconnected', display_phone=NULL, verified_name=NULL, quality_rating=NULL, webhook_verified_at=NULL, last_checked_at=NULL, updated_at=? WHERE project_id=?`, 'cox_' + rand(12), now(), ctx.project.id);
+    audit(ctx.user.id, ctx.project.id, 'wa.config.disconnect', {});
+    return { whatsapp: waView(ctx.project.id, ctx.project) };
+  });
+
   /** Last webhook calls from Meta (verification handshakes, messages, statuses): helps debug setup. */
   app.get('/api/settings/whatsapp/events', inProject, perm('settings.manage'), (ctx) => ({
     events: q.all('SELECT kind, ok, summary, created_at FROM webhook_events WHERE project_id=? ORDER BY id DESC LIMIT 10', ctx.project.id),
