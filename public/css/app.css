@@ -839,3 +839,8 @@ body.co-open { overflow: hidden; }
 .co-qr .co-qrc { width: 200px; height: 200px; display: block; border-radius: 8px; }
 .ad-h{margin:18px 0 8px;font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.ad-tile.ok .n{color:#15803d}.ad-tile.warn .n{color:#b45309}
 .tpl-btns a.tpl-btn-link{text-align:center;padding:7px;border-radius:8px;background:rgba(0,0,0,.05);color:#0a7a6a;font-weight:600;font-size:13px;text-decoration:none;cursor:pointer}.tpl-btns a.tpl-btn-link:hover{background:rgba(10,122,106,.12)}
+
+/* compare plans */
+.cmp th, .cmp td { text-align: center; } .cmp th:first-child, .cmp td:first-child { text-align: left; }
+.cmp td svg { color: var(--ok, #16a34a); } .cmp .cmp-cur { background: rgba(11,107,87,.06); }
+.cmp .cmp-sec td { text-align: left; background: var(--bg-soft, #f1f6f4); color: var(--brand, #0b6b57); font-weight: 700; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }

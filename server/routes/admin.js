@@ -94,12 +94,12 @@ export default function (app) {
   });
 
   /* ---------- plans ---------- */
-  const planBody = (b) => {
+  const planBody = (b, curLimits = {}) => {
     required(b, ['name']);
     const num = (v) => { const n = Number(v ?? 0); if (!(n >= 0)) throw badRequest('Prices must be zero or more'); return n; };
     const lim = {};
-    for (const k of ['projects', 'messages', 'contacts', 'team_members', 'templates']) {
-      const v = b.limits?.[k];
+    for (const k of ['projects', 'messages', 'contacts', 'team_members', 'templates', 'campaigns_month', 'bot_replies', 'flows']) {
+      const v = b.limits && k in b.limits ? b.limits[k] : curLimits[k];
       lim[k] = v === '' || v === null || v === undefined ? -1 : Number(v);
       if (Number.isNaN(lim[k])) throw badRequest(`Limit for ${k} must be a number (-1 = unlimited)`);
     }
@@ -119,8 +119,9 @@ export default function (app) {
     return { id: Number(r.lastInsertRowid) };
   });
   app.put('/api/admin/plans/:id', adminOnly, (ctx) => {
-    if (!q.get('SELECT 1 FROM plans WHERE id=?', ctx.params.id)) throw notFound('Plan not found');
-    const p = planBody(ctx.body);
+    const old = q.get('SELECT limits FROM plans WHERE id=?', ctx.params.id);
+    if (!old) throw notFound('Plan not found');
+    const p = planBody(ctx.body, parseJson(old.limits, {}));
     q.run('UPDATE plans SET name=?,tagline=?,price_monthly=?,price_quarterly=?,price_yearly=?,limits=?,features=?,trial_days=?,visible=?,sort_order=? WHERE id=?', p.name, p.tagline, p.price_monthly, p.price_quarterly, p.price_yearly, p.limits, p.features, p.trial_days, p.visible, p.sort_order, ctx.params.id);
     if (ctx.body.is_default) tx(() => { q.run('UPDATE plans SET is_default=0'); q.run('UPDATE plans SET is_default=1 WHERE id=?', ctx.params.id); });
     return { ok: true };

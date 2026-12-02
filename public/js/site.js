@@ -2,6 +2,7 @@
 import { h, mount } from './ui.js';
 import { icon } from './icons.js';
 import { renderMarkup } from './markup.js';
+import { planLines } from './planlines.js';
 
 const root = document.getElementById('root');
 let SITE = null;
@@ -114,7 +115,7 @@ const SECTIONS = {
           p.slug === SITE.site.popular_plan ? h('span', { class: 'badge-pop' }, icon('star'), 'MOST POPULAR') : null, h('h3', {}, p.name),
           h('div', { class: 'price-s' }, `₹${money(price)} `, h('small', {}, SITE.currency || 'INR')), !free ? h('p', { class: 'per' }, 'per month') : null, y ? h('p', { class: 'bill' }, `Billed yearly · ₹${money(p.price_yearly)} ${SITE.currency || 'INR'}`) : null,
           s.note ? h('p', { class: 'per' }, s.note) : null, h('hr'),
-          h('ul', {}, lim(L.contacts, 'Contacts'), lim(L.campaigns_month, 'Campaigns Per Month'), lim(L.bot_replies, 'Bot Replies'), lim(L.flows, 'Bot Flows'), lim(L.team_members, 'Team Collaboration'), (p.features || []).map((f) => h('li', {}, icon('check'), f))),
+          h('ul', {}, planLines(p).map((l) => lim(l.value, l.label)), (p.features || []).map((f) => h('li', {}, icon('check'), f))),
           A('/app#/register', { class: `btn-s ${p.slug === SITE.site.popular_plan ? 'primary' : ''}` }, free ? 'Get Started Free' : `Choose ${p.name}`));
       }));
     };

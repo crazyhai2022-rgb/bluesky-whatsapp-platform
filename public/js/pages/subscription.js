@@ -1,4 +1,5 @@
 import { get, post } from '../api.js';
+import { planLines, PLAN_LIMITS } from '../planlines.js';
 import { openCheckout, downloadInvoice } from './checkout.js';
 import { S, can, hooks } from '../state.js';
 import { h, mount, icon, btn, input, select, field, check, pageHead, toast, openModal, confirmDialog, loading, statusBadge, badge, notice, tabs, fmtDate, num, money, cap, empty } from '../ui.js';
@@ -34,11 +35,11 @@ export default async function render({ el, query }) {
           const monthly = p.price_monthly, save = cycle !== 'monthly' && monthly ? Math.round((1 - pr.subtotal / (monthly * (cycle === 'yearly' ? 12 : 3))) * 100) : 0;
           return h('div', { class: `card plan ${isCur ? 'current' : ''}` }, h('div', { class: 'row' }, h('h2', { class: 'grow' }, p.name), isCur ? badge('Current', 'ok') : null), h('div', { class: 'muted' }, p.tagline),
             h('div', {}, h('span', { class: 'price' }, free ? 'Free' : money(pr.subtotal, ov.currency)), !free ? h('span', { class: 'muted' }, ` / ${CYCLE_LABEL[cycle]}`) : null), !free && ov.tax.enabled ? h('div', { class: 'small muted' }, `+ ${ov.tax.label} ${ov.tax.rate}% = ${money(pr.total, ov.currency)}`) : h('div', { class: 'small muted' }, ' '), save > 0 ? badge(`Save ${save}%`, 'ok') : null,
-            h('ul', {}, LIMITS.map(([k, l]) => h('li', {}, icon('check', 'sm'), p.limits[k] < 0 ? `Unlimited ${l.toLowerCase()}` : `${num(p.limits[k])} ${l.toLowerCase()}`)), p.features.map((f) => h('li', {}, icon('check', 'sm'), f))),
+            h('ul', {}, planLines(p).map((l) => h('li', {}, icon('check', 'sm'), h('b', {}, l.value < 0 ? 'Unlimited' : num(l.value)), ` ${l.label}`)), p.features.map((f) => h('li', {}, icon('check', 'sm'), f))),
             h('div', { style: { marginTop: 'auto' } }, isCur ? btn('Current plan', { disabled: true }) : free ? btn('Activate Free', { disabled: !canPay, onClick: async () => { if (await confirmDialog({ title: `Switch to ${p.name}?`, message: 'Limits of the free plan apply immediately.', confirmLabel: 'Activate' })) { await post('/api/billing/activate-free', { plan_id: p.id }); toast('Plan activated', 'ok'); reload(); } } })
               : h('div', { class: 'col' }, btn(cur.plan && cur.hasSubscription && p.price_monthly > (plan.price_monthly || 0) ? 'Upgrade Now' : 'Choose plan', { kind: 'primary', disabled: !canPay, onClick: () => checkout(p, pr, reload) }),
                 p.trial_days > 0 && !ov.trial_used ? btn(`Start ${p.trial_days}-day free trial`, { size: 'sm', disabled: !canPay, onClick: async () => { await post('/api/billing/activate-free', { plan_id: p.id, trial: true }); toast('Trial started', 'ok'); reload(); } }) : null)));
-        })), !canPay ? notice('info', 'Only the project owner can change the plan.') : null);
+        })), !canPay ? notice('info', 'Only the project owner can change the plan.') : null, compareTable(ov.plans, plan?.id, cur.hasSubscription));
     } else if (tab === 'invoices') {
       mount(body, h('div', { class: 'card' }, inv.invoices.length ? h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Invoice', 'Date', 'Plan', 'Amount', 'Status', ''].map((x) => h('th', {}, x)))), h('tbody', {}, inv.invoices.map((i) => h('tr', {}, h('td', { class: 'mono' }, i.number), h('td', {}, fmtDate(i.created_at)), h('td', {}, `${i.plan_name} (${i.cycle})`), h('td', {}, money(i.total, i.currency)), h('td', {}, statusBadge(i.status)), h('td', { class: 'right nowrap' }, btn('View', { size: 'sm', onClick: () => viewInvoice(i.id) }), btn('Download', { size: 'sm', icon: 'download', onClick: () => downloadInvoice(i) })))))) : empty({ title: 'No invoices yet', text: 'An invoice is created after every successful payment.' })));
     } else if (tab === 'history') {
@@ -81,4 +82,17 @@ export default async function render({ el, query }) {
     if (r.cashfree) { await loadScript('https://sdk.cashfree.com/js/v3/cashfree.js'); const cf = window.Cashfree({ mode: r.cashfree.mode }); await cf.checkout({ paymentSessionId: r.cashfree.payment_session_id, redirectTarget: '_modal' }); return confirm(); }
     if (r.stripe) { location.href = r.stripe.url; }
   }
+}
+
+/** Compare Plans: every limit and feature of every plan side by side. Built from the same plans the Admin edits. */
+function compareTable(plans, curId, hasSub) {
+  const cell = (v) => (v < 0 ? 'Unlimited' : v === undefined || v === null ? '—' : num(v));
+  const feats = [...new Set(plans.flatMap((p) => p.features || []))];
+  const firstWith = (f) => plans.find((p) => (p.features || []).includes(f))?.name;
+  const colCls = (p) => (hasSub && p.id === curId ? 'cmp-cur' : '');
+  const limitRows = PLAN_LIMITS.filter(([k, , always]) => plans.some((p) => p.limits?.[k] !== undefined && (always || p.limits[k] >= 0))).map(([k, l]) => h('tr', {}, h('td', {}, l), plans.map((p) => h('td', { class: colCls(p) }, h('b', {}, cell(p.limits?.[k]))))));
+  const featRows = feats.map((f) => h('tr', {}, h('td', {}, f), plans.map((p) => h('td', { class: colCls(p) }, (p.features || []).includes(f) ? icon('check', 'sm') : h('span', { class: 'small muted' }, `Available in ${firstWith(f)}`)))));
+  return h('div', { class: 'mt' }, h('h2', { style: { margin: '24px 0 12px' } }, 'Compare Plans'), h('div', { class: 'card' }, h('div', { class: 'table-wrap' }, h('table', { class: 't cmp' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Feature'), plans.map((p) => h('th', { class: colCls(p) }, p.name, ' ', h('span', { class: 'muted small' }, p.price_monthly ? `${money(p.price_monthly)}/mo` : 'Free'), hasSub && p.id === curId ? badge('Current', 'ok') : null)))),
+    h('tbody', {}, h('tr', { class: 'cmp-sec' }, h('td', { colspan: plans.length + 1 }, 'Limits')), limitRows, feats.length ? h('tr', { class: 'cmp-sec' }, h('td', { colspan: plans.length + 1 }, 'Features')) : null, featRows)))));
 }
