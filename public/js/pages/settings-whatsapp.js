@@ -18,11 +18,16 @@ export default async function render({ el }) {
 function statusPanel(w) {
   const kind = { connected: 'ok', error: 'bad', saved: 'warn', not_configured: '' }[w.status];
   return h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Connection status'), statusBadge(w.status)),
-    h('div', { class: 'card-b' }, h('dl', { class: 'kv' }, h('dt', {}, 'Mode'), h('dd', {}, w.mode === 'tech_partner' ? 'Meta Tech Partner' : 'Direct Cloud API'), h('dt', {}, 'Number'), h('dd', {}, w.display_phone || '—'), h('dt', {}, 'Business name'), h('dd', {}, w.verified_name || '—'), h('dt', {}, 'Quality'), h('dd', {}, w.quality_rating ? badge(w.quality_rating, w.quality_rating === 'GREEN' ? 'ok' : 'warn') : '—'),
+    h('div', { class: 'card-b' }, h('dl', { class: 'kv' }, h('dt', {}, 'Mode'), h('dd', {}, w.mode === 'tech_partner' ? 'Meta Tech Partner' : 'Direct Cloud API'), h('dt', {}, 'Number'), h('dd', {}, w.display_phone || '—'), h('dt', {}, 'Business name'), h('dd', {}, w.verified_name || '—'), h('dt', {}, 'Message limit'), h('dd', {}, w.messaging_limit ? badge(limitText(w.messaging_limit), 'info') : '—', h('div', { class: 'small muted' }, `Used in last 24h: ${w.used_24h || 0}${limitNum(w.messaging_limit) ? ` of ${limitNum(w.messaging_limit).toLocaleString('en-IN')}` : ''}`)), h('dt', {}, 'Quality'), h('dd', {}, w.quality_rating ? badge(w.quality_rating, w.quality_rating === 'GREEN' ? 'ok' : 'warn') : '—'),
       h('dt', {}, 'Webhook'), h('dd', {}, w.webhook_verified_at ? badge(`Verified ${fmtDateTime(w.webhook_verified_at)}`, 'ok') : badge('Not verified yet', 'warn')), h('dt', {}, 'Last check'), h('dd', {}, fmtDateTime(w.last_checked_at))),
       w.business_account_id ? h('div', { class: 'mt' }, h('a', { class: 'btn', href: `https://business.facebook.com/latest/whatsapp_manager/phone_numbers/?asset_id=${encodeURIComponent(w.business_account_id)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Change display name on Meta →'), h('div', { class: 'small muted', style: { marginTop: '6px' } }, 'Opens WhatsApp Manager → Phone numbers. Click your number → Profile → Display name.')) : null,
       w.status_message && w.status !== 'connected' ? h('div', { class: `notice ${kind === 'bad' ? 'bad' : 'info'} mt` }, icon('info'), w.status_message) : null));
 }
+
+/* Meta's tier names -> numbers: customers you can start a chat with in 24 hours */
+const LIMITS = { TIER_50: 50, TIER_250: 250, TIER_1K: 1000, TIER_2K: 2000, TIER_10K: 10000, TIER_100K: 100000 };
+const limitNum = (t) => LIMITS[t] || 0;
+const limitText = (t) => (LIMITS[t] ? `${LIMITS[t].toLocaleString('en-IN')} / 24 hours` : t === 'TIER_UNLIMITED' ? 'Unlimited' : t === 'TIER_NOT_SET' ? 'Not set yet' : t);
 
 function cloudTab(w, events, ro, refresh) {
   const v = { app_id: w.app_id, app_secret: w.app_secret, access_token: w.access_token, business_account_id: w.business_account_id, phone_number_id: w.phone_number_id, verify_token: w.verify_token };

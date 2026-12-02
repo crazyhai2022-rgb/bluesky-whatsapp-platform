@@ -45,6 +45,16 @@ export async function verifyConnection(cfg) {
   return { display_phone: phone.display_phone_number, verified_name: phone.verified_name, quality_rating: phone.quality_rating };
 }
 
+/** Business-initiated messaging limit (unique customers per 24h), e.g. "TIER_250", "TIER_2K". Null when Meta does not say. */
+export async function messagingLimit(cfg) {
+  if (isMock(cfg)) return 'TIER_250';
+  try {
+    const r = await graph(cfg, 'GET', cfg.phone_number_id, { query: { fields: 'whatsapp_business_manager_messaging_limit' } });
+    const v = r.whatsapp_business_manager_messaging_limit;
+    return typeof v === 'string' ? v : null;
+  } catch { return null; }
+}
+
 // Meta downloads header pictures/videos itself and gives up quickly ("server hosting media content did not respond back in time").
 // So we open the link once first (warms the host's cache), and if Meta still times out we try again a couple of times.
 const mediaLinks = (o, out = []) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'link' && typeof v === 'string') out.push(v); else mediaLinks(v, out); } return out; };

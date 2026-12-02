@@ -25,6 +25,9 @@ export function waView(pid, project) {
     business_account_id: c.business_account_id || '', phone_number_id: c.phone_number_id || '', verify_token: c.verify_token,
     display_phone: c.display_phone, verified_name: c.verified_name, quality_rating: c.quality_rating,
     webhook_verified_at: c.webhook_verified_at, last_checked_at: c.last_checked_at,
+    messaging_limit: c.messaging_limit || null,
+    // our own count of customers sent a template in the last 24h (messages sent outside this software are not included)
+    used_24h: q.val(`SELECT COUNT(DISTINCT phone) FROM messages WHERE project_id=? AND direction='out' AND type='template' AND status IN ('sent','delivered','read') AND created_at>=?`, pid, new Date(Date.now() - 864e5).toISOString()),
     callback_url: `${publicUrl()}/webhooks/whatsapp/${pid}`, test_mode: wa.isMock(c),
     tech_partner: { available: !!(s.tech_partner_enabled && s.meta_app_id && s.meta_config_id && metaAppSecret()), status: c.tp_status, meta_app_id: s.meta_app_id, config_id: s.meta_config_id },
     project: { id: project.id, name: project.name },
@@ -33,7 +36,15 @@ export function waView(pid, project) {
 
 export default function (app) {
   /* ---------- WhatsApp configuration (Path A: direct Cloud API) ---------- */
-  app.get('/api/settings/whatsapp', inProject, (ctx) => ({ whatsapp: waView(ctx.project.id, ctx.project) }));
+  const limitAsked = new Map(); // project -> time of the last limit lookup, so Meta is asked at most every 10 minutes
+  const refreshLimit = async (pid) => {
+    const cfg = getWa(pid);
+    if (cfg.status !== 'connected' || Date.now() - (limitAsked.get(pid) || 0) < 600000) return;
+    limitAsked.set(pid, Date.now());
+    const v = await wa.messagingLimit(cfg);
+    if (v) q.run('UPDATE wa_config SET messaging_limit=? WHERE project_id=?', v, pid);
+  };
+  app.get('/api/settings/whatsapp', inProject, async (ctx) => { await refreshLimit(ctx.project.id); return { whatsapp: waView(ctx.project.id, ctx.project) }; });
 
   app.put('/api/settings/whatsapp', inProject, perm('settings.manage'), (ctx) => {
     const b = ctx.body, pid = ctx.project.id;
@@ -49,13 +60,14 @@ export default function (app) {
     q.run(`UPDATE wa_config SET mode='cloud_api', app_id=?, app_secret=?, access_token=?, business_account_id=?, phone_number_id=?, verify_token=?, status=?, status_message=?, updated_at=? WHERE project_id=?`,
       upd.app_id, appSecret, token, upd.business_account_id, upd.phone_number_id, b.verify_token ?? cur.verify_token,
       !complete ? 'not_configured' : credsChanged ? 'saved' : cur.status, !complete ? 'Fill all required fields' : credsChanged ? 'Saved. Click "Verify connection" to test.' : cur.status_message, now(), pid);
+    if (credsChanged) { q.run('UPDATE wa_config SET messaging_limit=NULL WHERE project_id=?', pid); limitAsked.delete(pid); }
     audit(ctx.user.id, pid, 'wa.config.save', { phone_number_id: upd.phone_number_id });
     return { whatsapp: waView(pid, ctx.project) };
   });
 
   /** Disconnect: forget the saved Meta credentials so another number/account can be set up. Chats, contacts and templates stay. */
   app.post('/api/settings/whatsapp/disconnect', inProject, perm('settings.manage'), (ctx) => {
-    q.run(`UPDATE wa_config SET app_id=NULL, app_secret=NULL, access_token=NULL, business_account_id=NULL, phone_number_id=NULL, verify_token=?, status='not_configured', status_message='Disconnected', display_phone=NULL, verified_name=NULL, quality_rating=NULL, webhook_verified_at=NULL, last_checked_at=NULL, updated_at=? WHERE project_id=?`, 'cox_' + rand(12), now(), ctx.project.id);
+    q.run(`UPDATE wa_config SET app_id=NULL, app_secret=NULL, access_token=NULL, business_account_id=NULL, phone_number_id=NULL, verify_token=?, status='not_configured', status_message='Disconnected', display_phone=NULL, verified_name=NULL, quality_rating=NULL, messaging_limit=NULL, webhook_verified_at=NULL, last_checked_at=NULL, updated_at=? WHERE project_id=?`, 'cox_' + rand(12), now(), ctx.project.id);
     audit(ctx.user.id, ctx.project.id, 'wa.config.disconnect', {});
     return { whatsapp: waView(ctx.project.id, ctx.project) };
   });
@@ -94,6 +106,7 @@ export default function (app) {
     } else message = 'Missing required fields';
     checks.push({ name: 'Webhook verified by Meta', ok: !!cfg.webhook_verified_at, message: cfg.webhook_verified_at ? `Verified ${cfg.webhook_verified_at}` : 'Paste the Callback URL and Verify Token in Meta → WhatsApp → Configuration → Webhook, then click "Verify and save"', optional: true });
     q.run('UPDATE wa_config SET status=?, status_message=?, display_phone=?, verified_name=?, quality_rating=?, last_checked_at=? WHERE project_id=?', status, message, info?.display_phone ?? cfg.display_phone, info?.verified_name ?? cfg.verified_name, info?.quality_rating ?? cfg.quality_rating, now(), pid);
+    limitAsked.delete(pid); await refreshLimit(pid);
     return { ok: status === 'connected', checks, whatsapp: waView(pid, ctx.project) };
   });
 

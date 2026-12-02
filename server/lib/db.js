@@ -299,3 +299,4 @@ CREATE INDEX IF NOT EXISTS site_visits_day ON site_visits(day, vid);`);
 try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT'); } catch { /* column already exists */ }
 
 try { db.exec('ALTER TABLE campaigns ADD COLUMN header_media_url TEXT'); } catch { /* column already exists */ }
+try { db.exec('ALTER TABLE wa_config ADD COLUMN messaging_limit TEXT'); } catch { /* column already exists */ }
