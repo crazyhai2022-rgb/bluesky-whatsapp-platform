@@ -32,6 +32,22 @@ function interactiveView(m) {
     p.subtype === 'list' ? h('div', { class: 'ia-list' }, (p.sections || []).flatMap((s) => (s.rows || []).map((r) => h('span', {}, r.title)))) : null);
 }
 const tplView = (m) => { try { return (typeof m.payload === 'string' ? JSON.parse(m.payload) : m.payload)?.view || {}; } catch { return {}; } };
+const EMOJIS = [
+  ['Offers & Marketing', '🔥 🎉 🎊 🎁 🏷️ 💥 ⚡ 📢 📣 🚀 🆕 🆓 💯 ⭐ 🌟 ✨ 🏆 🥇 👑 💎 🎯 📈 📊 💡 🔔 ⏰ ⏳ 📅 ❗ ‼️ 🔴 🟢'],
+  ['Shopping & Payment', '🛍️ 🛒 💰 💸 💵 💳 🪙 🧾 📦 🚚 🏪 🏬 👗 👟 📱 💻 🍔 🍕 ☕ 💄 💍 🏠 🚗 ✈️'],
+  ['Contact & Action', '📞 📲 💬 📩 📧 🔗 📍 🗺️ 🌐 📝 📌 📎 🔒 🛡️ ✅ ☑️ ✔️ ❌ ➡️ 👉 👇 👆 🔽 ▶️'],
+  ['Smileys & Hands', '😊 😀 😄 😍 🤩 😎 🥳 😉 🙂 🤝 🙏 👍 👏 🙌 👋 👌 💪 ❤️ 💚 💙 🧡 💜 🌹 🎂'],
+];
+// WhatsApp only takes JPG/PNG up to 5 MB: turn WebP or heavy pictures into a normal JPG before uploading
+async function forWhatsApp(f) {
+  if (!f.type.startsWith('image/') || (['image/jpeg', 'image/png'].includes(f.type) && f.size <= 1024 * 1024)) return f;
+  const img = await createImageBitmap(f);
+  const k = Math.min(1, 2048 / Math.max(img.width, img.height));
+  const c = h('canvas', { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
+  return blob ? new File([blob], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f;
+}
 const tplHead = (m) => { const v = tplView(m); return v.header_type === 'IMAGE' && m.media_url ? h('img', { src: m.media_url, alt: 'Template image', loading: 'lazy' }) : v.header_type === 'VIDEO' && m.media_url ? h('video', { src: m.media_url, controls: true }) : v.header_type === 'DOCUMENT' && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, 'Document attachment') : v.header_type === 'TEXT' && v.header_text ? h('b', { style: { display: 'block' } }, v.header_text) : null; };
 const tplFoot = (m) => {
   const v = tplView(m); let vars = []; try { vars = (typeof m.payload === 'string' ? JSON.parse(m.payload) : m.payload)?.vars || []; } catch { /* ignore */ }
@@ -183,10 +199,11 @@ export default async function render({ el, onCleanup }) {
     const ta = textarea({ placeholder: demo ? 'Type a message' : closed ? 'More than 24 hours since the customer wrote. Send a template to restart the chat.' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
       onKeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
     ta.value = draft;
-    const emojiPop = h('div', { class: 'emoji-pop up hidden' }, ['😊', '😀', '😍', '🙏', '👍', '👋', '🎉', '🔥', '✨', '❤️', '✅', '⭐', '🎁', '💰', '📦', '🚚', '📞', '📍', '⏰', '👉', '❗', '🛍️', '💯', '🙌'].map((x) => h('button', { type: 'button', onClick: () => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); emojiPop.classList.add('hidden'); } }, x)));
+    const putEmoji = (x) => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); emojiPop.classList.add('hidden'); };
+    const emojiPop = h('div', { class: 'emoji-pop up hidden' }, EMOJIS.flatMap(([title, list]) => [h('div', { class: 'emoji-h' }, title), ...list.split(' ').map((x) => h('button', { type: 'button', onClick: () => putEmoji(x) }, x))]));
     const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf', class: 'hidden', onChange: async () => {
       const f = fileIn.files[0]; if (!f) return;
-      try { const up = await uploadFile(f); const type = f.type.startsWith('video') ? 'video' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: ta.value }); await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
+      try { const up = await uploadFile(await forWhatsApp(f)); const type = f.type.startsWith('video') ? 'video' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: ta.value }); await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
       fileIn.value = '';
     } });
     async function send() {

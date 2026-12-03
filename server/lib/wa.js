@@ -62,6 +62,7 @@ const warmed = new Map(); // links we already opened in the last 10 minutes: no 
 const TIMEOUT_ERR = /did not respond back in time|media upload error|131053|timed? ?out/i;
 export async function sendRaw(cfg, to, payload) {
   if (isMock(cfg)) return { id: 'wamid.MOCK' + rand(10), mock: true };
+  payload = await useMediaIds(cfg, payload); // template / button header pictures uploaded here go to Meta directly too
   const links = mediaLinks(payload), cold = links.filter((u) => !(warmed.get(u) > Date.now() - 600000));
   await Promise.all(cold.map(async (u) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(10000) }); await r.arrayBuffer(); if (r.ok) warmed.set(u, Date.now()); } catch { /* Meta will report it */ } }));
   let lastErr;
@@ -92,8 +93,61 @@ export function sendInteractive(cfg, to, body, p) {
   }
   return sendRaw(cfg, to, { type: 'interactive', interactive });
 }
-export const sendMedia = (cfg, to, kind, link, caption) =>
-  sendRaw(cfg, to, { type: kind, [kind]: { link: absUrl(link), ...(caption && kind !== 'audio' ? { caption } : {}) } });
+
+// Files uploaded here are handed to Meta directly (media id). With only a link Meta has to download them from our host later,
+// and when that is slow or blocked the message is accepted but never reaches the phone.
+const MEDIA_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
+const mediaIds = new Map(); // same file for many customers (bot, flow): upload once a day
+const localUpload = (link) => {
+  const m = String(link || '').match(/\/uploads\/([\w.-]+)(?:\?.*)?$/);
+  const file = m && path.join(DATA_DIR, 'uploads', path.basename(m[1]));
+  return file && fs.existsSync(file) ? file : null;
+};
+export async function uploadMedia(cfg, file) {
+  const ext = path.extname(file).toLowerCase(), type = MEDIA_TYPES[ext];
+  if (!type) throw new HttpError(400, `WhatsApp does not accept ${ext.slice(1).toUpperCase()} files here. Use JPG, PNG, MP4 or PDF`);
+  const key = `${cfg.phone_number_id}:${file}`, hit = mediaIds.get(key);
+  if (hit && hit.until > Date.now()) return hit.id;
+  if (uploading.has(key)) return uploading.get(key);
+  const job = postMedia(cfg, file, type, ext, key).finally(() => uploading.delete(key));
+  uploading.set(key, job);
+  return job;
+}
+const uploading = new Map();
+async function postMedia(cfg, file, type, ext, key) {
+  const form = new FormData();
+  form.set('messaging_product', 'whatsapp');
+  form.set('type', type);
+  form.set('file', new Blob([fs.readFileSync(file)], { type }), `file${ext}`);
+  let res;
+  try {
+    res = await fetch(`${GRAPH}/${cfg.phone_number_id}/media`, { method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token}` }, body: form, signal: AbortSignal.timeout(60000) });
+  } catch (e) { throw new HttpError(502, `Could not upload the file to WhatsApp (${e.cause?.code || e.message})`); }
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.id) throw new HttpError(502, `WhatsApp could not accept the file: ${json.error?.error_user_msg || json.error?.message || res.statusText}`, { code: json.error?.code });
+  mediaIds.set(key, { id: json.id, until: Date.now() + 86400000 });
+  return json.id;
+}
+async function useMediaIds(cfg, o) {
+  if (!o || typeof o !== 'object') return o;
+  if (Array.isArray(o)) return Promise.all(o.map((x) => useMediaIds(cfg, x)));
+  const out = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (['image', 'video', 'document'].includes(k) && v?.link && localUpload(v.link)) {
+      const { link, ...rest } = v;
+      try { out[k] = { id: await uploadMedia(cfg, localUpload(link)), ...rest }; continue; } catch { /* keep the link: Meta then reports what is wrong */ }
+    }
+    out[k] = await useMediaIds(cfg, v);
+  }
+  return out;
+}
+export async function sendMedia(cfg, to, kind, link, caption) {
+  const file = !isMock(cfg) && localUpload(link);
+  const media = file ? { id: await uploadMedia(cfg, file) } : { link: absUrl(link) };
+  if (caption && kind !== 'audio') media.caption = caption;
+  if (kind === 'document') media.filename = `document${path.extname(String(link).split('?')[0]) || '.pdf'}`;
+  return sendRaw(cfg, to, { type: kind, [kind]: media });
+}
 
 /** Build the "components" array for a template send, from stored template + variable values. */
 export function buildComponents(tpl, vars = []) {

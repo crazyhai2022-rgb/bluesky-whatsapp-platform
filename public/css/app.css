@@ -907,3 +907,8 @@ body.co-open { overflow: hidden; }
 
 /* mobile app download */
 .app-dl { justify-content: center; padding: 12px; font-size: 15px; } .app-qr { width: 180px; height: 180px; border: 1px solid var(--line); border-radius: 10px; }
+
+/* chat emoji picker: grouped and scrollable */
+.emoji-pop.up { max-height: min(320px, 45vh); overflow-y: auto; overscroll-behavior: contain; grid-auto-rows: max-content; max-width: calc(100vw - 36px); }
+.emoji-pop .emoji-h { grid-column: 1 / -1; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 6px 4px 2px; }
+@media (max-width: 420px) { .emoji-pop.up { grid-template-columns: repeat(7, 1fr); } }
