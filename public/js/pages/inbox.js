@@ -135,9 +135,23 @@ export default async function render({ el, onCleanup }) {
       actions: [{ label: 'Cancel' }, { label: 'Receive message', primary: true, onClick: async () => { const r = await post('/api/inbox/simulate', { phone: phone.value, name: name.value, text: text.value }); await loadList(); if (r.contact_id) open(r.contact_id); } }] });
   }
 
+  const isPhone = () => window.matchMedia('(max-width: 800px)').matches;
+  function closeChat() {
+    wrap.classList.remove('chat-open', 'info-open'); document.body.classList.remove('in-chat'); st.active = null; st.data = null;
+    try { sessionStorage.removeItem(LASTKEY()); } catch { /* ignore */ }
+    if (!isPhone()) history.replaceState(null, '', '#/inbox');
+    mount(chatBox, emptyChat()); drawList();
+  }
+  const goBack = () => (history.state?.cxChat ? history.back() : closeChat());
+  const onPop = () => { if (wrap.classList.contains('info-open') && history.state?.cxChat && !history.state.cxInfo) wrap.classList.remove('info-open'); else if (wrap.classList.contains('chat-open') && !history.state?.cxChat) closeChat(); };
+  window.addEventListener('popstate', onPop);
+  const showInfo = () => { if (!isPhone()) return; history.pushState({ cxChat: 1, cxInfo: 1 }, ''); wrap.classList.add('info-open'); };
+  const LASTKEY = () => `inbox_last_${S.project?.id}`;
   async function open(id) {
-    st.active = id; wrap.classList.add('chat-open');
-    history.replaceState(null, '', `#/inbox?contact=${encodeURIComponent(id)}`); try { sessionStorage.setItem(LAST, String(id)); } catch { /* storage blocked */ } // a refresh (F5) reopens the same chat
+    // on a phone the chat is its own screen: one history entry, same address, so Back returns to the list
+    if (isPhone() && !history.state?.cxChat) history.pushState({ cxChat: 1 }, '');
+    st.active = id; wrap.classList.add('chat-open'); document.body.classList.add('in-chat');
+    if (!isPhone()) history.replaceState(null, '', `#/inbox?contact=${encodeURIComponent(id)}`); try { sessionStorage.setItem(LAST, String(id)); } catch { /* storage blocked */ } // a refresh (F5) reopens the same chat
     st.data = String(id).startsWith('ex') ? exampleData(id) : await get(`/api/inbox/conversations/${id}`);
     drawChat(); drawInfo(); drawList(); hooks.refreshStatus();
   }
@@ -182,11 +196,13 @@ export default async function render({ el, onCleanup }) {
     }
     const qr = quick_replies.length ? select([['', 'Quick replies…'], ...quick_replies.map((q, i) => [String(i), q.title])], '', { style: { width: '150px' }, 'aria-label': 'Quick replies', onChange: (e) => { if (e.target.value !== '') { ta.value = quick_replies[+e.target.value].text; ta.focus(); } e.target.value = ''; } }) : null;
     mount(chatBox,
-      demo ? null : h('div', { class: 'chat-head' }, h('button', { class: 'btn icon ghost', style: { display: window.innerWidth < 800 ? '' : 'none' }, 'aria-label': 'Back to conversations', onClick: () => { wrap.classList.remove('chat-open'); st.active = null; history.replaceState(null, '', '#/inbox'); try { sessionStorage.removeItem(LAST); } catch { /* ignore */ } } }, icon('back')), avatar(contact),
-        h('div', { class: 'grow' }, h('b', {}, contact.name || contact.phone), h('div', { class: 'small muted' }, contact.phone)),
-        closed ? badge('24h window closed', 'warn') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null),
+      demo ? null : h('div', { class: 'chat-head' }, h('button', { type: 'button', class: 'btn icon ghost chat-back', 'aria-label': 'Back to conversations', onClick: goBack }, icon('back')), avatar(contact),
+        h('div', { class: 'grow chat-who', onClick: showInfo }, h('b', {}, contact.name || contact.phone), h('div', { class: 'small muted' }, contact.phone)),
+        closed ? badge('24h window closed', 'warn') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null,
+        h('a', { class: 'btn icon ghost chat-call', href: `tel:+${String(contact.phone).replace(/\D/g, '')}`, 'aria-label': 'Call', title: 'Call' }, icon('phone'))),
       body,
       closed && !contact.blocked && !demo ? h('div', { style: { padding: '8px 12px 0' } }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
+      quick_replies.length && !closed && !demo && !contact.blocked && can('inbox.reply') ? h('div', { class: 'qr-chips' }, quick_replies.map((x) => h('button', { type: 'button', onClick: () => { ta.value = x.text; ta.focus(); } }, x.title))) : null,
       h('div', { class: 'composer-wrap' }, emojiPop, h('div', { class: 'composer' },
         h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Emoji', title: 'Emoji', disabled: demo || closed || !can('inbox.reply'), onClick: () => emojiPop.classList.toggle('hidden') }, icon('smile')), ta,
         qr, h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Attach file', title: 'Attach file', disabled: demo || closed || !can('inbox.reply'), onClick: () => fileIn.click() }, icon('clip')), fileIn,
@@ -237,7 +253,8 @@ export default async function render({ el, onCleanup }) {
     const nameIn = input({ value: contact.name || '', placeholder: 'Add a name (WhatsApp profile name appears here once they message you)', disabled: !can('inbox.reply'), 'aria-label': 'Contact name' });
     const assign = select([['', 'Unassigned'], ...agents.map((a) => [a.id, a.name])], contact.assigned_to ?? '', { 'aria-label': 'Assign to', disabled: !can('inbox.reply'), onChange: async () => { await put(`/api/inbox/conversations/${contact.id}`, { assigned_to: assign.value ? +assign.value : null }); toast('Assigned', 'ok'); loadList(); } });
     const update = async (patch, msg) => { await put(`/api/inbox/conversations/${contact.id}`, patch); toast(msg, 'ok'); await open(contact.id); loadList(); };
-    mount(infoBox, h('div', { class: 'card-b col', style: { alignItems: 'center', textAlign: 'center', borderBottom: '1px solid var(--line)' } }, avatar(contact, 'lg'), h('b', {}, contact.name || '(no name)'), h('span', { class: 'muted' }, contact.phone),
+    mount(infoBox, h('button', { type: 'button', class: 'btn ghost info-back', onClick: () => (history.state?.cxInfo ? history.back() : wrap.classList.remove('info-open')) }, icon('back'), 'Back to chat'),
+      h('div', { class: 'card-b col', style: { alignItems: 'center', textAlign: 'center', borderBottom: '1px solid var(--line)' } }, avatar(contact, 'lg'), h('b', {}, contact.name || '(no name)'), h('span', { class: 'muted' }, contact.phone),
       h('div', { class: 'row' }, btn(contact.blocked ? 'Unblock' : 'Block', { size: 'sm', kind: 'danger', icon: 'x', disabled: !can('inbox.reply'), onClick: () => update({ blocked: !contact.blocked }, contact.blocked ? 'Unblocked' : 'Blocked') }),
         btn(contact.bot_paused ? 'Resume bot' : 'Pause bot', { size: 'sm', icon: 'bot', disabled: !can('inbox.reply'), onClick: () => update({ bot_paused: !contact.bot_paused }, contact.bot_paused ? 'Bot resumed' : 'Bot paused for this contact') }))),
       h('div', { class: 'card-b' }, field('Name', nameIn), field('Assigned to', assign), h('div', { class: 'field' }, h('label', {}, 'Tags'), tagBox, can('inbox.reply') ? tagIn : null), field('Notes', notes),
@@ -250,7 +267,7 @@ export default async function render({ el, onCleanup }) {
   mount(chatBox, emptyChat());
   mount(infoBox, h('div', { class: 'empty small' }, 'Contact details appear here.'));
   await loadList();
-  const LAST = `inbox_last_${S.project?.id}`; let q = new URLSearchParams(location.hash.split('?')[1] || '').get('contact'); if (!q) { try { q = sessionStorage.getItem(LAST); } catch { /* ignore */ } }
+  const LAST = `inbox_last_${S.project?.id}`; let q = new URLSearchParams(location.hash.split('?')[1] || '').get('contact'); if (!q && !isPhone()) { try { q = sessionStorage.getItem(LAST); } catch { /* ignore */ } }
   if (q) { const id = /^ex\d+$/.test(q) ? q : +q; if (id) { try { await open(id); } catch { /* chat no longer exists */ } } }
   // one refresh for everything: list, open chat, top-bar status. Also runs by itself every 2s when the cheap change-check says something is new.
   async function refreshAll(manual) {
@@ -264,6 +281,6 @@ export default async function render({ el, onCleanup }) {
   }
   hooks.pageRefresh = () => refreshAll(false);
   st.timer = setInterval(async () => { if (document.hidden || st.demo) return; try { const { v } = await get('/api/inbox/version'); if (v !== st.ver) { st.ver = v; await refreshAll(false); } } catch { /* ignore transient */ } }, 2000);
-  onCleanup(() => { clearInterval(st.timer); hooks.pageRefresh = null; hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
+  onCleanup(() => { window.removeEventListener('popstate', onPop); document.body.classList.remove('in-chat'); clearInterval(st.timer); hooks.pageRefresh = null; hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
   void clear; void loading;
 }

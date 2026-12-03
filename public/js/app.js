@@ -1,5 +1,6 @@
 import { get, post, store, setUnauthorizedHandler } from './api.js';
 import { S, can, navigate, hooks } from './state.js';
+import { CHAT_APP, CHAT_PAGES, NEEDS_WHATSAPP, renderTabs, renderHead, setupScreen, morePage } from './chatapp.js';
 import { h, mount, icon, btn, field, input, select, passwordField, toast, openModal, loading, errorBox, avatar, empty, fmtDate, textarea } from './ui.js';
 
 /* ------------------------------------------------------------------ routes */
@@ -164,6 +165,16 @@ function authView(mode) {
 
 /* ------------------------------------------------------------------ shell */
 function buildShell() {
+  if (CHAT_APP) {
+    const topbar = h('header', { class: 'ca-head' }), sidebar = h('nav', { class: 'ca-tabs', 'aria-label': 'Main navigation' });
+    const banner = h('div', { class: 'test-banner hidden' }, 'Test mode: messages are simulated.');
+    const content = h('main', { class: 'content', id: 'content', tabindex: '-1' });
+    const appEl = h('div', { class: 'chatapp' }, topbar, banner, content, sidebar);
+    mount(document.getElementById('root'), appEl);
+    shell = { app: appEl, sidebar, topbar, banner, content, foot: h('div') };
+    renderSidebar(); renderTopbar();
+    return;
+  }
   const sidebar = h('aside', { class: 'sidebar', id: 'sidebar', 'aria-label': 'Main navigation' });
   const topbar = h('header', { class: 'topbar' });
   const banner = h('div', { class: 'test-banner hidden' }, 'Test mode: WhatsApp is running in sandbox. Messages are simulated and nothing is sent to Meta.');
@@ -178,6 +189,7 @@ function buildShell() {
 }
 
 function renderSidebar() {
+  if (CHAT_APP) return renderTabs(shell.sidebar, currentPath());
   const path = currentPath(), base = path.split('/')[0], onAdmin = path.startsWith('admin/');
   const link = (item) => {
     if (item === '---') return h('div', { class: 'nav-label' });
@@ -193,6 +205,7 @@ function renderSidebar() {
 
 function statusChip(label, value, kind, ic) { return h('div', { class: 'chip-stat' }, icon(ic || 'info', 'sm'), h('span', { class: 'muted' }, label), h('span', { class: `badge ${kind || ''}` }, value)); }
 function renderTopbar() {
+  if (CHAT_APP) { shell.banner.classList.toggle('hidden', !S.status?.test_mode); return renderHead(shell.topbar, currentPath()); }
   const bare = currentPath() === 'projects';
   const st = S.status;
   const apiKind = st?.api === 'connected' ? 'ok' : st?.api === 'error' ? 'bad' : 'warn';
@@ -223,6 +236,7 @@ function renderTopbar() {
   shell.banner.classList.toggle('hidden', !st?.test_mode);
 }
 function renderFooter() {
+  if (CHAT_APP) return;
   const b = S.brand;
   mount(shell.foot, h('span', {}, `© ${new Date().getFullYear()} ${b.name}`), (b.footer_links || []).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, l.label)),
     !b.white_label ? h('span', { class: 'right' }, 'Powered by Code of X') : null);
@@ -288,7 +302,13 @@ async function route() {
   if (!S.brand) await loadBrand();
   if (!store.token) { if (path !== 'register') { if (path !== 'login') return navigate('/login'); } return authView(path === 'register' ? 'register' : 'login'); }
   if (!S.user) { try { S.user = (await get('/api/auth/me', { noProject: true, silent401: true })).user; } catch { store.token = null; return navigate('/login'); } }
-  if (path === 'login' || path === 'register' || path === '') return navigate('/projects');
+  if (path === 'login' || path === 'register' || path === '') return navigate(CHAT_APP ? '/inbox' : '/projects');
+  if (CHAT_APP) {
+    if (path === 'dashboard') return navigate('/inbox');
+    // pages that do not belong in the phone app open in the full dashboard
+    if (!CHAT_PAGES.has(path.split('/')[0])) return location.assign(`/app${location.hash}`);
+    if (!store.projectId && path !== 'projects') { const l = await get('/api/projects', { noProject: true }); if (l.projects.length === 1) store.projectId = String(l.projects[0].id); }
+  }
 
   if (ALIAS[path]) { const q = location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''; return location.replace(`#/${ALIAS[path]}${q}`); }
   const onProjects = path === 'projects', onAdmin = path.startsWith('admin/');
@@ -311,6 +331,11 @@ async function route() {
   const ctx = { el: shell.content, query: currentQuery(), params: {}, onCleanup: (fn) => { cleanup = fn; } };
   try {
     if (onProjects) return await projectsView(shell.content);
+    if (CHAT_APP) {
+      const base0 = path.split('/')[0];
+      if (base0 === 'more') return morePage(shell.content, { logout, themePicker });
+      if (NEEDS_WHATSAPP.has(base0) && S.status && !S.status.test_mode && S.status.api === 'not_configured') return setupScreen(shell.content, base0);
+    }
     if (onAdmin) { ctx.params.tab = path.split('/')[1]; const mod = await import('./pages/admin.js'); if (my !== navToken) return; return await mod.default(ctx); }
     const [base, sub] = path.split('/');
     const noPage = () => mount(shell.content, h('div', { class: 'card' }, empty({ title: 'Page not found', text: `There is no page at "/${path}".`, actions: [btn('Go to dashboard', { kind: 'primary', onClick: () => navigate('/dashboard') })] })));

@@ -1,6 +1,14 @@
 // Chooses what to load: the public website at "/" or the application at "/app".
 (function () {
-  var onApp = /^\/app(\/|$)/.test(location.pathname);
+  var onChat = /^\/chat(\/|$)/.test(location.pathname); // the stand-alone chat app (installable, APK-ready)
+  var onApp = onChat || /^\/app(\/|$)/.test(location.pathname);
+  if (onChat) {
+    var head = function (tag, attrs) { var el = document.createElement(tag); for (var k in attrs) el.setAttribute(k, attrs[k]); document.head.appendChild(el); };
+    head('link', { rel: 'manifest', href: '/chat.webmanifest' }); head('link', { rel: 'apple-touch-icon', href: '/brand/app-192.png' });
+    head('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' }); head('meta', { name: 'mobile-web-app-capable', content: 'yes' });
+    var vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+    var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', '#0b5d52');
+  }
   // old bookmarks such as https://host/#/dashboard keep working
   if (!onApp && /^#\//.test(location.hash)) { location.replace('/app' + location.hash); return; }
   // this script's own ?v= (a hash of the build) versions the stylesheets too

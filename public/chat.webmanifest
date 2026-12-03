@@ -1,0 +1,16 @@
+{
+  "name": "Code of X Chat",
+  "short_name": "CofX Chat",
+  "description": "WhatsApp Business live chat, campaigns and contacts",
+  "id": "/chat",
+  "start_url": "/chat#/inbox",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#075e54",
+  "icons": [
+    { "src": "/brand/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/brand/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
