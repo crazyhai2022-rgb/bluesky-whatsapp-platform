@@ -44,8 +44,6 @@ export function morePage(el, { logout, themePicker }) {
     row('bot', 'Chatbot & automation', 'Auto replies and flows', { href: '/app#/chatbot' }),
     row('grid', 'Full dashboard', 'Everything else, on the web app', { href: '/app#/dashboard' }),
     row('folder', 'Switch project', S.project?.name || '', { href: '#/projects' }),
-    row('download', 'Mobile app', 'Download or add to home screen', { href: '/app#/settings/mobile' }),
-    row('link', 'Copy app link', `${location.origin}/chat`, { onClick: async () => { try { await navigator.clipboard.writeText(`${location.origin}/chat`); toast('Link copied', 'ok'); } catch { toast(`${location.origin}/chat`); } } }),
     phone ? row('phone', 'Help & support', S.brand.support_phone, { href: `https://wa.me/${phone}`, target: '_blank', rel: 'noopener' }) : null,
     h('div', { class: 'ca-theme' }, h('b', {}, 'Appearance'), themePicker()),
     btn('Sign out', { icon: 'logout', kind: 'danger', onClick: () => logout() })));
