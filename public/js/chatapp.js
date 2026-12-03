@@ -1,28 +1,14 @@
 // The stand-alone chat app at /chat: the same inbox, campaigns and contacts in a phone-app shell
 // (green header, bottom tabs, installable). It can be added to the home screen or wrapped into an APK.
 import { S, can, hooks } from './state.js';
-import { h, mount, icon, btn, toast, openModal } from './ui.js';
+import { h, mount, icon, btn, toast } from './ui.js';
 
 export const CHAT_APP = /^\/chat(\/|$)/.test(location.pathname);
 /* pages that open inside the chat app; everything else opens in the full dashboard */
 export const CHAT_PAGES = new Set(['inbox', 'campaigns', 'contacts', 'templates', 'projects', 'more']);
 export const NEEDS_WHATSAPP = new Set(['inbox', 'campaigns', 'contacts', 'templates']);
 
-/* ---- install to home screen ---- */
-let installEvent = null;
-const installed = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
-if (CHAT_APP) {
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
-  window.addEventListener('appinstalled', () => { installEvent = null; toast('App installed', 'ok'); });
-  navigator.serviceWorker?.register('/sw.js').catch(() => { /* install still works from the browser menu */ });
-}
-export async function installApp() {
-  if (installEvent) { installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; return; }
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  openModal({ title: 'Install the app on your phone', body: h('ol', { class: 'ca-steps' }, (ios
-    ? ['Open this page in Safari.', 'Tap the Share button (square with an arrow).', 'Choose “Add to Home Screen”, then Add.']
-    : ['Open this page in Chrome.', 'Tap the ⋮ menu at the top right.', 'Choose “Install app” or “Add to Home screen”.']).map((t) => h('li', {}, t))), actions: [{ label: 'OK', primary: true }] });
-}
+if (CHAT_APP) navigator.serviceWorker?.register('/sw.js').catch(() => { /* "Add to Home screen" still works from the browser menu */ });
 
 const TABS = [['inbox', 'Chats', 'message', 'inbox.view'], ['campaigns', 'Campaigns', 'send', null], ['contacts', 'Contacts', 'users', 'contacts.view'], ['more', 'More', 'menu', null]];
 const TITLES = { inbox: 'Live Chat', campaigns: 'Campaigns', contacts: 'Contacts', templates: 'Templates', more: 'More', projects: 'Your Projects' };
@@ -37,7 +23,6 @@ export function renderTabs(el, path) {
 export function renderHead(el, path) {
   const base = path.split('/')[0], connected = S.status?.api === 'connected';
   mount(el, h('div', { class: 'ca-title' }, h('b', {}, TITLES[base] || S.brand?.name || ''), base !== 'projects' && S.project ? h('small', {}, h('i', { class: connected ? 'on' : '' }), S.project.name) : null),
-    !installed() ? h('button', { type: 'button', class: 'ca-hbtn text', onClick: installApp }, icon('download', 'sm'), 'Install') : null,
     h('button', { type: 'button', class: 'ca-hbtn', 'aria-label': 'Refresh', onClick: async (e) => { const b = e.currentTarget; b.classList.add('busy'); try { await Promise.all([hooks.refreshStatus(), hooks.pageRefresh?.()]); } finally { b.classList.remove('busy'); } } }, icon('refresh', 'sm')));
 }
 
@@ -59,7 +44,7 @@ export function morePage(el, { logout, themePicker }) {
     row('bot', 'Chatbot & automation', 'Auto replies and flows', { href: '/app#/chatbot' }),
     row('grid', 'Full dashboard', 'Everything else, on the web app', { href: '/app#/dashboard' }),
     row('folder', 'Switch project', S.project?.name || '', { href: '#/projects' }),
-    installed() ? null : row('download', 'Install app', 'Add it to your home screen', { onClick: installApp }),
+    row('download', 'Mobile app', 'Download or add to home screen', { href: '/app#/settings/mobile' }),
     row('link', 'Copy app link', `${location.origin}/chat`, { onClick: async () => { try { await navigator.clipboard.writeText(`${location.origin}/chat`); toast('Link copied', 'ok'); } catch { toast(`${location.origin}/chat`); } } }),
     phone ? row('phone', 'Help & support', S.brand.support_phone, { href: `https://wa.me/${phone}`, target: '_blank', rel: 'noopener' }) : null,
     h('div', { class: 'ca-theme' }, h('b', {}, 'Appearance'), themePicker()),

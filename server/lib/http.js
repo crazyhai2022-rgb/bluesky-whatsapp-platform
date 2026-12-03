@@ -6,7 +6,7 @@ import { HttpError } from './util.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.apk': 'application/vnd.android.package-archive', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.pdf': 'application/pdf',
   '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
 };
@@ -81,7 +81,7 @@ export function createApp({ publicDir, uploadsDir, htmlTransform }) {
         const m = pathname.match(route.re);
         const params = {}; route.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
         let raw = '', body = {};
-        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && pathname !== '/api/admin/mobile-app/upload') { // the APK upload streams its own body
           raw = await readBody(req);
           if (raw) {
             try { body = JSON.parse(raw); } catch { throw new HttpError(400, 'Invalid JSON body'); }
@@ -105,6 +105,7 @@ export function createApp({ publicDir, uploadsDir, htmlTransform }) {
         const ext = path.extname(file).toLowerCase();
         // Never render uploaded SVG/HTML inline from our origin
         const dangerous = ['.svg', '.html', '.htm', '.js'].includes(ext);
+        if (ext === '.apk') return serveFile(res, file, { 'Content-Disposition': 'attachment; filename="chat-app.apk"', 'Cache-Control': 'public, max-age=31536000, immutable' });
         return serveFile(res, file, dangerous ? { 'Content-Disposition': 'attachment', 'Content-Type': 'application/octet-stream' } : { 'Cache-Control': 'public, max-age=31536000, immutable' }); // random file names: safe to cache for a year, so the CDN serves it fast when Meta downloads it
       }
 

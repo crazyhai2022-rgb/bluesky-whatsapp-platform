@@ -886,7 +886,7 @@ body.co-open { overflow: hidden; }
 .ca-head { display: flex; align-items: center; gap: 8px; flex: none; background: #075e54; color: #fff; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; }
 .ca-title { flex: 1; min-width: 0; } .ca-title b { display: block; font-size: 19px; } .ca-title small { display: flex; align-items: center; gap: 6px; opacity: .85; }
 .ca-title small i { width: 8px; height: 8px; border-radius: 50%; background: #f5b942; } .ca-title small i.on { background: #4ade80; }
-.ca-hbtn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #fff; padding: 8px; border-radius: 20px; cursor: pointer; } .ca-hbtn.text { background: rgba(255,255,255,.16); font-weight: 600; padding: 7px 12px; }
+.ca-hbtn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #fff; padding: 8px; border-radius: 20px; cursor: pointer; } 
 .ca-hbtn.busy svg { animation: cxspin .7s linear infinite; }
 .chatapp > .content { flex: 1; min-height: 0; overflow-y: auto; max-width: none; width: 100%; margin: 0; padding: 12px; }
 .chatapp > .content:has(.inbox-full) { height: auto; padding: 0; overflow: hidden; }
@@ -904,4 +904,6 @@ body.co-open { overflow: hidden; }
 .ca-row { display: flex; align-items: center; gap: 14px; padding: 12px 8px; border: 0; border-bottom: 1px solid var(--line-soft); background: none; color: inherit; text-align: left; text-decoration: none; cursor: pointer; font: inherit; } .ca-row small { display: block; color: var(--muted); overflow-wrap: anywhere; }
 .ca-rowic { width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(37,211,102,.14); color: #0b8a6f; }
 .ca-theme { padding: 14px 8px; display: flex; flex-direction: column; gap: 8px; }
-.ca-steps { margin: 0; padding-left: 20px; line-height: 2; }
+
+/* mobile app download */
+.app-dl { justify-content: center; padding: 12px; font-size: 15px; } .app-qr { width: 180px; height: 180px; border: 1px solid var(--line); border-radius: 10px; }

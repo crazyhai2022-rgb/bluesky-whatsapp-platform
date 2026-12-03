@@ -9,6 +9,7 @@ import account from './routes/account.js';
 import googleLogin from './routes/google-login.js';
 import adminStats from './routes/admin-stats.js';
 import admin from './routes/admin.js';
+import mobileApp from './routes/mobile-app.js';
 import billing from './routes/billing.js';
 import settings from './routes/settings.js';
 import webhooks from './routes/webhooks.js';
@@ -27,7 +28,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function buildServer() {
   const { app, server } = createApp({ publicDir: path.join(ROOT, 'public'), uploadsDir: UPLOAD_DIR, htmlTransform });
   app.get('/api/health', () => ({ ok: true, time: new Date().toISOString() }));
-  for (const mod of [account, googleLogin, adminStats, admin, billing, settings, webhooks, workspace, messaging, commerce, site]) mod(app);
+  for (const mod of [account, googleLogin, adminStats, admin, mobileApp, billing, settings, webhooks, workspace, messaging, commerce, site]) mod(app);
   return server;
 }
 
