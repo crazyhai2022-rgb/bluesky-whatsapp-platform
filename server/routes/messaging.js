@@ -243,7 +243,11 @@ export default function (app) {
     const c = q.get('SELECT * FROM contacts WHERE id=? AND project_id=?', ctx.params.id, ctx.project.id);
     if (!c) throw notFound('Conversation not found');
     q.run('UPDATE contacts SET unread=0 WHERE id=?', c.id);
-    const messages = q.all(`SELECT id,direction,type,body,media_url,template_name,payload,status,source,error,created_at FROM messages WHERE contact_id=? ORDER BY id DESC LIMIT 150`, c.id).reverse();
+    const messages = q.all(`SELECT id,direction,type,body,media_url,template_name,payload,status,source,error,created_at,reply_to,reaction,peer_reaction,edited_at,deleted_at,wa_message_id IS NOT NULL AS on_wa FROM messages WHERE contact_id=? AND hidden=0 ORDER BY id DESC LIMIT 150`, c.id).reverse();
+    for (const m of messages) {
+      if (m.reply_to) m.quote = q.get('SELECT id,direction,type,CASE WHEN deleted_at IS NULL THEN substr(body,1,160) END AS body,template_name FROM messages WHERE id=? AND contact_id=?', m.reply_to, c.id) || null;
+      if (m.deleted_at) Object.assign(m, { type: 'text', body: null, media_url: null, payload: null, template_name: null });
+    }
     // older template messages: look the template up so the chat can still show its picture, footer and buttons
     const tcache = {};
     for (const m of messages) if (m.type === 'template' && m.template_name) {
@@ -255,6 +259,33 @@ export default function (app) {
     }
     const orders = q.all('SELECT id,status,total,currency,items,created_at FROM orders WHERE contact_id=? ORDER BY id DESC LIMIT 5', c.id).map((o) => ({ ...o, items: parseJson(o.items, []) }));
     return { contact: { ...c, tags: parseJson(c.tags, []), blocked: !!c.blocked, bot_paused: !!c.bot_paused, window_open: windowOpen(c) }, messages, orders, quick_replies: parseJson(q.get(`SELECT value FROM project_settings WHERE project_id=? AND key='automation'`, ctx.project.id)?.value, {}).quick_replies || [] };
+  });
+
+  const replyTo = (c, mid) => (mid ? q.val('SELECT id FROM messages WHERE id=? AND contact_id=? AND wa_message_id IS NOT NULL', mid, c.id) ?? null : null);
+  const ownMessage = (ctx) => {
+    const m = q.get('SELECT * FROM messages WHERE id=? AND project_id=? AND hidden=0', ctx.params.id, ctx.project.id);
+    if (!m) throw notFound('Message not found');
+    return m;
+  };
+  app.post('/api/inbox/messages/:id/reaction', inProject, perm('inbox.reply'), async (ctx) => {
+    const m = ownMessage(ctx), emoji = String(ctx.body.emoji || '');
+    if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}/u.test(emoji))) throw badRequest('Choose an emoji');
+    const c = q.get('SELECT * FROM contacts WHERE id=?', m.contact_id);
+    if (!c || c.blocked) throw badRequest('This contact is blocked. Unblock to react.');
+    if (!m.wa_message_id || m.deleted_at) throw badRequest('This message cannot be reacted to');
+    if (!windowOpen(c)) throw new HttpError(422, 'More than 24 hours since this customer last wrote, so WhatsApp does not allow a reaction now.', { code: 'WINDOW_CLOSED' });
+    await wa.sendReaction(getWa(ctx.project.id), m.phone, m.wa_message_id, emoji);
+    q.run('UPDATE messages SET reaction=?, updated_at=? WHERE id=?', emoji || null, now(), m.id);
+    return { ok: true };
+  });
+  // Removes the message from this panel only: the WhatsApp Business API has no "delete for everyone". Logs keep the record.
+  app.delete('/api/inbox/messages/:id', inProject, perm('inbox.reply'), (ctx) => {
+    const m = ownMessage(ctx);
+    if (m.status === 'queued') throw badRequest('This message is still being sent. Try again in a moment.');
+    q.run('UPDATE messages SET hidden=1, updated_at=? WHERE id=?', now(), m.id);
+    const last = q.get('SELECT body,type,template_name FROM messages WHERE contact_id=? AND hidden=0 ORDER BY id DESC LIMIT 1', m.contact_id);
+    q.run('UPDATE contacts SET last_message_preview=? WHERE id=?', last ? (last.body || (last.template_name ? `Template: ${last.template_name}` : last.type)).slice(0, 120) : null, m.contact_id);
+    return { ok: true };
   });
 
   app.post('/api/inbox/conversations/:id/messages', inProject, perm('inbox.reply'), async (ctx) => {
@@ -275,11 +306,11 @@ export default function (app) {
         const type = ['image', 'video', 'document', 'audio'].includes(b.type) ? b.type : 'image';
         const abs = b.media_url.startsWith('/uploads/') ? `${(process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '')}${b.media_url}` : b.media_url;
         if (!isHttpUrl(abs)) throw badRequest('Media must be an uploaded file or a public URL');
-        id = queueOut(ctx.project.id, c, { type, media_url: abs, body: b.text || null, sent_by: ctx.user.id });
+        id = queueOut(ctx.project.id, c, { type, media_url: abs, body: b.text || null, sent_by: ctx.user.id, reply_to: replyTo(c, b.reply_to) });
       } else {
         if (!b.text || !String(b.text).trim()) throw badRequest('Type a message first');
         if (String(b.text).length > 4096) throw badRequest('Message is too long (max 4096 characters)');
-        id = queueOut(ctx.project.id, c, { body: personalize(String(b.text).trim(), c), sent_by: ctx.user.id });
+        id = queueOut(ctx.project.id, c, { body: personalize(String(b.text).trim(), c), sent_by: ctx.user.id, reply_to: replyTo(c, b.reply_to) });
       }
     }
     await processQueue();
@@ -304,7 +335,7 @@ export default function (app) {
     required(ctx.body, ['phone', 'text']);
     const phone = normalizePhone(ctx.body.phone, ctx.project.default_country_code);
     if (!validPhone(phone)) throw badRequest('Enter a valid phone number');
-    const c = await handleInbound({ projectId: ctx.project.id, phone, name: ctx.body.name, text: String(ctx.body.text).slice(0, 1000) });
+    const c = await handleInbound({ projectId: ctx.project.id, phone, name: ctx.body.name, text: String(ctx.body.text).slice(0, 1000), waId: `wamid.SIM${Date.now()}${Math.random().toString(36).slice(2, 8)}` });
     await processQueue();
     return { contact_id: c?.id };
   });

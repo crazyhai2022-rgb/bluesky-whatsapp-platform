@@ -1,4 +1,5 @@
-import { get, post, put, uploadFile } from '../api.js';
+import { get, post, put, del, uploadFile } from '../api.js';
+import { messageMenu, closeMenu, attachMenu, quoteView, reactionView } from '../msgactions.js';
 import { S, can, hooks } from '../state.js';
 import { h, mount, clear, icon, btn, input, textarea, select, field, pageHead, tutorialParts, avatar, toast, openModal, fmtTime, fmtDate, timeAgo, badge, pills, empty, loading, cap, notice, debounce } from '../ui.js';
 
@@ -161,6 +162,7 @@ export default async function render({ el, onCleanup }) {
   const goBack = () => (history.state?.cxChat ? history.back() : closeChat());
   const onPop = () => { if (wrap.classList.contains('info-open') && history.state?.cxChat && !history.state.cxInfo) wrap.classList.remove('info-open'); else if (wrap.classList.contains('chat-open') && !history.state?.cxChat) closeChat(); };
   window.addEventListener('popstate', onPop);
+  onCleanup(closeMenu);
   const showInfo = () => { if (!isPhone()) return; history.pushState({ cxChat: 1, cxInfo: 1 }, ''); wrap.classList.add('info-open'); };
   const LASTKEY = () => `inbox_last_${S.project?.id}`;
   async function open(id) {
@@ -173,6 +175,7 @@ export default async function render({ el, onCleanup }) {
   }
 
   function drawChat() {
+    closeMenu();
     const { contact, messages, quick_replies } = st.data;
     const prevTa = chatBox.querySelector('textarea.msg-in'), prevBody = chatBox.querySelector('#chat-body');
     const draft = prevTa && prevTa.dataset.cid === String(contact.id) ? prevTa.value : '';
@@ -182,9 +185,21 @@ export default async function render({ el, onCleanup }) {
     let last = null;
     if (st.data.demo) body.append(h('div', { class: 'chat-label' }, 'Example: How conversations turn into sales'));
     const lastErrId = [...messages].reverse().find((x) => x.error)?.id;
+    const replying = st.reply?.cid === contact.id ? messages.find((x) => x.id === st.reply.id) : null;
+    const canReply = !st.data.demo && contact.window_open && !contact.blocked && can('inbox.reply');
+    const actions = (m) => ({
+      react: canReply && m.on_wa && !m.deleted_at && m.status !== 'failed' ? async (emoji) => { try { await post(`/api/inbox/messages/${m.id}/reaction`, { emoji }); await open(contact.id); } catch (e) { toast(e.message, 'err'); } } : null,
+      reply: canReply && m.on_wa && !m.deleted_at ? () => { st.reply = { cid: contact.id, id: m.id }; drawChat(); chatBox.querySelector('textarea.msg-in')?.focus(); } : null,
+      copy: m.body ? () => navigator.clipboard.writeText(m.body).then(() => toast('Copied', 'ok'), () => toast('Could not copy', 'err')) : null,
+      edit: canReply && m.direction === 'out' && m.type === 'text' && m.body && !m.deleted_at ? () => { const t = chatBox.querySelector('textarea.msg-in'); t.value = m.body; t.focus(); toast('Change the text and send: it goes as a new message', 'ok'); } : null,
+      remove: can('inbox.reply') ? () => openModal({ title: 'Delete message?', body: h('p', {}, 'It is removed from this panel only. The WhatsApp Business API cannot delete it from the customer\'s phone.'),
+        actions: [{ label: 'Cancel' }, { label: 'Delete from panel', primary: true, onClick: async () => { await del(`/api/inbox/messages/${m.id}`); await open(contact.id); loadList(); } }] }) : null,
+    });
     for (const m of messages) {
       if (!st.data.demo && dayKey(m.created_at) !== last) { last = dayKey(m.created_at); body.append(h('div', { class: 'day-sep' }, fmtDate(m.created_at))); }
-      body.append(h('div', { class: `bubble ${m.direction === 'out' ? 'out' : ''} ${['bot', 'flow', 'ai'].includes(m.source) ? 'bot' : ''} ${m.status === 'failed' ? 'failed' : ''}` },
+      const bubble = h('div', { class: `bubble ${m.direction === 'out' ? 'out' : ''} ${['bot', 'flow', 'ai'].includes(m.source) ? 'bot' : ''} ${m.status === 'failed' ? 'failed' : ''} ${m.reaction || m.peer_reaction ? 'has-react' : ''}`, 'data-mid': String(m.id) },
+        quoteView(m.quote, contact, (id) => { const t = body.querySelector(`[data-mid="${id}"]`); if (!t) return; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1200); }),
+        m.deleted_at ? h('i', { class: 'muted' }, '🚫 This message was deleted') : null,
         m.type === 'image' && m.media_url ? h('img', { src: m.media_url, alt: 'Image', loading: 'lazy' }) : null,
         m.type === 'video' && m.media_url ? h('video', { src: m.media_url, controls: true }) : null,
         ['document', 'audio'].includes(m.type) && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, `${cap(m.type)} attachment`) : null,
@@ -192,7 +207,10 @@ export default async function render({ el, onCleanup }) {
         m.template_name ? h('div', { class: 'small muted' }, `Template: ${m.template_name}`) : null, m.body,
         m.type === 'template' ? tplFoot(m) : null,
         m.type === 'interactive' ? interactiveView(m) : null,
-        h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, fmtTime(m.created_at), tick(m)), m.error ? errView(m.error, m.id === lastErrId) : null));
+        h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, m.edited_at ? h('span', {}, 'Edited · ') : null, fmtTime(m.created_at), tick(m)), m.error ? errView(m.error, m.id === lastErrId) : null,
+        reactionView(m));
+      if (!st.data.demo) attachMenu(bubble, () => messageMenu(bubble, m, actions(m)));
+      body.append(bubble);
     }
     const demo = !!st.data.demo, closed = !contact.window_open;
     if (demo) { const bs = body.querySelectorAll('.bubble'); messages.forEach((m, i) => { if (m.cta && bs[i]) bs[i].after(h('div', { class: 'wa-cta' }, icon('phone', 'sm'), m.cta)); }); }
@@ -203,12 +221,12 @@ export default async function render({ el, onCleanup }) {
     const emojiPop = h('div', { class: 'emoji-pop up hidden' }, EMOJIS.flatMap(([title, list]) => [h('div', { class: 'emoji-h' }, title), ...list.split(' ').map((x) => h('button', { type: 'button', onClick: () => putEmoji(x) }, x))]));
     const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf', class: 'hidden', onChange: async () => {
       const f = fileIn.files[0]; if (!f) return;
-      try { const up = await uploadFile(await forWhatsApp(f)); const type = f.type.startsWith('video') ? 'video' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: ta.value }); await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
+      try { const up = await uploadFile(await forWhatsApp(f)); const type = f.type.startsWith('video') ? 'video' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: ta.value, reply_to: replying?.id }); st.reply = null; await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
       fileIn.value = '';
     } });
     async function send() {
       const text = ta.value.trim(); if (!text) return;
-      try { await post(`/api/inbox/conversations/${contact.id}/messages`, { text }); ta.value = ''; await open(contact.id); loadList(); }
+      try { await post(`/api/inbox/conversations/${contact.id}/messages`, { text, reply_to: replying?.id }); st.reply = null; ta.value = ''; await open(contact.id); loadList(); }
       catch (e) { toast(e.message, 'err'); if (e.details?.code === 'WINDOW_CLOSED') open(contact.id); }
     }
     const qr = quick_replies.length ? select([['', 'Quick replies…'], ...quick_replies.map((q, i) => [String(i), q.title])], '', { style: { width: '150px' }, 'aria-label': 'Quick replies', onChange: (e) => { if (e.target.value !== '') { ta.value = quick_replies[+e.target.value].text; ta.focus(); } e.target.value = ''; } }) : null;
@@ -220,6 +238,7 @@ export default async function render({ el, onCleanup }) {
       body,
       closed && !contact.blocked && !demo ? h('div', { style: { padding: '8px 12px 0' } }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
       quick_replies.length && !closed && !demo && !contact.blocked && can('inbox.reply') ? h('div', { class: 'qr-chips' }, quick_replies.map((x) => h('button', { type: 'button', onClick: () => { ta.value = x.text; ta.focus(); } }, x.title))) : null,
+      replying && canReply ? h('div', { class: 'reply-bar' }, quoteView(replying, contact), h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': 'Cancel reply', onClick: () => { st.reply = null; drawChat(); } }, icon('x'))) : null,
       h('div', { class: 'composer-wrap' }, emojiPop, h('div', { class: 'composer' },
         h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Emoji', title: 'Emoji', disabled: demo || closed || !can('inbox.reply'), onClick: () => emojiPop.classList.toggle('hidden') }, icon('smile')), ta,
         qr, h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Attach file', title: 'Attach file', disabled: demo || closed || !can('inbox.reply'), onClick: () => fileIn.click() }, icon('clip')), fileIn,

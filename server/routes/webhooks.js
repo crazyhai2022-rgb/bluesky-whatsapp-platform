@@ -3,7 +3,7 @@ import { q } from '../lib/db.js';
 import { getWa } from '../lib/core.js';
 import { now, HttpError } from '../lib/util.js';
 import * as wa from '../lib/wa.js';
-import { handleInbound, applyStatus } from '../lib/engine.js';
+import { handleInbound, applyStatus, applyChange } from '../lib/engine.js';
 
 const log = (pid, kind, ok, summary) => q.run('INSERT INTO webhook_events(project_id,kind,ok,summary,created_at) VALUES(?,?,?,?,?)', pid, kind, ok ? 1 : 0, String(summary).slice(0, 300), now());
 
@@ -44,8 +44,9 @@ export default function (app) {
         const v = ch.value || {};
         const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
         for (const m of v.messages || []) {
+          if (applyChange(pid, m)) { n++; continue; }
           const { text, type, replyId } = extractText(m);
-          await handleInbound({ projectId: pid, phone: m.from, name: names[m.from], text, type, replyId, waId: m.id });
+          await handleInbound({ projectId: pid, phone: m.from, name: names[m.from], text, type, replyId, waId: m.id, contextId: m.context?.id });
           n++;
         }
         for (const s of v.statuses || []) {

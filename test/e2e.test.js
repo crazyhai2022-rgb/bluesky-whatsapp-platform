@@ -1024,3 +1024,31 @@ test('Flow Builder: gallery of 72 flows, graph engine (buttons, list, questions,
   assert.equal(after.length, 2, 'the chosen option sent the next message');
   await api('DELETE', `/api/flows/${mk.body.id}`, P);
 });
+
+test('chat actions: reply quotes, reactions both ways, customer edit/delete, delete from panel', async () => {
+  const P = { token: tok.demo, project: demoPid };
+  const { handleInbound, applyChange } = await import('../server/lib/engine.js');
+  const ph = '919000033344';
+  const c = await handleInbound({ projectId: demoPid, phone: ph, name: 'Meena', text: 'zq first', waId: 'wamid.IN1' });
+  const conv = async () => (await api('GET', `/api/inbox/conversations/${c.id}`, P)).body.messages;
+  const first = (await conv()).find((m) => m.body === 'zq first');
+  const sent = await api('POST', `/api/inbox/conversations/${c.id}/messages`, { ...P, body: { text: 'zq answer', reply_to: first.id } });
+  assert.equal(sent.status, 200);
+  const mine = (await conv()).find((m) => m.id === sent.body.message.id);
+  assert.equal(mine.quote.body, 'zq first');
+  assert.equal((await api('POST', `/api/inbox/messages/${first.id}/reaction`, { ...P, body: { emoji: 'abc' } })).status, 400);
+  assert.equal((await api('POST', `/api/inbox/messages/${first.id}/reaction`, { ...P, body: { emoji: '👍' } })).status, 200);
+  applyChange(demoPid, { type: 'reaction', reaction: { message_id: 'wamid.IN1', emoji: '❤️' } });
+  let m = (await conv()).find((x) => x.id === first.id);
+  assert.deepEqual([m.reaction, m.peer_reaction], ['👍', '❤️']);
+  applyChange(demoPid, { type: 'edit', edit: { original_message_id: 'wamid.IN1', message: { type: 'text', text: { body: 'zq changed' } } } });
+  m = (await conv()).find((x) => x.id === first.id); assert.equal(m.body, 'zq changed'); assert.ok(m.edited_at);
+  applyChange(demoPid, { type: 'revoke', revoke: { original_message_id: 'wamid.IN1' } });
+  const after = await conv();
+  assert.equal(after.find((x) => x.id === first.id).body, null);
+  assert.equal(after.find((x) => x.id === mine.id).quote.body, null);
+  assert.equal((await api('DELETE', `/api/inbox/messages/${mine.id}`, { token: tok.demo, project: emptyPid })).status, 404);
+  assert.equal((await api('DELETE', `/api/inbox/messages/${mine.id}`, { token: tok.viewer, project: demoPid })).status, 403);
+  assert.equal((await api('DELETE', `/api/inbox/messages/${mine.id}`, P)).status, 200);
+  assert.ok(!(await conv()).some((x) => x.id === mine.id));
+});

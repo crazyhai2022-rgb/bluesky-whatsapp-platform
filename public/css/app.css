@@ -912,3 +912,27 @@ body.co-open { overflow: hidden; }
 .emoji-pop.up { max-height: min(320px, 45vh); overflow-y: auto; overscroll-behavior: contain; grid-auto-rows: max-content; max-width: calc(100vw - 36px); }
 .emoji-pop .emoji-h { grid-column: 1 / -1; font-size: 11.5px; font-weight: 700; color: var(--muted); padding: 6px 4px 2px; }
 @media (max-width: 420px) { .emoji-pop.up { grid-template-columns: repeat(7, 1fr); } }
+
+/* message actions: arrow, menu / bottom sheet, quotes, reactions */
+.bubble { position: relative; } .bubble.has-react { margin-bottom: 16px; } .bubble.picked { filter: brightness(.96); } .bubble.flash { outline: 2px solid #25d366; }
+.msg-more { position: absolute; top: 2px; right: 2px; width: 26px; height: 22px; border: 0; border-radius: 6px; background: rgba(255,255,255,.92); color: #54656f; font-size: 17px; line-height: 14px; cursor: pointer; opacity: 0; box-shadow: 0 1px 3px rgba(11,20,26,.2); }
+.bubble:hover .msg-more, .msg-more:focus-visible { opacity: 1; }
+.msg-back { position: fixed; inset: 0; z-index: 90; }
+.msg-menu { position: fixed; z-index: 91; width: 300px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 6px; }
+.mm-react, .mm-more, .mm-list { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(11,20,26,.22); }
+.mm-react { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-radius: 30px; }
+.mm-react button, .mm-more button { border: 0; background: none; font-size: 23px; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; color: inherit; }
+.mm-react button:hover, .mm-more button:hover, .mm-react button.on, .mm-more button.on { background: var(--hover); }
+.mm-more { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; padding: 6px; border-radius: 14px; } .mm-more.hidden { display: none; }
+.mm-list { border-radius: 14px; overflow: hidden; }
+.mm-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 16px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; } .mm-item:hover { background: var(--hover); } .mm-item.danger { color: var(--bad); }
+.quote { display: block; border-left: 4px solid #25d366; background: rgba(11,20,26,.06); border-radius: 6px; padding: 5px 8px; margin-bottom: 5px; font-size: 13px; cursor: pointer; max-width: 100%; overflow: hidden; }
+.quote b { display: block; color: #0a7c55; font-size: 12.5px; } .quote span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; opacity: .8; }
+.reacts { position: absolute; bottom: -14px; left: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1px 7px; font-size: 14px; line-height: 20px; box-shadow: 0 1px 3px rgba(11,20,26,.18); white-space: nowrap; }
+.reply-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px 0; } .reply-bar .quote { flex: 1; margin: 0; cursor: default; background: var(--surface); }
+@media (hover: none) { .msg-more { display: none; } .inbox-full .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
+@media (max-width: 800px) {
+  .msg-back { background: rgba(11,20,26,.45); }
+  .msg-menu { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-width: none; max-height: 85vh; overflow-y: auto; }
+  .mm-item { padding: 15px 18px; font-size: 16px; }
+}

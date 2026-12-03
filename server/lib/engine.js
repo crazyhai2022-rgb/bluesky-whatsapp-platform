@@ -43,10 +43,10 @@ export function queueOut(projectId, contact, spec) {
     if (tp) spec = { ...spec, media_url: spec.media_url ?? tp.header_media_url ?? null, payload: { ...(spec.payload || {}), view: { header_type: tp.header_type, header_text: tp.header_text, footer: tp.footer, buttons: parseJson(tp.buttons, []) } } };
   }
   const r = q.run(
-    `INSERT INTO messages(project_id,contact_id,phone,direction,type,body,media_url,template_name,payload,status,source,campaign_id,sent_by,created_at,updated_at)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO messages(project_id,contact_id,phone,direction,type,body,media_url,template_name,payload,status,source,campaign_id,sent_by,created_at,updated_at,reply_to)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     projectId, contact.id, contact.phone, 'out', spec.type || 'text', spec.body ?? null, spec.media_url ?? null, spec.template_name ?? null,
-    spec.payload ? JSON.stringify(spec.payload) : null, 'queued', spec.source || 'agent', spec.campaign_id ?? null, spec.sent_by ?? null, t, t,
+    spec.payload ? JSON.stringify(spec.payload) : null, 'queued', spec.source || 'agent', spec.campaign_id ?? null, spec.sent_by ?? null, t, t, spec.reply_to ?? null,
   );
   touchContact(contact.id, { text: preview({ body: spec.body, template_name: spec.template_name, type: spec.type }), inbound: false });
   return Number(r.lastInsertRowid);
@@ -91,10 +91,11 @@ export async function processQueue(limit = 40) {
           res = await wa.sendTemplate(cfg, m.phone, p.header_url ? { ...tpl, header_media_url: p.header_url } : tpl, p.vars || []);
         } else if (m.type === 'interactive') {
           res = await wa.sendInteractive(cfg, m.phone, m.body, parseJson(m.payload, {}));
-        } else if (m.type === 'text') {
-          res = await wa.sendText(cfg, m.phone, m.body);
         } else {
-          res = await wa.sendMedia(cfg, m.phone, m.type, m.media_url, m.body);
+          // a reply quotes the earlier message on the customer's phone too
+          const quoted = m.reply_to && q.val('SELECT wa_message_id FROM messages WHERE id=?', m.reply_to);
+          const extra = quoted ? { context: { message_id: quoted } } : {};
+          res = m.type === 'text' ? await wa.sendText(cfg, m.phone, m.body, extra) : await wa.sendMedia(cfg, m.phone, m.type, m.media_url, m.body, extra);
         }
         q.run(`UPDATE messages SET status='sent', wa_message_id=?, updated_at=? WHERE id=?`, res.id, now(), m.id);
         usedCache.set(m.project_id, (usedCache.get(m.project_id) ?? 0) + 1);
@@ -122,6 +123,18 @@ function simulateDelivery(id) {
     }
   }, (1000 + Math.random() * 2000) * scale);
   t1.unref?.();
+}
+
+/** The customer reacted to, edited or deleted an earlier message: change that message instead of adding a new bubble. */
+export function applyChange(projectId, m) {
+  const set = (waId, sql, ...v) => waId && q.run(`UPDATE messages SET ${sql}, updated_at=? WHERE project_id=? AND wa_message_id=?`, ...v, now(), projectId, waId);
+  if (m.type === 'reaction') set(m.reaction?.message_id, 'peer_reaction=?', String(m.reaction?.emoji || '').slice(0, 16) || null);
+  else if (m.type === 'revoke') set(m.revoke?.original_message_id, 'deleted_at=?', now());
+  else if (m.type === 'edit') {
+    const n = m.edit?.message || {}, body = n.text?.body ?? n[n.type]?.caption;
+    if (body !== undefined) set(m.edit.original_message_id, 'body=?, edited_at=?', String(body).slice(0, 4096), now());
+  } else return false;
+  return true;
 }
 
 const STATUS_RANK = { queued: 0, sending: 0, sent: 1, delivered: 2, read: 3 };
@@ -208,15 +221,16 @@ export function upsertContact(projectId, phone, name, source = 'whatsapp', opts 
   return { contact: c, created };
 }
 
-export async function handleInbound({ projectId, phone, name, text, type = 'text', mediaUrl = null, waId = null, replyId = null }) {
+export async function handleInbound({ projectId, phone, name, text, type = 'text', mediaUrl = null, waId = null, replyId = null, contextId = null }) {
   phone = normalizePhone(phone, '');
   if (!validPhone(phone)) return null;
   if (waId && q.get('SELECT 1 FROM messages WHERE wa_message_id=?', waId)) return null; // Meta retries webhooks
   const { contact, created } = upsertContact(projectId, phone, name);
   const t = now();
+  const quoted = contextId ? q.val('SELECT id FROM messages WHERE project_id=? AND contact_id=? AND wa_message_id=?', projectId, contact.id, contextId) : null;
   q.run(
-    `INSERT INTO messages(project_id,contact_id,phone,direction,type,body,media_url,status,source,wa_message_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-    projectId, contact.id, phone, 'in', type, text, mediaUrl, 'received', 'customer', waId, t, t,
+    `INSERT INTO messages(project_id,contact_id,phone,direction,type,body,media_url,status,source,wa_message_id,created_at,updated_at,reply_to) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    projectId, contact.id, phone, 'in', type, text, mediaUrl, 'received', 'customer', waId, t, t, quoted ?? null,
   );
   touchContact(contact.id, { text: (text || type).slice(0, 120), inbound: true });
   sheetEvent(projectId, 'messages', { phone, name: contact.name, type, text });

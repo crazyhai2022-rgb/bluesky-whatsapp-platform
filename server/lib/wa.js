@@ -78,7 +78,9 @@ export async function sendRaw(cfg, to, payload) {
   }
   throw lastErr;
 }
-export const sendText = (cfg, to, body) => sendRaw(cfg, to, { type: 'text', text: { body, preview_url: true } });
+export const sendText = (cfg, to, body, extra) => sendRaw(cfg, to, { type: 'text', text: { body, preview_url: true }, ...extra });
+/** React to a message with an emoji; an empty string takes the reaction away. */
+export const sendReaction = (cfg, to, messageId, emoji) => sendRaw(cfg, to, { type: 'reaction', reaction: { message_id: messageId, emoji } });
 // Meta fetches media itself, so the link must be a full https:// address (uploads are stored as /uploads/…)
 export const absUrl = (u) => (/^https?:\/\//i.test(String(u || '')) ? String(u) : `${(process.env.PUBLIC_URL || '').replace(/\/$/, '')}${String(u || '').startsWith('/') ? '' : '/'}${u || ''}`);
 /** Tap-to-reply buttons (up to 3) or a list menu (up to 10 rows). `p` = { subtype:'buttons'|'list', buttons, button, sections, media } */
@@ -141,12 +143,12 @@ async function useMediaIds(cfg, o) {
   }
   return out;
 }
-export async function sendMedia(cfg, to, kind, link, caption) {
+export async function sendMedia(cfg, to, kind, link, caption, extra) {
   const file = !isMock(cfg) && localUpload(link);
   const media = file ? { id: await uploadMedia(cfg, file) } : { link: absUrl(link) };
   if (caption && kind !== 'audio') media.caption = caption;
   if (kind === 'document') media.filename = `document${path.extname(String(link).split('?')[0]) || '.pdf'}`;
-  return sendRaw(cfg, to, { type: kind, [kind]: media });
+  return sendRaw(cfg, to, { type: kind, [kind]: media, ...extra });
 }
 
 /** Build the "components" array for a template send, from stored template + variable values. */

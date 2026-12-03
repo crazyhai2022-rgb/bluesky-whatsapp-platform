@@ -300,3 +300,7 @@ try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT'); } catch { /* co
 
 try { db.exec('ALTER TABLE campaigns ADD COLUMN header_media_url TEXT'); } catch { /* column already exists */ }
 try { db.exec('ALTER TABLE wa_config ADD COLUMN messaging_limit TEXT'); } catch { /* column already exists */ }
+// chat actions: reply quotes, reactions (ours / the customer's), customer edits and deletes, "delete from this panel"
+for (const c of ['reply_to INTEGER', 'reaction TEXT', 'peer_reaction TEXT', 'edited_at TEXT', 'deleted_at TEXT', 'hidden INTEGER NOT NULL DEFAULT 0']) {
+  try { db.exec(`ALTER TABLE messages ADD COLUMN ${c}`); } catch { /* column already exists */ }
+}
