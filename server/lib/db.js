@@ -300,6 +300,10 @@ try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT'); } catch { /* co
 
 try { db.exec('ALTER TABLE campaigns ADD COLUMN header_media_url TEXT'); } catch { /* column already exists */ }
 try { db.exec('ALTER TABLE wa_config ADD COLUMN messaging_limit TEXT'); } catch { /* column already exists */ }
+// phones / browsers that asked for new-message notifications
+db.exec(`CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  p256dh TEXT NOT NULL, auth TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL)`);
 // chat actions: reply quotes, reactions (ours / the customer's), customer edits and deletes, "delete from this panel"
 for (const c of ['reply_to INTEGER', 'reaction TEXT', 'peer_reaction TEXT', 'edited_at TEXT', 'deleted_at TEXT', 'hidden INTEGER NOT NULL DEFAULT 0']) {
   try { db.exec(`ALTER TABLE messages ADD COLUMN ${c}`); } catch { /* column already exists */ }

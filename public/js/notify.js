@@ -1,7 +1,7 @@
 // A short "ding" when a customer message arrives, on any page of the dashboard and the chat app.
 // The sound is generated in the browser (no audio file). Browsers allow sound only after the first tap or key press.
 // When the tab or app is in the background, a phone / desktop notification is shown too (after the person allows it).
-import { get, store } from './api.js';
+import { get, post, store } from './api.js';
 import { S, can, hooks } from './state.js';
 import { h, icon, toast } from './ui.js';
 
@@ -37,8 +37,34 @@ export function ding() {
 const canNotify = () => 'Notification' in window;
 // Android only shows notifications through a service worker
 const worker = () => navigator.serviceWorker?.register('/sw.js').then(() => navigator.serviceWorker.ready).catch(() => null);
+// register this device with the server so notifications arrive even when the app is closed (or remove it)
+export async function syncPush() {
+  if (!canNotify() || !('PushManager' in window) || Notification.permission !== 'granted' || !store.token) return false;
+  const reg = await worker(); if (!reg?.pushManager) return false;
+  let sub = await reg.pushManager.getSubscription();
+  if (!soundOn()) { if (sub) await stopPush(); return false; }
+  const { key } = await get('/api/push/key', { noProject: true });
+  const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const old = sub?.options?.applicationServerKey;
+  if (old && String(new Uint8Array(old)) !== String(raw)) { await sub.unsubscribe(); sub = null; }
+  sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+  const j = sub.toJSON();
+  await post('/api/push/subscribe', { endpoint: j.endpoint, keys: j.keys }, { noProject: true });
+  pushing = true;
+  return true;
+}
+export async function stopPush() {
+  pushing = false;
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+    if (!sub) return;
+    const told = store.token ? post('/api/push/unsubscribe', { endpoint: sub.endpoint }, { noProject: true, silent401: true }).catch(() => {}) : null; // read the token before sign-out clears it
+    await Promise.all([told, sub.unsubscribe()]);
+  } catch { /* nothing to remove */ }
+}
+let pushing = false;
 async function popup(title, body, contactId) {
-  if (!canNotify() || Notification.permission !== 'granted') return;
+  if (pushing || !canNotify() || Notification.permission !== 'granted') return; // with push on, the server's notification is the one shown
   const url = `${location.pathname}#/inbox${contactId ? `?contact=${contactId}` : ''}`;
   const opts = { body, icon: '/brand/app-192.png', badge: '/brand/app-192.png', tag: `chat-${contactId || 'new'}`, renotify: true, silent: soundOn(), data: { url } };
   try { const reg = await worker(); if (reg) return await reg.showNotification(title, opts); } catch { /* fall back below */ }
@@ -62,10 +88,11 @@ export function soundButton(cls = 'btn icon ghost') {
     if (soundOn() && ask()) {
       const p = await Notification.requestPermission();
       toast(p === 'granted' ? 'Message notifications are on' : 'Notifications were not allowed. The message sound stays on.', 'ok');
-      if (p === 'granted') worker();
+      if (p === 'granted') await syncPush().catch(() => toast('This browser could not register for notifications while the app is closed', 'err'));
     } else {
       write(KEY, soundOn() ? 'off' : 'on');
       toast(soundOn() ? 'Message sound is on' : 'Message sound and notifications are off', 'ok');
+      syncPush().catch(() => {});
     }
     paint(); if (soundOn()) setTimeout(ding, 80);
   } });
@@ -73,9 +100,10 @@ export function soundButton(cls = 'btn icon ghost') {
   return b;
 }
 
-let project = null, last = 0, busy = false;
+let project = null, last = 0, busy = false, synced = null;
 async function check() {
   if (busy || !S.project || !store.token || !can('inbox.view')) return;
+  if (synced !== store.token) { synced = store.token; syncPush().catch(() => {}); } // once per sign-in / page load
   busy = true;
   const id = S.project.id;
   try {

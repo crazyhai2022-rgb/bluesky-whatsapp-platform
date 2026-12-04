@@ -1056,3 +1056,45 @@ test('chat actions: reply quotes, reactions both ways, customer edit/delete, del
   assert.equal((await api('DELETE', `/api/inbox/messages/${mine.id}`, P)).status, 200);
   assert.ok(!(await conv()).some((x) => x.id === mine.id));
 });
+
+test('push: RFC 8291 vector, only browser push services, customer message reaches subscribed team devices', async () => {
+  const { encryptPayload, validEndpoint, vapidHeader, vapidKeys } = await import('../server/lib/push.js');
+  const body = encryptPayload({ p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' },
+    Buffer.from('V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24', 'base64url').toString(), { privateKey: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', salt: 'DGv6ra1nlYgDCS1FRnbzlw' });
+  assert.equal(body.length, 144);
+  assert.ok(body.toString('base64url').endsWith('pK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN'));
+
+  // the signature checks out against the public key the browser is given
+  const keys = vapidKeys(), pub = Buffer.from(keys.publicKey, 'base64url');
+  const [, jwt] = vapidHeader('https://fcm.googleapis.com/fcm/send/x').match(/t=([^,]+)/);
+  const [a, b, sig] = jwt.split('.');
+  const key = crypto.createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: pub.subarray(1, 33).toString('base64url'), y: pub.subarray(33).toString('base64url') } });
+  assert.ok(crypto.verify('sha256', Buffer.from(`${a}.${b}`), { key, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')));
+
+  for (const bad of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://evil.com/fcm.googleapis.com', 'https://fcm.googleapis.com.evil.com/x', 'https://fcm.googleapis.com:8443/x']) assert.equal(validEndpoint(bad), false, bad);
+
+  const dev = crypto.createECDH('prime256v1'); dev.generateKeys();
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/device-1', keys: { p256dh: dev.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
+  assert.equal((await api('POST', '/api/push/subscribe', { body: sub })).status, 401);
+  assert.equal((await api('POST', '/api/push/subscribe', { token: tok.demo, body: { ...sub, endpoint: 'https://evil.com/x' } })).status, 400);
+  assert.equal((await api('POST', '/api/push/subscribe', { token: tok.demo, body: sub })).status, 200);
+
+  const real = globalThis.fetch, calls = [];
+  let status = 201;
+  globalThis.fetch = (u, o) => (String(u).startsWith('https://fcm.googleapis.com') ? (calls.push([u, o]), Promise.resolve(new Response(null, { status }))) : real(u, o));
+  try {
+    const { handleInbound } = await import('../server/lib/engine.js');
+    const wait = () => new Promise((r) => setTimeout(r, 150));
+    await handleInbound({ projectId: demoPid, phone: '919000055566', name: 'Pushy', text: 'zq push' }); await wait();
+    assert.equal(calls.length, 1); assert.match(calls[0][1].headers.Authorization, /^vapid t=/);
+    await handleInbound({ projectId: emptyPid, phone: '919000055566', text: 'zq other' }); await wait();
+    const afterOther = calls.length; // the demo user owns that project too
+    assert.ok(afterOther >= 1);
+    // another user cannot remove my device; a device the push service says is gone is forgotten
+    await api('POST', '/api/push/unsubscribe', { token: tok.agent, body: { endpoint: sub.endpoint } });
+    status = 410; await handleInbound({ projectId: demoPid, phone: '919000055566', text: 'zq gone' }); await wait();
+    assert.equal(calls.length, afterOther + 1);
+    await handleInbound({ projectId: demoPid, phone: '919000055566', text: 'zq after' }); await wait();
+    assert.equal(calls.length, afterOther + 1);
+  } finally { globalThis.fetch = real; }
+});

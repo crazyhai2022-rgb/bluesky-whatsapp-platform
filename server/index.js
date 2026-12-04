@@ -15,6 +15,7 @@ import settings from './routes/settings.js';
 import webhooks from './routes/webhooks.js';
 import workspace from './routes/workspace.js';
 import messaging from './routes/messaging.js';
+import push from './routes/push.js';
 import commerce from './routes/commerce.js';
 import site, { htmlTransform } from './routes/site.js';
 import { seedSite, migratePlans, migrateBrand } from './site-seed.js';
@@ -28,7 +29,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function buildServer() {
   const { app, server } = createApp({ publicDir: path.join(ROOT, 'public'), uploadsDir: UPLOAD_DIR, htmlTransform });
   app.get('/api/health', () => ({ ok: true, time: new Date().toISOString() }));
-  for (const mod of [account, googleLogin, adminStats, admin, mobileApp, billing, settings, webhooks, workspace, messaging, commerce, site]) mod(app);
+  for (const mod of [account, googleLogin, adminStats, admin, mobileApp, billing, settings, webhooks, workspace, messaging, push, commerce, site]) mod(app);
   return server;
 }
 

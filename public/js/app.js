@@ -1,7 +1,7 @@
 import { get, post, store, setUnauthorizedHandler } from './api.js';
 import { S, can, navigate, hooks } from './state.js';
 import { CHAT_APP, CHAT_PAGES, NEEDS_WHATSAPP, renderTabs, renderHead, setupScreen, morePage } from './chatapp.js';
-import { soundButton } from './notify.js';
+import { soundButton, stopPush } from './notify.js';
 import { h, mount, icon, btn, field, input, select, passwordField, toast, openModal, loading, errorBox, avatar, empty, fmtDate, textarea } from './ui.js';
 
 /* ------------------------------------------------------------------ routes */
@@ -76,6 +76,7 @@ export function themePicker(extra = '') {
 
 /* ------------------------------------------------------------------ auth */
 function logout(silent) {
+  stopPush(); // a signed-out device must not keep receiving customer messages
   store.token = null; S.user = null; S.project = null; S.perms = []; shell = null;
   if (!silent) toast('Signed out');
   navigate('/login');
@@ -311,6 +312,9 @@ async function route() {
     if (!CHAT_PAGES.has(path.split('/')[0])) return location.assign(`/app${location.hash}`);
     if (!store.projectId && path !== 'projects') { const l = await get('/api/projects', { noProject: true }); if (l.projects.length === 1) store.projectId = String(l.projects[0].id); }
   }
+
+  // a tapped notification may belong to another project: switch to it first
+  { const np = new URLSearchParams(location.hash.split('?')[1] || '').get('project'); if (np && /^\d+$/.test(np) && String(S.project?.id) !== np) { store.projectId = np; S.project = null; } }
 
   if (ALIAS[path]) { const q = location.hash.includes('?') ? '?' + location.hash.split('?')[1] : ''; return location.replace(`#/${ALIAS[path]}${q}`); }
   const onProjects = path === 'projects', onAdmin = path.startsWith('admin/');

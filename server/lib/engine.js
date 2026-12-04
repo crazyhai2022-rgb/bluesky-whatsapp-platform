@@ -7,6 +7,7 @@ import { q } from './db.js';
 import { now, parseJson, normalizePhone, validPhone, rand } from './util.js';
 import { getWa, getPS, projectPlan, usage } from './core.js';
 import * as wa from './wa.js';
+import { pushNewMessage } from './push.js';
 import { aiReply, AI_DEFAULTS } from './ai.js';
 import { decrypt } from './crypto.js';
 import dns from 'node:dns/promises';
@@ -236,6 +237,7 @@ export async function handleInbound({ projectId, phone, name, text, type = 'text
   sheetEvent(projectId, 'messages', { phone, name: contact.name, type, text });
   const fresh = q.get('SELECT * FROM contacts WHERE id=?', contact.id);
   if (fresh.blocked) return fresh;
+  pushNewMessage(projectId, fresh, text || type).catch((e) => console.error('[push]', e.message)); // not awaited: Meta's webhook must be answered fast
   // opt-out keywords
   if (/^\s*(stop|unsubscribe)\s*$/i.test(text || '')) {
     q.run('UPDATE contacts SET subscribed=0 WHERE id=?', contact.id);
