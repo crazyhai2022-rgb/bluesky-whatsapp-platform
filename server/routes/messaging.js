@@ -313,7 +313,8 @@ export default function (app) {
         const type = ['image', 'video', 'document', 'audio'].includes(b.type) ? b.type : 'image';
         const abs = b.media_url.startsWith('/uploads/') ? `${(process.env.PUBLIC_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '')}${b.media_url}` : b.media_url;
         if (!isHttpUrl(abs)) throw badRequest('Media must be an uploaded file or a public URL');
-        id = queueOut(ctx.project.id, c, { type, media_url: abs, body: b.text || null, sent_by: ctx.user.id, reply_to: replyTo(c, b.reply_to) });
+        const voice = type === 'audio' && b.voice === true && abs.endsWith('.ogg'); // recorded in the chat box: arrives as a voice note
+        id = queueOut(ctx.project.id, c, { type, media_url: abs, body: type === 'audio' ? null : b.text || null, payload: voice ? { media: { kind: 'audio', voice: true } } : undefined, sent_by: ctx.user.id, reply_to: replyTo(c, b.reply_to) });
       } else {
         if (!b.text || !String(b.text).trim()) throw badRequest('Type a message first');
         if (String(b.text).length > 4096) throw badRequest('Message is too long (max 4096 characters)');

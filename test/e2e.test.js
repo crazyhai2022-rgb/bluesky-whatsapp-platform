@@ -1131,3 +1131,28 @@ test('customer sticker and voice note are downloaded from Meta, shown in the cha
     await assert.rejects(() => wa.downloadMedia({ access_token: 'x' }, '1'), /unexpected file address/);
   } finally { globalThis.fetch = real; }
 });
+
+test('voice note: recorded audio goes to WhatsApp as an OGG voice message', async () => {
+  const P = { token: tok.demo, project: demoPid };
+  const { handleInbound } = await import('../server/lib/engine.js');
+  const c = await handleInbound({ projectId: demoPid, phone: '919000099900', name: 'Voice', text: 'zq voice', waId: 'wamid.V1' });
+  const up = await api('POST', '/api/uploads', { ...P, body: { filename: 'v.ogg', mime: 'audio/ogg', data: Buffer.from('OggS-test').toString('base64'), projectId: demoPid } });
+  const r = await api('POST', `/api/inbox/conversations/${c.id}/messages`, { ...P, body: { media_url: up.body.url, type: 'audio', voice: true, text: 'ignored' } });
+  assert.equal(r.status, 200); assert.equal(r.body.message.body, null); assert.equal(JSON.parse(r.body.message.payload).media.voice, true);
+  const wa = await import('../server/lib/wa.js'), real = globalThis.fetch, sent = [];
+  globalThis.fetch = async (u, o) => { sent.push([String(u), o?.body]); return Response.json(String(u).endsWith('/media') ? { id: 'M9' } : { messages: [{ id: 'w' }] }); };
+  try { await wa.sendMedia({ access_token: 'x', phone_number_id: '9' }, '91', 'audio', `https://x.test${up.body.url}`, null, {}, true); } finally { globalThis.fetch = real; }
+  assert.deepEqual(JSON.parse(sent.at(-1)[1]).audio, { id: 'M9', voice: true });
+});
+
+test('voice note: WebM recording is re-packed into OGG', async () => {
+  const { webmToOgg } = await import('../public/js/ogg.js');
+  const el = (id, data) => Buffer.concat([Buffer.from(id, 'hex'), Buffer.from([0x80 | data.length]), data]);
+  const head = Buffer.concat([Buffer.from('OpusHead'), Buffer.from([1, 1, 0x38, 1, 0x80, 0xbb, 0, 0, 0, 0, 0])]);
+  const block = el('a3', Buffer.from([0x81, 0, 0, 0x80, 0xf8, 1, 2])); // one 20 ms packet
+  const open = (id) => Buffer.from(`${id}01ffffffffffffff`, 'hex'); // browsers leave these sizes open
+  const ogg = Buffer.from(webmToOgg(Buffer.concat([open('18538067'), el('1654ae6b', el('ae', el('63a2', head))), open('1f43b675'), block, block])));
+  assert.equal(ogg.toString('latin1').split('OggS').length - 1, 3);
+  assert.ok(ogg.includes('OpusHead') && ogg.includes('OpusTags'));
+  assert.throws(() => webmToOgg(Buffer.from('nonsense')), /no sound/);
+});

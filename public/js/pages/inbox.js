@@ -1,4 +1,5 @@
 import { get, post, put, del, uploadFile } from '../api.js';
+import { startVoice } from '../voice.js';
 import { messageMenu, closeMenu, attachMenu, quoteView, reactionView } from '../msgactions.js';
 import { S, can, hooks } from '../state.js';
 import { h, mount, clear, icon, btn, input, textarea, select, field, pageHead, tutorialParts, avatar, toast, openModal, fmtTime, fmtDate, timeAgo, badge, pills, empty, loading, cap, notice, debounce } from '../ui.js';
@@ -177,6 +178,7 @@ export default async function render({ el, onCleanup }) {
   const onPop = () => { if (wrap.classList.contains('info-open') && history.state?.cxChat && !history.state.cxInfo) wrap.classList.remove('info-open'); else if (wrap.classList.contains('chat-open') && !history.state?.cxChat) closeChat(); };
   window.addEventListener('popstate', onPop);
   onCleanup(closeMenu);
+  onCleanup(() => st.rec?.cancel()); // leaving the page switches the microphone off
   const showInfo = () => { if (!isPhone()) return; history.pushState({ cxChat: 1, cxInfo: 1 }, ''); wrap.classList.add('info-open'); };
   const LASTKEY = () => `inbox_last_${S.project?.id}`;
   async function open(id) {
@@ -190,6 +192,7 @@ export default async function render({ el, onCleanup }) {
 
   function drawChat() {
     closeMenu();
+    if (st.rec && st.rec.cid !== st.data.contact.id) st.rec.cancel(); // another chat was opened: drop the recording
     const { contact, messages, quick_replies } = st.data;
     const prevTa = chatBox.querySelector('textarea.msg-in'), prevBody = chatBox.querySelector('#chat-body');
     const draft = prevTa && prevTa.dataset.cid === String(contact.id) ? prevTa.value : '';
@@ -206,7 +209,7 @@ export default async function render({ el, onCleanup }) {
       react: canReply && m.on_wa && !m.deleted_at && m.status !== 'failed' ? async (emoji) => { try { await post(`/api/inbox/messages/${m.id}/reaction`, { emoji }); await open(contact.id); } catch (e) { toast(e.message, 'err'); } } : null,
       reply: canReply && m.on_wa && !m.deleted_at ? () => { st.reply = { cid: contact.id, id: m.id }; drawChat(); chatBox.querySelector('textarea.msg-in')?.focus(); } : null,
       copy: m.body ? () => navigator.clipboard.writeText(m.body).then(() => toast('Copied', 'ok'), () => toast('Could not copy', 'err')) : null,
-      edit: canReply && m.direction === 'out' && m.type === 'text' && m.body && !m.deleted_at ? () => { const t = chatBox.querySelector('textarea.msg-in'); t.value = m.body; t.focus(); toast('Change the text and send: it goes as a new message', 'ok'); } : null,
+      edit: canReply && m.direction === 'out' && m.type === 'text' && m.body && !m.deleted_at ? () => { const t = chatBox.querySelector('textarea.msg-in'); t.value = m.body; t.dispatchEvent(new Event('input')); t.focus(); toast('Change the text and send: it goes as a new message', 'ok'); } : null,
       remove: can('inbox.reply') ? () => openModal({ title: 'Delete message?', body: h('p', {}, 'It is removed from this panel only. The WhatsApp Business API cannot delete it from the customer\'s phone.'),
         actions: [{ label: 'Cancel' }, { label: 'Delete from panel', primary: true, onClick: async () => { await del(`/api/inbox/messages/${m.id}`); await open(contact.id); loadList(); } }] }) : null,
     });
@@ -230,7 +233,7 @@ export default async function render({ el, onCleanup }) {
     const ta = textarea({ placeholder: demo ? 'Type a message' : closed ? 'More than 24 hours since the customer wrote. Send a template to restart the chat.' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
       onKeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
     ta.value = draft;
-    const putEmoji = (x) => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); emojiPop.classList.add('hidden'); };
+    const putEmoji = (x) => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); ta.dispatchEvent(new Event('input')); emojiPop.classList.add('hidden'); };
     const emojiPop = h('div', { class: 'emoji-pop up hidden' }, EMOJIS.flatMap(([title, list]) => [h('div', { class: 'emoji-h' }, title), ...list.split(' ').map((x) => h('button', { type: 'button', onClick: () => putEmoji(x) }, x))]));
     const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf,audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,.m4a', class: 'hidden', onChange: async () => {
       const f = fileIn.files[0]; if (!f) return;
@@ -239,10 +242,28 @@ export default async function render({ el, onCleanup }) {
     } });
     async function send() {
       const text = ta.value.trim(); if (!text) return;
-      try { await post(`/api/inbox/conversations/${contact.id}/messages`, { text, reply_to: replying?.id }); st.reply = null; ta.value = ''; await open(contact.id); loadList(); }
+      try { await post(`/api/inbox/conversations/${contact.id}/messages`, { text, reply_to: replying?.id }); st.reply = null; ta.value = ''; syncBtn(); await open(contact.id); loadList(); }
       catch (e) { toast(e.message, 'err'); if (e.details?.code === 'WINDOW_CLOSED') open(contact.id); }
     }
-    const qr = quick_replies.length ? select([['', 'Quick replies…'], ...quick_replies.map((q, i) => [String(i), q.title])], '', { style: { width: '150px' }, 'aria-label': 'Quick replies', onChange: (e) => { if (e.target.value !== '') { ta.value = quick_replies[+e.target.value].text; ta.focus(); } e.target.value = ''; } }) : null;
+    // like WhatsApp: the round button is a microphone while the box is empty, and "send" once something is typed
+    const canType = !(demo || closed || contact.blocked || !can('inbox.reply'));
+    const mainBtn = h('button', { type: 'button', class: 'cbtn csend', disabled: !canType, onClick: () => (ta.value.trim() ? send() : record()) });
+    const syncBtn = () => { const mic = !ta.value.trim(), label = mic ? 'Record voice message' : 'Send'; if (mainBtn.dataset.mic === String(mic)) return; mainBtn.dataset.mic = String(mic); mainBtn.setAttribute('aria-label', label); mainBtn.title = label; mount(mainBtn, icon(mic ? 'mic' : 'send')); };
+    ta.addEventListener('input', syncBtn); syncBtn();
+    async function record() {
+      if (st.rec || st.starting) return;
+      st.starting = true;
+      const cid = contact.id, replyId = replying?.id;
+      const rec = await startVoice({
+        onSend: async (file, voice) => { const up = await uploadFile(file); await post(`/api/inbox/conversations/${cid}/messages`, { media_url: up.url, type: 'audio', voice, reply_to: replyId }); st.reply = null; },
+        onClose: async () => { st.rec = null; if (st.active === cid) { await open(cid); loadList(); } },
+      });
+      st.starting = false;
+      if (!rec) return;
+      if (st.active !== cid || !wrap.isConnected) { st.rec = { ...rec, cid }; rec.cancel(); return; }
+      st.rec = { ...rec, cid }; drawChat();
+    }
+    const qr = quick_replies.length ? select([['', 'Quick replies…'], ...quick_replies.map((q, i) => [String(i), q.title])], '', { style: { width: '150px' }, 'aria-label': 'Quick replies', onChange: (e) => { if (e.target.value !== '') { ta.value = quick_replies[+e.target.value].text; ta.dispatchEvent(new Event('input')); ta.focus(); } e.target.value = ''; } }) : null;
     mount(chatBox,
       demo ? null : h('div', { class: 'chat-head' }, h('button', { type: 'button', class: 'btn icon ghost chat-back', 'aria-label': 'Back to conversations', onClick: goBack }, icon('back')), avatar(contact),
         h('div', { class: 'grow chat-who', onClick: showInfo }, h('b', {}, contact.name || contact.phone), h('div', { class: 'small muted' }, contact.phone)),
@@ -250,13 +271,13 @@ export default async function render({ el, onCleanup }) {
         h('a', { class: 'btn icon ghost chat-call', href: `tel:+${String(contact.phone).replace(/\D/g, '')}`, 'aria-label': 'Call', title: 'Call' }, icon('phone'))),
       body,
       closed && !contact.blocked && !demo ? h('div', { style: { padding: '8px 12px 0' } }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
-      quick_replies.length && !closed && !demo && !contact.blocked && can('inbox.reply') ? h('div', { class: 'qr-chips' }, quick_replies.map((x) => h('button', { type: 'button', onClick: () => { ta.value = x.text; ta.focus(); } }, x.title))) : null,
+      quick_replies.length && !closed && !demo && !contact.blocked && can('inbox.reply') ? h('div', { class: 'qr-chips' }, quick_replies.map((x) => h('button', { type: 'button', onClick: () => { ta.value = x.text; ta.dispatchEvent(new Event('input')); ta.focus(); } }, x.title))) : null,
       replying && canReply ? h('div', { class: 'reply-bar' }, quoteView(replying, contact), h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': 'Cancel reply', onClick: () => { st.reply = null; drawChat(); } }, icon('x'))) : null,
-      h('div', { class: 'composer-wrap' }, emojiPop, h('div', { class: 'composer' },
+      h('div', { class: 'composer-wrap' }, emojiPop, st.rec?.cid === contact.id ? st.rec.bar : h('div', { class: 'composer' },
         h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Emoji', title: 'Emoji', disabled: demo || closed || !can('inbox.reply'), onClick: () => emojiPop.classList.toggle('hidden') }, icon('smile')), ta,
         qr, h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Attach file', title: 'Attach file', disabled: demo || closed || !can('inbox.reply'), onClick: () => fileIn.click() }, icon('clip')), fileIn,
         h('button', { type: 'button', class: `cbtn${closed ? ' hot' : ''}`, 'aria-label': 'Send a template', title: 'Send a template', disabled: demo || !can('inbox.reply') || contact.blocked, onClick: () => sendTemplate(contact) }, icon('file')),
-        h('button', { type: 'button', class: 'cbtn csend', 'aria-label': 'Send', title: 'Send', disabled: demo || closed || contact.blocked || !can('inbox.reply'), onClick: send }, icon('send')))));
+        mainBtn)));
     body.scrollTop = nearBottom ? body.scrollHeight : keepTop;
   }
 

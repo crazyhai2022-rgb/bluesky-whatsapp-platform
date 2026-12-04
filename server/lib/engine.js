@@ -96,7 +96,7 @@ export async function processQueue(limit = 40) {
           // a reply quotes the earlier message on the customer's phone too
           const quoted = m.reply_to && q.val('SELECT wa_message_id FROM messages WHERE id=?', m.reply_to);
           const extra = quoted ? { context: { message_id: quoted } } : {};
-          res = m.type === 'text' ? await wa.sendText(cfg, m.phone, m.body, extra) : await wa.sendMedia(cfg, m.phone, m.type, m.media_url, m.body, extra);
+          res = m.type === 'text' ? await wa.sendText(cfg, m.phone, m.body, extra) : await wa.sendMedia(cfg, m.phone, m.type, m.media_url, m.body, extra, !!parseJson(m.payload, {}).media?.voice);
         }
         q.run(`UPDATE messages SET status='sent', wa_message_id=?, updated_at=? WHERE id=?`, res.id, now(), m.id);
         usedCache.set(m.project_id, (usedCache.get(m.project_id) ?? 0) + 1);

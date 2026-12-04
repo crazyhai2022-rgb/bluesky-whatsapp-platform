@@ -950,3 +950,16 @@ body.co-open { overflow: hidden; }
 .voice { display: flex; align-items: center; gap: 8px; font-size: 20px; margin-bottom: 4px; } .voice audio { width: 250px; max-width: 58vw; height: 40px; }
 .bubble a.doc { display: block; padding: 10px 12px; border-radius: 8px; background: rgba(11,20,26,.06); margin-bottom: 4px; color: inherit; font-weight: 600; overflow-wrap: anywhere; }
 .media-wait { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+
+/* mic / send button and the voice recorder */
+.inbox-full .composer .cbtn.csend { width: 46px; height: 46px; border-radius: 50%; background: #00a884; color: #fff; } .inbox-full .composer .cbtn.csend:hover:not(:disabled) { background: #029375; }
+.inbox-full .composer .cbtn.csend svg { width: 22px; height: 22px; }
+.rec-bar .rec-del { color: var(--bad); }
+.rec-mid { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 22px; background: var(--surface); white-space: nowrap; overflow: hidden; }
+.rec-mid i { flex: none; width: 11px; height: 11px; border-radius: 50%; background: #e5484d; animation: recBlink 1s infinite; } .rec-mid b { font-variant-numeric: tabular-nums; } .rec-mid span { overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+@keyframes recBlink { 50% { opacity: .25; } }
+@media (max-width: 800px) { .inbox-full .composer.rec-bar { align-items: center; } }
+.rec-mid { background: #fff; color: #111b21; box-shadow: 0 1px 2px rgba(0,0,0,.14); } .rec-mid span { color: #54656f; }
+:root[data-theme="dark"] .rec-mid { background: #2a3942; color: #e9edef; } :root[data-theme="dark"] .rec-mid span { color: #8696a0; }
+.inbox-full .media-wait .btn { background: #fff; color: #111b21; border-color: rgba(11,20,26,.18); }
+:root[data-theme="dark"] .inbox-full .media-wait .btn { background: #2a3942; color: #e9edef; }

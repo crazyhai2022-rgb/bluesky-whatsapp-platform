@@ -143,10 +143,11 @@ async function useMediaIds(cfg, o) {
   }
   return out;
 }
-export async function sendMedia(cfg, to, kind, link, caption, extra) {
+export async function sendMedia(cfg, to, kind, link, caption, extra, voice) {
   const file = !isMock(cfg) && localUpload(link);
   const media = file ? { id: await uploadMedia(cfg, file) } : { link: absUrl(link) };
   if (caption && kind !== 'audio') media.caption = caption;
+  if (voice && kind === 'audio') media.voice = true; // OGG/Opus recording: shown as a voice note, not a file
   if (kind === 'document') media.filename = `document${path.extname(String(link).split('?')[0]) || '.pdf'}`;
   return sendRaw(cfg, to, { type: kind, [kind]: media, ...extra });
 }
