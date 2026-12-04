@@ -49,6 +49,20 @@ async function forWhatsApp(f) {
   const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
   return blob ? new File([blob], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f;
 }
+const mediaInfo = (m) => { try { return JSON.parse(m.payload || '{}').media || null; } catch { return null; } };
+function mediaView(m, players, retry) {
+  const info = mediaInfo(m), url = m.media_url;
+  if (url) {
+    if (m.type === 'image') return h('img', { src: url, alt: info?.kind === 'sticker' ? 'Sticker' : 'Image', class: info?.kind === 'sticker' ? 'sticker' : undefined, loading: 'lazy' });
+    if (m.type === 'video') return players.get(url) || h('video', { src: url, controls: true, preload: 'metadata' });
+    if (m.type === 'audio') return h('div', { class: 'voice' }, h('span', {}, info?.voice ? '🎤' : '🎵'), players.get(url) || h('audio', { src: url, controls: true, preload: 'metadata' }));
+    if (m.type === 'document') return h('a', { class: 'doc', href: url, target: '_blank', rel: 'noopener', download: info?.filename || undefined }, `📄 ${info?.filename || 'Document'}`);
+    return null;
+  }
+  if (m.direction !== 'in' || !['image', 'video', 'audio', 'document'].includes(m.type)) return null;
+  const name = { sticker: '💟 Sticker', image: '📷 Photo', video: '🎥 Video', audio: '🎤 Voice message', document: '📄 Document' }[info?.kind || m.type];
+  return h('div', { class: 'media-wait' }, h('span', {}, name), info ? h('button', { type: 'button', class: 'btn sm', onClick: retry }, 'Download') : h('small', { class: 'muted' }, 'Not saved. Ask the customer to send it again.'));
+}
 const tplHead = (m) => { const v = tplView(m); return v.header_type === 'IMAGE' && m.media_url ? h('img', { src: m.media_url, alt: 'Template image', loading: 'lazy' }) : v.header_type === 'VIDEO' && m.media_url ? h('video', { src: m.media_url, controls: true }) : v.header_type === 'DOCUMENT' && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, 'Document attachment') : v.header_type === 'TEXT' && v.header_text ? h('b', { style: { display: 'block' } }, v.header_text) : null; };
 const tplFoot = (m) => {
   const v = tplView(m); let vars = []; try { vars = (typeof m.payload === 'string' ? JSON.parse(m.payload) : m.payload)?.vars || []; } catch { /* ignore */ }
@@ -183,6 +197,7 @@ export default async function render({ el, onCleanup }) {
     const nearBottom = !sameChat || prevBody.scrollHeight - prevBody.scrollTop - prevBody.clientHeight < 90, keepTop = sameChat ? prevBody.scrollTop : 0;
     const body = h('div', { class: 'chat-body', id: 'chat-body', 'data-cid': String(contact.id) });
     let last = null;
+    const players = new Map([...chatBox.querySelectorAll('audio,video')].map((x) => [x.getAttribute('src'), x])); // a redraw must not stop a voice note that is playing
     if (st.data.demo) body.append(h('div', { class: 'chat-label' }, 'Example: How conversations turn into sales'));
     const lastErrId = [...messages].reverse().find((x) => x.error)?.id;
     const replying = st.reply?.cid === contact.id ? messages.find((x) => x.id === st.reply.id) : null;
@@ -200,11 +215,9 @@ export default async function render({ el, onCleanup }) {
       const bubble = h('div', { class: `bubble ${m.direction === 'out' ? 'out' : ''} ${['bot', 'flow', 'ai'].includes(m.source) ? 'bot' : ''} ${m.status === 'failed' ? 'failed' : ''} ${m.reaction || m.peer_reaction ? 'has-react' : ''}`, 'data-mid': String(m.id) },
         quoteView(m.quote, contact, (id) => { const t = body.querySelector(`[data-mid="${id}"]`); if (!t) return; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1200); }),
         m.deleted_at ? h('i', { class: 'muted' }, '🚫 This message was deleted') : null,
-        m.type === 'image' && m.media_url ? h('img', { src: m.media_url, alt: 'Image', loading: 'lazy' }) : null,
-        m.type === 'video' && m.media_url ? h('video', { src: m.media_url, controls: true }) : null,
-        ['document', 'audio'].includes(m.type) && m.media_url ? h('a', { href: m.media_url, target: '_blank', rel: 'noopener' }, `${cap(m.type)} attachment`) : null,
+        mediaView(m, players, async () => { try { await post(`/api/inbox/messages/${m.id}/media`); await open(contact.id); } catch (e) { toast(e.message, 'err'); } }),
         m.type === 'template' ? tplHead(m) : null,
-        m.template_name ? h('div', { class: 'small muted' }, `Template: ${m.template_name}`) : null, m.body,
+        m.template_name ? h('div', { class: 'small muted' }, `Template: ${m.template_name}`) : null, mediaInfo(m) && m.body === `[${mediaInfo(m).kind}]` ? null : m.body,
         m.type === 'template' ? tplFoot(m) : null,
         m.type === 'interactive' ? interactiveView(m) : null,
         h('div', { class: 'm' }, ['bot', 'flow', 'ai'].includes(m.source) ? h('span', {}, `${cap(m.source)} · `) : null, m.edited_at ? h('span', {}, 'Edited · ') : null, fmtTime(m.created_at), tick(m)), m.error ? errView(m.error, m.id === lastErrId) : null,
@@ -219,9 +232,9 @@ export default async function render({ el, onCleanup }) {
     ta.value = draft;
     const putEmoji = (x) => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); emojiPop.classList.add('hidden'); };
     const emojiPop = h('div', { class: 'emoji-pop up hidden' }, EMOJIS.flatMap(([title, list]) => [h('div', { class: 'emoji-h' }, title), ...list.split(' ').map((x) => h('button', { type: 'button', onClick: () => putEmoji(x) }, x))]));
-    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf', class: 'hidden', onChange: async () => {
+    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf,audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,.m4a', class: 'hidden', onChange: async () => {
       const f = fileIn.files[0]; if (!f) return;
-      try { const up = await uploadFile(await forWhatsApp(f)); const type = f.type.startsWith('video') ? 'video' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: ta.value, reply_to: replying?.id }); st.reply = null; await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
+      try { const up = await uploadFile(await forWhatsApp(f)); const type = f.type.startsWith('video') ? 'video' : f.type.startsWith('audio') ? 'audio' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: type === 'audio' ? '' : ta.value, reply_to: replying?.id }); if (type !== 'audio') ta.value = ''; st.reply = null; await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
       fileIn.value = '';
     } });
     async function send() {
@@ -309,7 +322,11 @@ export default async function render({ el, onCleanup }) {
   async function refreshAll(manual) {
     if (st.refreshing) return; st.refreshing = true;
     try {
-      if (st.active && !st.demo) { const r = await get(`/api/inbox/conversations/${st.active}`); const a = st.data?.messages, b = r.messages; if (manual || !a || a.length !== b.length || b.some((x, i) => x.status !== a[i]?.status)) { st.data = r; if (manual || !document.activeElement?.matches?.('textarea,input')) drawChat(); } }
+      if (st.active && !st.demo) { const r = await get(`/api/inbox/conversations/${st.active}`); const a = st.data?.messages, b = r.messages; if (manual || !a || JSON.stringify(a) !== JSON.stringify(b)) {
+        // while typing in the message box the chat still updates; the cursor is put back where it was
+        const el = document.activeElement, typing = el?.matches?.('textarea.msg-in') ? [el.selectionStart, el.selectionEnd] : null;
+        if (manual || typing || !el?.matches?.('textarea,input')) { st.data = r; drawChat(); if (typing) { const t = chatBox.querySelector('textarea.msg-in'); t?.focus(); t?.setSelectionRange(...typing); } }
+      } }
       await loadList();
       if (manual) toast('Refreshed', 'ok');
     } catch (e) { if (manual) toast(e.message || 'Could not refresh', 'err'); }

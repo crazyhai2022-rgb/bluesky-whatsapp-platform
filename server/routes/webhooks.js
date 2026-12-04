@@ -12,8 +12,12 @@ function extractText(m) {
     case 'text': return { text: m.text?.body || '', type: 'text' };
     case 'button': return { text: m.button?.text || m.button?.payload || '', type: 'text' };
     case 'interactive': return { text: m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '', replyId: m.interactive?.button_reply?.id || m.interactive?.list_reply?.id || null, type: 'text' };
-    case 'image': case 'video': case 'audio': case 'document': case 'sticker':
-      return { text: m[m.type]?.caption || `[${m.type}]`, type: m.type === 'sticker' ? 'image' : m.type };
+    case 'image': case 'video': case 'audio': case 'document': case 'sticker': {
+      const x = m[m.type] || {};
+      const label = { image: '📷 Photo', video: '🎥 Video', audio: x.voice ? '🎤 Voice message' : '🎵 Audio', document: `📄 ${x.filename || 'Document'}`, sticker: '💟 Sticker' }[m.type];
+      return { text: x.caption || `[${m.type}]`, type: m.type === 'sticker' ? 'image' : m.type, preview: x.caption || label,
+        media: x.id ? { id: String(x.id), kind: m.type, voice: !!x.voice, filename: String(x.filename || '').slice(0, 200) || undefined } : null };
+    }
     case 'location': return { text: `[location] ${m.location?.latitude},${m.location?.longitude}`, type: 'text' };
     default: return { text: `[${m.type || 'unsupported'}]`, type: 'text' };
   }
@@ -45,8 +49,8 @@ export default function (app) {
         const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
         for (const m of v.messages || []) {
           if (applyChange(pid, m)) { n++; continue; }
-          const { text, type, replyId } = extractText(m);
-          await handleInbound({ projectId: pid, phone: m.from, name: names[m.from], text, type, replyId, waId: m.id, contextId: m.context?.id });
+          const { text, type, replyId, media, preview } = extractText(m);
+          await handleInbound({ projectId: pid, phone: m.from, name: names[m.from], text, type, replyId, waId: m.id, contextId: m.context?.id, media, preview });
           n++;
         }
         for (const s of v.statuses || []) {

@@ -1098,3 +1098,36 @@ test('push: RFC 8291 vector, only browser push services, customer message reache
     assert.equal(calls.length, afterOther + 1);
   } finally { globalThis.fetch = real; }
 });
+
+test('customer sticker and voice note are downloaded from Meta, shown in the chat and served in pieces', async () => {
+  const P = { token: tok.demo, project: demoPid };
+  const { handleInbound } = await import('../server/lib/engine.js');
+  const wa = await import('../server/lib/wa.js');
+  const real = globalThis.fetch, asked = [];
+  let broken = false, host = 'https://lookaside.fbsbx.com/f';
+  globalThis.fetch = (u, o) => {
+    const s = String(u);
+    if (s.startsWith('https://graph.facebook.com')) { asked.push(s); return Promise.resolve(Response.json({ url: host, mime_type: s.includes('777') ? 'audio/ogg; codecs=opus' : 'image/webp', file_size: 10 })); }
+    if (s.startsWith('https://lookaside.fbsbx.com')) return Promise.resolve(broken ? new Response(null, { status: 500 }) : new Response(Buffer.from('0123456789')));
+    return real(u, o);
+  };
+  try {
+    const wait = () => new Promise((r) => setTimeout(r, 200));
+    const c = await handleInbound({ projectId: demoPid, phone: '919000077788', name: 'Media', text: '[sticker]', type: 'image', waId: 'wamid.ST1', media: { id: '555', kind: 'sticker' }, preview: '💟 Sticker' });
+    await wait();
+    broken = true;
+    await handleInbound({ projectId: demoPid, phone: '919000077788', text: '[audio]', type: 'audio', waId: 'wamid.AU1', media: { id: '777', kind: 'audio', voice: true }, preview: '🎤 Voice message' });
+    await wait();
+    const conv = async () => (await api('GET', `/api/inbox/conversations/${c.id}`, P)).body.messages.filter((m) => m.direction === 'in');
+    let [st, au] = await conv();
+    assert.match(st.media_url, /^\/uploads\/\w+\.webp$/); assert.equal(au.media_url, null);
+    broken = false;
+    assert.equal((await api('POST', `/api/inbox/messages/${au.id}/media`, P)).status, 200);
+    [, au] = await conv(); assert.match(au.media_url, /\.ogg$/);
+    const part = await real(base + au.media_url, { headers: { Range: 'bytes=2-5' } });
+    assert.equal(part.status, 206); assert.equal(await part.text(), '2345'); assert.equal(part.headers.get('content-range'), 'bytes 2-5/10');
+    assert.equal((await real(base + au.media_url, { headers: { Range: 'bytes=50-' } })).status, 416);
+    host = 'https://evil.example.com/f'; // the token is never sent anywhere but Meta
+    await assert.rejects(() => wa.downloadMedia({ access_token: 'x' }, '1'), /unexpected file address/);
+  } finally { globalThis.fetch = real; }
+});

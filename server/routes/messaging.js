@@ -6,7 +6,7 @@ import * as wa from '../lib/wa.js';
 import { userView, INDUSTRIES, GROUPS } from '../lib/examples.js';
 import { flowRowView } from '../lib/example-flows.js';
 import { cleanGraph, stepsToGraph, execute } from '../lib/flowgraph.js';
-import { flowEnv } from '../lib/engine.js';
+import { flowEnv, fetchIncoming } from '../lib/engine.js';
 import { queueOut, processQueue, windowOpen, startCampaign, audienceContacts, runFlow, matchRule, handleInbound, upsertContact, personalize } from '../lib/engine.js';
 
 const tplView = (t) => ({ ...t, buttons: parseJson(t.buttons, []), sample_values: parseJson(t.sample_values, []), variables: wa.countVars(t.body) });
@@ -277,6 +277,13 @@ export default function (app) {
     await wa.sendReaction(getWa(ctx.project.id), m.phone, m.wa_message_id, emoji);
     q.run('UPDATE messages SET reaction=?, updated_at=? WHERE id=?', emoji || null, now(), m.id);
     return { ok: true };
+  });
+  // try again to fetch a customer's file (slow network, or the token was fixed afterwards)
+  app.post('/api/inbox/messages/:id/media', inProject, perm('inbox.view'), async (ctx) => {
+    const m = ownMessage(ctx);
+    const url = m.deleted_at ? null : await fetchIncoming(ctx.project.id, m.wa_message_id);
+    if (!url) throw badRequest('This file is not available any more. Ask the customer to send it again.');
+    return { url };
   });
   // Removes the message from this panel only: the WhatsApp Business API has no "delete for everyone". Logs keep the record.
   app.delete('/api/inbox/messages/:id', inProject, perm('inbox.reply'), (ctx) => {

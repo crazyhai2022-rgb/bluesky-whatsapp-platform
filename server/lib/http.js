@@ -6,7 +6,7 @@ import { HttpError } from './util.js';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.apk': 'application/vnd.android.package-archive', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.apk': 'application/vnd.android.package-archive', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.amr': 'audio/amr', '.3gp': 'video/3gpp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.gif': 'image/gif', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.pdf': 'application/pdf',
   '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
 };
@@ -56,10 +56,22 @@ export function createApp({ publicDir, uploadsDir, htmlTransform }) {
   function serveFile(res, file, extraHeaders = {}) {
     const ext = path.extname(file).toLowerCase();
     const stat = fs.statSync(file);
-    res.writeHead(200, {
+    const headers = {
       ...SECURITY_HEADERS, 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': stat.size,
       'Cache-Control': ['.html', '.js', '.css'].includes(ext) ? 'no-cache' : 'public, max-age=300', ...extraHeaders,
-    });
+    };
+    // audio and video players (iPhone above all) ask for the file in pieces
+    if (/^(audio|video)\//.test(MIME[ext] || '')) {
+      headers['Accept-Ranges'] = 'bytes';
+      const r = /^bytes=(\d*)-(\d*)$/.exec(res.req.headers.range || '');
+      if (r && (r[1] || r[2])) {
+        const start = r[1] ? Number(r[1]) : Math.max(0, stat.size - Number(r[2])), end = r[1] && r[2] ? Math.min(Number(r[2]), stat.size - 1) : stat.size - 1;
+        if (start > end || start >= stat.size) { res.writeHead(416, { ...SECURITY_HEADERS, 'Content-Range': `bytes */${stat.size}` }); return res.end(); }
+        res.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stat.size}` });
+        return fs.createReadStream(file, { start, end }).pipe(res);
+      }
+    }
+    res.writeHead(200, headers);
     fs.createReadStream(file).pipe(res);
   }
 

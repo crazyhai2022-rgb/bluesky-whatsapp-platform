@@ -138,6 +138,17 @@ export function applyChange(projectId, m) {
   return true;
 }
 
+/** Save the picture / voice note / sticker / file a customer sent, so the chat can show it. */
+export async function fetchIncoming(projectId, waId) {
+  const m = q.get(`SELECT id,payload,media_url FROM messages WHERE project_id=? AND wa_message_id=? AND direction='in'`, projectId, waId);
+  const media = parseJson(m?.payload, {}).media;
+  if (!m || !media?.id) return null;
+  if (m.media_url) return m.media_url;
+  const url = await wa.downloadMedia(getWa(projectId), media.id);
+  q.run('UPDATE messages SET media_url=?, updated_at=? WHERE id=?', url, now(), m.id);
+  return url;
+}
+
 const STATUS_RANK = { queued: 0, sending: 0, sent: 1, delivered: 2, read: 3 };
 /** Called from the Meta status webhook. */
 export function applyStatus(waId, status, errorText) {
@@ -222,7 +233,7 @@ export function upsertContact(projectId, phone, name, source = 'whatsapp', opts 
   return { contact: c, created };
 }
 
-export async function handleInbound({ projectId, phone, name, text, type = 'text', mediaUrl = null, waId = null, replyId = null, contextId = null }) {
+export async function handleInbound({ projectId, phone, name, text, type = 'text', mediaUrl = null, waId = null, replyId = null, contextId = null, media = null, preview: shownAs = null }) {
   phone = normalizePhone(phone, '');
   if (!validPhone(phone)) return null;
   if (waId && q.get('SELECT 1 FROM messages WHERE wa_message_id=?', waId)) return null; // Meta retries webhooks
@@ -230,14 +241,15 @@ export async function handleInbound({ projectId, phone, name, text, type = 'text
   const t = now();
   const quoted = contextId ? q.val('SELECT id FROM messages WHERE project_id=? AND contact_id=? AND wa_message_id=?', projectId, contact.id, contextId) : null;
   q.run(
-    `INSERT INTO messages(project_id,contact_id,phone,direction,type,body,media_url,status,source,wa_message_id,created_at,updated_at,reply_to) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    projectId, contact.id, phone, 'in', type, text, mediaUrl, 'received', 'customer', waId, t, t, quoted ?? null,
+    `INSERT INTO messages(project_id,contact_id,phone,direction,type,body,media_url,status,source,wa_message_id,created_at,updated_at,reply_to,payload) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    projectId, contact.id, phone, 'in', type, text, mediaUrl, 'received', 'customer', waId, t, t, quoted ?? null, media ? JSON.stringify({ media }) : null,
   );
-  touchContact(contact.id, { text: (text || type).slice(0, 120), inbound: true });
+  if (media && waId) fetchIncoming(projectId, waId).catch((e) => console.error('[media]', e.message)); // not awaited: Meta's webhook must be answered fast
+  touchContact(contact.id, { text: (shownAs || text || type).slice(0, 120), inbound: true });
   sheetEvent(projectId, 'messages', { phone, name: contact.name, type, text });
   const fresh = q.get('SELECT * FROM contacts WHERE id=?', contact.id);
   if (fresh.blocked) return fresh;
-  pushNewMessage(projectId, fresh, text || type).catch((e) => console.error('[push]', e.message)); // not awaited: Meta's webhook must be answered fast
+  pushNewMessage(projectId, fresh, shownAs || text || type).catch((e) => console.error('[push]', e.message)); // not awaited: Meta's webhook must be answered fast
   // opt-out keywords
   if (/^\s*(stop|unsubscribe)\s*$/i.test(text || '')) {
     q.run('UPDATE contacts SET subscribed=0 WHERE id=?', contact.id);

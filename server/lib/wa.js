@@ -98,7 +98,7 @@ export function sendInteractive(cfg, to, body, p) {
 
 // Files uploaded here are handed to Meta directly (media id). With only a link Meta has to download them from our host later,
 // and when that is slow or blocked the message is accepted but never reaches the phone.
-const MEDIA_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
+const MEDIA_TYPES = { '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 const mediaIds = new Map(); // same file for many customers (bot, flow): upload once a day
 const localUpload = (link) => {
   const m = String(link || '').match(/\/uploads\/([\w.-]+)(?:\?.*)?$/);
@@ -266,6 +266,27 @@ async function uploadSampleMedia(cfg, url) {
 export async function deleteTemplate(cfg, name) {
   if (isMock(cfg)) return;
   await graph(cfg, 'DELETE', `${cfg.business_account_id}/message_templates`, { query: { name } });
+}
+
+/* Files a customer sends: Meta only gives an id; the file has to be fetched with the token and kept here. */
+const IN_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/mp4': '.m4a', 'audio/aac': '.aac', 'audio/amr': '.amr', 'video/mp4': '.mp4', 'video/3gpp': '.3gp', 'application/pdf': '.pdf',
+  'text/plain': '.txt', 'text/csv': '.csv', 'application/msword': '.doc', 'application/vnd.ms-excel': '.xls', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx', 'application/zip': '.zip' };
+const MAX_INCOMING = 25 * 1024 * 1024;
+export async function downloadMedia(cfg, mediaId) {
+  if (!/^\w{1,64}$/.test(String(mediaId))) throw new HttpError(400, 'Invalid media id');
+  const info = await graph(cfg, 'GET', String(mediaId), {});
+  const url = new URL(info.url);
+  // the access token must only ever go to Meta's own file servers
+  if (url.protocol !== 'https:' || !/(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net)$/.test(url.hostname)) throw new HttpError(502, 'WhatsApp sent an unexpected file address');
+  if (Number(info.file_size) > MAX_INCOMING) throw new HttpError(413, 'This file is larger than 25 MB');
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${cfg.access_token}` }, signal: AbortSignal.timeout(45000) });
+  if (!res.ok) throw new HttpError(502, `Could not download the file from WhatsApp (${res.status})`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (!buf.length || buf.length > MAX_INCOMING) throw new HttpError(502, 'The file from WhatsApp was empty or too large');
+  const name = rand(12) + (IN_EXT[String(info.mime_type || '').split(';')[0].trim()] || '.bin');
+  fs.mkdirSync(path.join(DATA_DIR, 'uploads'), { recursive: true });
+  fs.writeFileSync(path.join(DATA_DIR, 'uploads', name), buf);
+  return `/uploads/${name}`;
 }
 
 /** Subscribe our Meta app to the WABA so webhooks flow (best effort). */

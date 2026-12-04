@@ -944,3 +944,9 @@ body.co-open { overflow: hidden; }
 .mc-text { min-width: 0; } .mc-text b, .mc-text small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mc-text small { color: var(--muted); font-size: 13px; }
 .mc-x { flex: none; border: 0; background: none; color: var(--muted); padding: 10px; cursor: pointer; }
 @keyframes mcIn { from { transform: translateY(-16px); opacity: 0; } }
+
+/* media a customer sends */
+.inbox-full .bubble img.sticker { width: 140px; height: 140px; object-fit: contain; margin-bottom: 2px; }
+.voice { display: flex; align-items: center; gap: 8px; font-size: 20px; margin-bottom: 4px; } .voice audio { width: 250px; max-width: 58vw; height: 40px; }
+.bubble a.doc { display: block; padding: 10px 12px; border-radius: 8px; background: rgba(11,20,26,.06); margin-bottom: 4px; color: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.media-wait { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
