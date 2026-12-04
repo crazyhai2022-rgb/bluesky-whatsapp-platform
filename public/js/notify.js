@@ -64,7 +64,7 @@ export async function stopPush() {
 }
 let pushing = false;
 async function popup(title, body, contactId) {
-  if (pushing || !canNotify() || Notification.permission !== 'granted') return; // with push on, the server's notification is the one shown
+  if ((pushing && document.hidden) || !canNotify() || Notification.permission !== 'granted') return; // in the background the server's push is the one shown
   const url = `${location.pathname}#/inbox${contactId ? `?contact=${contactId}` : ''}`;
   const opts = { body, icon: '/brand/app-192.png', badge: '/brand/app-192.png', tag: `chat-${contactId || 'new'}`, renotify: true, silent: soundOn(), data: { url } };
   try { const reg = await worker(); if (reg) return await reg.showNotification(title, opts); } catch { /* fall back below */ }
@@ -74,8 +74,23 @@ async function announce() {
   const { conversations } = await get('/api/inbox/conversations').catch(() => ({ conversations: [] }));
   const c = [...conversations].sort((x, y) => String(y.last_inbound_at || '').localeCompare(String(x.last_inbound_at || '')))[0];
   const title = c ? c.name || c.phone : 'New WhatsApp message', body = c?.last_message_preview || 'Open the chat to read it';
-  if (document.hidden) popup(title, body, c?.id);
-  else if (c) toast(`💬 ${title}: ${body.slice(0, 60)}`, 'ok');
+  // reading that very chat right now: the ding is enough
+  if (c && !document.hidden && document.hasFocus() && document.querySelector(`#chat-body[data-cid="${c.id}"]`)) return;
+  if (!document.hidden) card(title, body, c?.id);
+  popup(title, body, c?.id); // the phone / computer's own notification, also while the website is open
+}
+
+// WhatsApp-style banner inside the website: tap it to open that chat
+let shown = null, hideTimer = null;
+function card(title, body, contactId) {
+  const close = () => { clearTimeout(hideTimer); shown?.remove(); shown = null; };
+  close();
+  shown = h('div', { class: 'msg-card', role: 'status' },
+    h('button', { type: 'button', class: 'mc-open', onClick: () => { close(); location.hash = contactId ? `#/inbox?contact=${contactId}` : '#/inbox'; } },
+      h('span', { class: 'mc-av' }, icon('message', 'sm')), h('span', { class: 'mc-text' }, h('b', {}, title), h('small', {}, body.slice(0, 120)))),
+    h('button', { type: 'button', class: 'mc-x', 'aria-label': 'Close notification', onClick: close }, icon('x', 'sm')));
+  document.body.append(shown);
+  hideTimer = setTimeout(close, 7000);
 }
 
 export function soundButton(cls = 'btn icon ghost') {
