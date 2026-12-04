@@ -1,5 +1,5 @@
-// A short "ding" when a customer message arrives, on any page of the dashboard and the chat app.
-// The sound is generated in the browser (no audio file). Browsers allow sound only after the first tap or key press.
+// A message tone when a customer message arrives, on any page of the dashboard and the chat app.
+// The tone is /brand/message-tone.mp3 (a generated beep if it cannot load). Browsers allow sound only after the first tap or key press.
 // When the tab or app is in the background, a phone / desktop notification is shown too (after the person allows it).
 import { get, post, store } from './api.js';
 import { S, can, hooks } from './state.js';
@@ -10,17 +10,22 @@ const read = (k) => { try { return localStorage.getItem(k); } catch { return nul
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } };
 export const soundOn = () => read(KEY) !== 'off';
 
-let audio = null;
+let audio = null, tone = null, loading = null;
+// the tone is downloaded and decoded once, ready before the first message
+const loadTone = () => (loading ||= fetch('/brand/message-tone.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+  .then((b) => new Promise((ok, no) => audio.decodeAudioData(b, ok, no))).then((x) => { tone = x; }).catch(() => { loading = null; }));
 const unlock = () => {
   const A = window.AudioContext || window.webkitAudioContext;
   if (!A) return;
   audio ||= new A();
   if (audio.state !== 'running') audio.resume().catch(() => {});
+  loadTone();
 };
 ['pointerdown', 'keydown', 'touchend'].forEach((e) => window.addEventListener(e, unlock, { capture: true, passive: true }));
 
 export function ding() {
   if (!audio || audio.state !== 'running') return false;
+  if (tone) { const s = audio.createBufferSource(); s.buffer = tone; s.connect(audio.destination); s.start(); return true; }
   const t = audio.currentTime;
   for (const [freq, at] of [[880, 0], [1318.5, 0.13]]) {
     const o = audio.createOscillator(), g = audio.createGain();
