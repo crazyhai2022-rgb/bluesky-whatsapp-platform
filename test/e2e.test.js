@@ -1031,6 +1031,10 @@ test('chat actions: reply quotes, reactions both ways, customer edit/delete, del
   const ph = '919000033344';
   const c = await handleInbound({ projectId: demoPid, phone: ph, name: 'Meena', text: 'zq first', waId: 'wamid.IN1' });
   const conv = async () => (await api('GET', `/api/inbox/conversations/${c.id}`, P)).body.messages;
+  const newest = async () => (await api('GET', '/api/inbox/version', P)).body.inbound;
+  const before = await newest(); assert.ok(before > 0);
+  await handleInbound({ projectId: demoPid, phone: ph, text: 'zq ping', waId: 'wamid.IN2' });
+  assert.ok(await newest() > before, 'a customer message raises the sound marker');
   const first = (await conv()).find((m) => m.body === 'zq first');
   const sent = await api('POST', `/api/inbox/conversations/${c.id}/messages`, { ...P, body: { text: 'zq answer', reply_to: first.id } });
   assert.equal(sent.status, 200);

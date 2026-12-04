@@ -1,6 +1,7 @@
 import { get, post, store, setUnauthorizedHandler } from './api.js';
 import { S, can, navigate, hooks } from './state.js';
 import { CHAT_APP, CHAT_PAGES, NEEDS_WHATSAPP, renderTabs, renderHead, setupScreen, morePage } from './chatapp.js';
+import { soundButton } from './notify.js';
 import { h, mount, icon, btn, field, input, select, passwordField, toast, openModal, loading, errorBox, avatar, empty, fmtDate, textarea } from './ui.js';
 
 /* ------------------------------------------------------------------ routes */
@@ -232,6 +233,7 @@ function renderTopbar() {
     !bare && hooks.topExtra ? hooks.topExtra : null,
     h('div', { class: 'right row gap-12' },
       h('span', { class: 'help-phone' }, 'Help: ', phone ? h('b', {}, phone) : h('a', { href: `mailto:${S.brand.support_email}` }, S.brand.support_email)),
+      S.project && !bare && can('inbox.view') ? soundButton() : null,
       h('a', { class: 'btn icon ghost', href: '#/inbox', 'aria-label': 'Notifications', title: st?.unread ? `${st.unread} unread conversation(s)` : 'No unread conversations' }, icon('bell')), dd));
   shell.banner.classList.toggle('hidden', !st?.test_mode);
 }

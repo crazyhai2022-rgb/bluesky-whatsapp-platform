@@ -235,8 +235,8 @@ export default function (app) {
 
   // tiny change-detector: the page asks this every 2 seconds and only reloads the chat when something really changed
   app.get('/api/inbox/version', inProject, perm('inbox.view'), (ctx) => {
-    const r = q.get('SELECT COALESCE(MAX(id),0) AS i, COALESCE(MAX(updated_at),\'\') AS u, COUNT(*) AS n FROM messages WHERE project_id=?', ctx.project.id);
-    return { v: `${r.i}.${r.u}.${r.n}` };
+    const r = q.get('SELECT COALESCE(MAX(id),0) AS i, COALESCE(MAX(updated_at),\'\') AS u, COUNT(*) AS n, COALESCE(MAX(CASE WHEN direction=\'in\' THEN id END),0) AS inbound FROM messages WHERE project_id=?', ctx.project.id);
+    return { v: `${r.i}.${r.u}.${r.n}`, inbound: r.inbound }; // `inbound` = newest customer message, for the notification sound
   });
 
   app.get('/api/inbox/conversations/:id', inProject, perm('inbox.view'), (ctx) => {

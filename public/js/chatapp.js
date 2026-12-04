@@ -2,6 +2,7 @@
 // (green header, bottom tabs, installable). It can be added to the home screen or wrapped into an APK.
 import { S, can, hooks } from './state.js';
 import { h, mount, icon, btn, toast } from './ui.js';
+import { soundButton } from './notify.js';
 
 export const CHAT_APP = /^\/chat(\/|$)/.test(location.pathname);
 /* pages that open inside the chat app; everything else opens in the full dashboard */
@@ -23,6 +24,7 @@ export function renderTabs(el, path) {
 export function renderHead(el, path) {
   const base = path.split('/')[0], connected = S.status?.api === 'connected';
   mount(el, h('div', { class: 'ca-title' }, h('b', {}, TITLES[base] || S.brand?.name || ''), base !== 'projects' && S.project ? h('small', {}, h('i', { class: connected ? 'on' : '' }), S.project.name) : null),
+    base !== 'projects' && S.project ? soundButton('ca-hbtn') : null,
     h('button', { type: 'button', class: 'ca-hbtn', 'aria-label': 'Refresh', onClick: async (e) => { const b = e.currentTarget; b.classList.add('busy'); try { await Promise.all([hooks.refreshStatus(), hooks.pageRefresh?.()]); } finally { b.classList.remove('busy'); } } }, icon('refresh', 'sm')));
 }
 
