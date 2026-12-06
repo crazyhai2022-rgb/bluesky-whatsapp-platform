@@ -156,13 +156,17 @@ export default function (app) {
     const queued = (s.queued || 0) + (s.sending || 0);
     return { ...c, audience: parseJson(c.audience, {}), variables: parseJson(c.variables, []), stats: { queued, sent: (s.sent || 0) + (s.delivered || 0) + (s.read || 0), delivered: (s.delivered || 0) + (s.read || 0), read: s.read || 0, failed: s.failed || 0 } };
   };
-  app.get('/api/campaigns', inProject, (ctx) => ({
-    campaigns: q.all(`SELECT c.*, t.name AS template_name FROM campaigns c JOIN templates t ON t.id=c.template_id WHERE c.project_id=? ORDER BY c.id DESC`, ctx.project.id).map(cView),
-  }));
+  app.get('/api/campaigns', inProject, (ctx) => {
+    const campaigns = q.all(`SELECT c.*, t.name AS template_name FROM campaigns c JOIN templates t ON t.id=c.template_id WHERE c.project_id=? ORDER BY c.id DESC`, ctx.project.id).map(cView);
+    const totals = { campaigns: campaigns.length, audience: 0, queued: 0, sent: 0, delivered: 0, read: 0, failed: 0 };
+    for (const c of campaigns) { totals.audience += c.total || 0; for (const k of ['queued', 'sent', 'delivered', 'read', 'failed']) totals[k] += c.stats[k]; }
+    return { campaigns, totals };
+  });
   app.get('/api/campaigns/:id', inProject, (ctx) => {
     const c = q.get(`SELECT c.*, t.name AS template_name, t.body AS template_body FROM campaigns c JOIN templates t ON t.id=c.template_id WHERE c.id=? AND c.project_id=?`, ctx.params.id, ctx.project.id);
     if (!c) throw notFound('Campaign not found');
-    return { campaign: cView(c), messages: q.all(`SELECT m.id,m.phone,m.status,m.error,m.updated_at,c.name AS contact_name FROM messages m LEFT JOIN contacts c ON c.id=m.contact_id WHERE m.campaign_id=? ORDER BY m.id LIMIT 200`, c.id) };
+    return { campaign: cView(c), messages: q.all(`SELECT m.id,m.phone,m.status,m.error,m.created_at,m.updated_at,c.name AS contact_name FROM messages m LEFT JOIN contacts c ON c.id=m.contact_id WHERE m.campaign_id=? ORDER BY m.id LIMIT 500`, c.id),
+      errors: q.all(`SELECT error AS reason, COUNT(*) AS n FROM messages WHERE campaign_id=? AND status='failed' AND error IS NOT NULL GROUP BY error ORDER BY n DESC LIMIT 5`, c.id) };
   });
   app.post('/api/campaigns/preview-audience', inProject, (ctx) => ({ count: audienceContacts(ctx.project.id, ctx.body.audience).length, total_contacts: q.val('SELECT COUNT(*) FROM contacts WHERE project_id=?', ctx.project.id) }));
 

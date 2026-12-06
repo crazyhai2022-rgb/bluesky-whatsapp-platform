@@ -11,11 +11,11 @@ export default async function render({ el, onCleanup }) {
   tut.showBtn.classList.add('topbar-tut'); hooks.topExtra = tut.showBtn; hooks.refreshStatus();
   onCleanup?.(() => { clearTimeout(box.t); hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
   mount(el, tut.card, box);
-  let all = [];
+  let all = [], totals = null;
   const isShopify = (c) => (c.audience?.tags || []).some((t) => /shopify/i.test(t)) || /shopify/i.test(c.name);
   async function load() {
-    const { campaigns } = await get('/api/campaigns');
-    all = campaigns;
+    const { campaigns, totals: t } = await get('/api/campaigns');
+    all = campaigns; totals = t;
     const pend = sessionStorage.getItem('bsa.tpl'), aud = sessionStorage.getItem('bsa.audience');
     if ((pend || aud) && can('campaigns.manage')) { sessionStorage.removeItem('bsa.tpl'); sessionStorage.removeItem('bsa.audience'); create(load, { template_id: pend, contact_ids: aud }); }
     draw();
@@ -39,6 +39,7 @@ export default async function render({ el, onCleanup }) {
     const sizeSel = select([10, 25, 50, 100].map((n) => [String(n), String(n)]), String(st.size), { 'aria-label': 'Rows per page', onChange: (e) => { st.size = Number(e.target.value); localStorage.setItem('bsa.camp.rows', st.size); st.page = 0; draw(); } });
     mount(box, h('div', { class: 'camp-top' }, h('div', { class: 'camp-tabs' }, tabBtn('all', 'All Campaigns'), tabBtn('shopify', 'Shopify Campaigns')),
         can('campaigns.manage') ? btn('Create Campaign', { kind: 'primary', onClick: () => create(load) }) : null),
+      totals ? h('div', { class: 'grid g4 mb' }, [['Campaigns', totals.campaigns], ['Total audience', totals.audience], ['Templates sent', totals.sent], ['Delivered', totals.delivered, pct(totals.delivered, totals.sent)], ['Seen (read)', totals.read, pct(totals.read, totals.delivered)], ['Failed', totals.failed, pct(totals.failed, totals.sent + totals.failed)], ['Waiting to send', totals.queued]].map(([l, n, p]) => h('div', { class: 'card stat' }, h('div', { class: 'l' }, l), h('div', { class: 'n' }, num(n)), p ? h('div', { class: 'small muted' }, p) : null))) : null,
       h('div', { class: 'camp-stat-row' }, h('div', { class: 'camp-stat' }, h('span', { class: 'camp-ic' }, icon('megaphone')), h('div', {}, h('div', { class: 'muted' }, st.tab === 'shopify' ? 'Shopify Campaigns' : 'Total Campaigns'), h('b', {}, num(list.length)))),
         btn('Refresh', { kind: 'primary', onClick: load })),
       h('div', { class: 'camp-card' }, h('div', { class: 'camp-hint' }, icon('grip', 'sm'), 'Drag column edges to resize • widths are saved automatically'),
@@ -68,11 +69,25 @@ function resizable(table, key, defaults) {
   });
 }
 
+const pct = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10}%` : '');
+
 async function details(id, reload) {
-  const { campaign: c, messages } = await get(`/api/campaigns/${id}`);
-  openModal({ title: c.name, size: 'lg', body: h('div', {}, h('div', { class: 'grid g4 mb' }, [['Audience', c.total], ['Sent', c.stats.sent], ['Delivered', c.stats.delivered], ['Read', c.stats.read]].map(([l, n]) => h('div', { class: 'card stat' }, h('div', { class: 'l' }, l), h('div', { class: 'n' }, num(n))))),
-    c.stats.failed ? notice('bad', `${c.stats.failed} message(s) failed. Open Message Logs and filter by this campaign to see the reason and retry.`) : null,
-    h('div', { class: 'mt' }, h('b', {}, 'Messages (first 200)')), h('div', { class: 'table-wrap', style: { maxHeight: '300px', overflow: 'auto' } }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Contact', 'Phone', 'Status', 'Detail'].map((x) => h('th', {}, x)))), h('tbody', {}, messages.map((m) => h('tr', {}, h('td', {}, m.contact_name || '—'), h('td', { class: 'mono' }, m.phone), h('td', {}, statusBadge(m.status)), h('td', { class: 'small muted' }, m.error || '')))))),
+  const { campaign: c, messages, errors } = await get(`/api/campaigns/${id}`);
+  const s = c.stats, f = { status: '' };
+  const listBox = h('div');
+  const drawList = () => {
+    const rows = messages.filter((m) => !f.status || (f.status === 'queued' ? ['queued', 'sending'].includes(m.status) : f.status === 'sent' ? ['sent', 'delivered', 'read'].includes(m.status) : f.status === 'delivered' ? ['delivered', 'read'].includes(m.status) : m.status === f.status));
+    mount(listBox, h('div', { class: 'table-wrap', style: { maxHeight: '300px', overflow: 'auto' } }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Contact', 'Phone', 'Status', 'Last update', 'Detail'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, rows.length ? rows.map((m) => h('tr', {}, h('td', {}, m.contact_name || '—'), h('td', { class: 'mono' }, m.phone), h('td', {}, statusBadge(m.status)), h('td', { class: 'small muted nowrap' }, fmtDateTime(m.updated_at || m.created_at)), h('td', { class: 'small muted' }, m.error || ''))) : [h('tr', {}, h('td', { colspan: 5, class: 'muted' }, 'No messages in this filter.'))]))));
+  };
+  const card = ([l, n, p, k]) => h('button', { type: 'button', class: 'card stat', style: { textAlign: 'left', cursor: 'pointer', outline: f.status === k ? '2px solid var(--primary, #2563eb)' : 'none' }, onClick: () => { f.status = f.status === k ? '' : k; drawCards(); drawList(); } }, h('div', { class: 'l' }, l), h('div', { class: 'n' }, num(n)), p ? h('div', { class: 'small muted' }, p) : null);
+  const cards = h('div', { class: 'grid g4 mb' });
+  const drawCards = () => mount(cards, [['Audience', c.total, '', ''], ['Sent', s.sent, pct(s.sent, c.total), 'sent'], ['Delivered', s.delivered, pct(s.delivered, s.sent), 'delivered'], ['Seen (read)', s.read, pct(s.read, s.delivered), 'read'], ['Failed', s.failed, pct(s.failed, c.total), 'failed'], ['Waiting', s.queued, '', 'queued']].map(card));
+  drawCards(); drawList();
+  const info = [['Template', c.template_name], ['Status', c.status], ['Created', fmtDateTime(c.created_at)], ['Scheduled', c.scheduled_at ? fmtDateTime(c.scheduled_at) : '—']];
+  openModal({ title: c.name, size: 'lg', body: h('div', {}, h('div', { class: 'row wrap small muted mb', style: { gap: '16px' } }, info.map(([k, v]) => h('span', {}, `${k}: `, h('b', {}, v)))), cards,
+    errors?.length ? notice('bad', `Why messages failed: ${errors.map((e) => `${e.reason} (${e.n})`).join(' • ')}`) : null,
+    h('div', { class: 'mt' }, h('b', {}, `Messages${messages.length >= 500 ? ' (first 500)' : ''}`), h('span', { class: 'small muted' }, '  Tap a box above to filter')), listBox,
     h('div', { class: 'mt' }, h('a', { href: `#/logs?campaign=${c.id}` }, 'Open in Message Logs →'))), actions: [{ label: 'Close', primary: true }], onClose: reload });
 }
 

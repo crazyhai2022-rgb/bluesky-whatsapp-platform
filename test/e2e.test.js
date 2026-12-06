@@ -174,6 +174,9 @@ test('campaign: send now → messages queued → processed → statuses progress
   assert.equal(det.campaign.status, 'completed');
   assert.equal(det.campaign.stats.sent, 29);
   assert.ok(det.campaign.stats.delivered > 0);
+  assert.ok(Array.isArray(det.errors));
+  const lst = (await api('GET', '/api/campaigns', P)).body;
+  assert.ok(lst.totals.sent >= 29 && lst.totals.campaigns >= 1 && lst.totals.delivered >= det.campaign.stats.delivered);
   const logs = (await api('GET', `/api/logs?campaign_id=${c.body.id}`, P)).body;
   assert.equal(logs.total, 29);
   assert.match(logs.logs[0].body, /Hi .+, welcome to Demo Store/);
