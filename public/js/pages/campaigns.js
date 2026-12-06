@@ -10,12 +10,13 @@ export default async function render({ el, onCleanup }) {
   const tut = tutorialParts('campaigns'), box = h('div');
   tut.showBtn.classList.add('topbar-tut'); hooks.topExtra = tut.showBtn; hooks.refreshStatus();
   onCleanup?.(() => { clearTimeout(box.t); hooks.topExtra = null; tut.showBtn.remove(); hooks.refreshStatus(); });
-  mount(el, tut.card, box);
+  const panel = detailPanel();
+  mount(el, tut.card, panel.el, box);
   let all = [], totals = null;
   const isShopify = (c) => (c.audience?.tags || []).some((t) => /shopify/i.test(t)) || /shopify/i.test(c.name);
   async function load() {
     const { campaigns, totals: t } = await get('/api/campaigns');
-    all = campaigns; totals = t;
+    all = campaigns; totals = t; panel.update(campaigns);
     const pend = sessionStorage.getItem('bsa.tpl'), aud = sessionStorage.getItem('bsa.audience');
     if ((pend || aud) && can('campaigns.manage')) { sessionStorage.removeItem('bsa.tpl'); sessionStorage.removeItem('bsa.audience'); create(load, { template_id: pend, contact_ids: aud }); }
     draw();
@@ -30,9 +31,9 @@ export default async function render({ el, onCleanup }) {
     const tabBtn = (k, l) => h('button', { type: 'button', class: `camp-tab${st.tab === k ? ' on' : ''}`, onClick: () => { st.tab = k; st.page = 0; draw(); } }, l);
     const cols = [['Campaign Name', 240], ['Template Name', 220], ['Created Date', 170], ['Scheduled Date', 170], ['Total Audience', 140], ['Status', 130], ['Action', 200]];
     const table = h('table', { class: 't camp-table' }, h('thead', {}, h('tr', {}, cols.map(([l]) => h('th', {}, l)))),
-      h('tbody', {}, rows.map((c) => h('tr', {}, h('td', {}, h('a', { href: '#', onClick: (e) => { e.preventDefault(); details(c.id, load); } }, c.name)), h('td', { class: 'mono' }, c.template_name), h('td', { class: 'muted nowrap' }, fmtDateTime(c.created_at)),
+      h('tbody', {}, rows.map((c) => h('tr', {}, h('td', {}, h('a', { href: '#', onClick: (e) => { e.preventDefault(); { panel.update(all, c.id); panel.root.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; } }, c.name)), h('td', { class: 'mono' }, c.template_name), h('td', { class: 'muted nowrap' }, fmtDateTime(c.created_at)),
         h('td', { class: 'muted nowrap' }, c.scheduled_at ? fmtDateTime(c.scheduled_at) : '—'), h('td', {}, num(c.total)), h('td', {}, statusBadge(c.status)),
-        h('td', {}, h('div', { class: 'row' }, btn('Details', { size: 'sm', onClick: () => details(c.id, load) }),
+        h('td', {}, h('div', { class: 'row' }, btn('Details', { size: 'sm', onClick: () => { panel.update(all, c.id); panel.root.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }),
           can('campaigns.manage') && ['scheduled', 'running', 'draft'].includes(c.status) ? btn('Cancel', { size: 'sm', kind: 'danger', onClick: async () => { if (await confirmDialog({ title: 'Cancel campaign', message: 'Queued messages that have not been sent yet will be cancelled. Messages already sent stay as they are.', confirmLabel: 'Cancel campaign', danger: true })) { await post(`/api/campaigns/${c.id}/cancel`); toast('Campaign cancelled', 'ok'); load(); } } }) : null,
           can('campaigns.manage') && c.status !== 'running' ? btn('', { icon: 'trash', kind: 'icon ghost', size: 'sm', aria: `Delete ${c.name}`, onClick: async () => { if (await confirmDialog({ title: 'Delete campaign', message: `Delete "${c.name}"? Message logs are kept.`, confirmLabel: 'Delete', danger: true })) { await del(`/api/campaigns/${c.id}`); toast('Campaign deleted', 'ok'); load(); } } }) : null))))));
     resizable(table, 'campaigns', cols.map(([, w]) => w));
@@ -71,24 +72,43 @@ function resizable(table, key, defaults) {
 
 const pct = (a, b) => (b ? `${Math.round((a / b) * 1000) / 10}%` : '');
 
-async function details(id, reload) {
-  const { campaign: c, messages, errors } = await get(`/api/campaigns/${id}`);
-  const s = c.stats, f = { status: '' };
-  const listBox = h('div');
-  const drawList = () => {
-    const rows = messages.filter((m) => !f.status || (f.status === 'queued' ? ['queued', 'sending'].includes(m.status) : f.status === 'sent' ? ['sent', 'delivered', 'read'].includes(m.status) : f.status === 'delivered' ? ['delivered', 'read'].includes(m.status) : m.status === f.status));
-    mount(listBox, h('div', { class: 'table-wrap', style: { maxHeight: '300px', overflow: 'auto' } }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Contact', 'Phone', 'Status', 'Last update', 'Detail'].map((x) => h('th', {}, x)))),
-      h('tbody', {}, rows.length ? rows.map((m) => h('tr', {}, h('td', {}, m.contact_name || '—'), h('td', { class: 'mono' }, m.phone), h('td', {}, statusBadge(m.status)), h('td', { class: 'small muted nowrap' }, fmtDateTime(m.updated_at || m.created_at)), h('td', { class: 'small muted' }, m.error || ''))) : [h('tr', {}, h('td', { colspan: 5, class: 'muted' }, 'No messages in this filter.'))]))));
+/** Live detail panel shown at the top of the page: newest campaign by default, pick any other from the dropdown. */
+function detailPanel() {
+  const root = h('div', { class: 'card mb' }), f = { status: '' };
+  let id = null, list = [], data = null;
+  const sel = (st) => ['queued', 'sending'].includes(st) ? 'queued' : st;
+  const match = (m) => !f.status || (f.status === 'queued' ? sel(m.status) === 'queued' : f.status === 'sent' ? ['sent', 'delivered', 'read'].includes(m.status) : f.status === 'delivered' ? ['delivered', 'read'].includes(m.status) : m.status === f.status);
+  function paint() {
+    if (!list.length) return mount(root, h('div', { class: 'muted' }, 'No campaigns yet. Create one and its numbers will show here.'));
+    const picker = select(list.map((c) => [String(c.id), `${c.name} — ${fmtDateTime(c.created_at)}`]), String(id), { 'aria-label': 'Choose campaign', style: { maxWidth: '420px' }, onChange: (e) => { id = Number(e.target.value); f.status = ''; fetchOne(); } });
+    const head = h('div', { class: 'row wrap', style: { justifyContent: 'space-between', gap: '10px', marginBottom: '10px' } }, h('div', { class: 'row', style: { gap: '10px' } }, h('b', {}, 'Campaign report'), picker), btn('Refresh', { size: 'sm', onClick: () => refresh() }));
+    if (!data) return mount(root, head, loading());
+    const { campaign: c, messages, errors } = data, s2 = c.stats;
+    const card = ([l, n, p, k]) => h('button', { type: 'button', class: 'card stat', style: { textAlign: 'left', cursor: k ? 'pointer' : 'default', outline: k && f.status === k ? '2px solid var(--primary, #0f6b5a)' : 'none' }, onClick: () => { if (!k) return; f.status = f.status === k ? '' : k; paint(); } }, h('div', { class: 'l' }, l), h('div', { class: 'n' }, num(n)), p ? h('div', { class: 'small muted' }, p) : null);
+    const rows = messages.filter(match);
+    mount(root, head,
+      h('div', { class: 'row wrap small muted mb', style: { gap: '16px' } }, [['Template', c.template_name], ['Status', c.status], ['Created', fmtDateTime(c.created_at)], ['Scheduled', c.scheduled_at ? fmtDateTime(c.scheduled_at) : '—']].map(([k, v]) => h('span', {}, `${k}: `, h('b', {}, v)))),
+      h('div', { class: 'grid g4 mb' }, [['Audience', c.total, '', ''], ['Sent', s2.sent, pct(s2.sent, c.total), 'sent'], ['Delivered', s2.delivered, pct(s2.delivered, s2.sent), 'delivered'], ['Seen (read)', s2.read, pct(s2.read, s2.delivered), 'read'], ['Failed', s2.failed, pct(s2.failed, c.total), 'failed'], ['Waiting', s2.queued, '', 'queued']].map(card)),
+      errors?.length ? notice('bad', `Why messages failed: ${errors.map((e) => `${e.reason} (${e.n})`).join(' • ')}`) : null,
+      h('div', { class: 'small muted mb' }, `Messages${messages.length >= 500 ? ' (first 500)' : ''} — tap a box above to filter${f.status ? ` (showing: ${f.status})` : ''}`),
+      h('div', { class: 'table-wrap', style: { maxHeight: '320px', overflow: 'auto' } }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Contact', 'Phone', 'Status', 'Last update', 'Detail'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, rows.length ? rows.map((m) => h('tr', {}, h('td', {}, m.contact_name || '—'), h('td', { class: 'mono' }, m.phone), h('td', {}, statusBadge(m.status)), h('td', { class: 'small muted nowrap' }, fmtDateTime(m.updated_at || m.created_at)), h('td', { class: 'small muted' }, m.error || ''))) : [h('tr', {}, h('td', { colspan: 5, class: 'muted' }, 'No messages in this filter.'))]))),
+      h('div', { class: 'mt' }, h('a', { href: `#/logs?campaign=${c.id}` }, 'Open in Message Logs →')));
+  }
+  async function fetchOne() { data = null; paint(); try { data = await get(`/api/campaigns/${id}`); } catch { data = null; } paint(); }
+  async function refresh() { if (id == null) return; try { data = await get(`/api/campaigns/${id}`); } catch { /* keep old */ } paint(); }
+  return {
+    el: root,
+    /** campaigns = newest first; keeps the user's pick, otherwise shows the newest. */
+    update(campaigns, pick) {
+      list = campaigns;
+      const want = pick ?? (list.some((c) => c.id === id) ? id : list[0]?.id ?? null);
+      const changed = want !== id; id = want;
+      if (changed) { f.status = ''; return id == null ? paint() : fetchOne(); }
+      return refresh();
+    },
+    root,
   };
-  const card = ([l, n, p, k]) => h('button', { type: 'button', class: 'card stat', style: { textAlign: 'left', cursor: 'pointer', outline: f.status === k ? '2px solid var(--primary, #2563eb)' : 'none' }, onClick: () => { f.status = f.status === k ? '' : k; drawCards(); drawList(); } }, h('div', { class: 'l' }, l), h('div', { class: 'n' }, num(n)), p ? h('div', { class: 'small muted' }, p) : null);
-  const cards = h('div', { class: 'grid g4 mb' });
-  const drawCards = () => mount(cards, [['Audience', c.total, '', ''], ['Sent', s.sent, pct(s.sent, c.total), 'sent'], ['Delivered', s.delivered, pct(s.delivered, s.sent), 'delivered'], ['Seen (read)', s.read, pct(s.read, s.delivered), 'read'], ['Failed', s.failed, pct(s.failed, c.total), 'failed'], ['Waiting', s.queued, '', 'queued']].map(card));
-  drawCards(); drawList();
-  const info = [['Template', c.template_name], ['Status', c.status], ['Created', fmtDateTime(c.created_at)], ['Scheduled', c.scheduled_at ? fmtDateTime(c.scheduled_at) : '—']];
-  openModal({ title: c.name, size: 'lg', body: h('div', {}, h('div', { class: 'row wrap small muted mb', style: { gap: '16px' } }, info.map(([k, v]) => h('span', {}, `${k}: `, h('b', {}, v)))), cards,
-    errors?.length ? notice('bad', `Why messages failed: ${errors.map((e) => `${e.reason} (${e.n})`).join(' • ')}`) : null,
-    h('div', { class: 'mt' }, h('b', {}, `Messages${messages.length >= 500 ? ' (first 500)' : ''}`), h('span', { class: 'small muted' }, '  Tap a box above to filter')), listBox,
-    h('div', { class: 'mt' }, h('a', { href: `#/logs?campaign=${c.id}` }, 'Open in Message Logs →'))), actions: [{ label: 'Close', primary: true }], onClose: reload });
 }
 
 async function create(done, prefill = {}) {
