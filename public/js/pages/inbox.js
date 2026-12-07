@@ -187,6 +187,7 @@ export default async function render({ el, onCleanup }) {
     st.active = id; wrap.classList.add('chat-open'); document.body.classList.add('in-chat');
     if (!isPhone()) history.replaceState(null, '', `#/inbox?contact=${encodeURIComponent(id)}`); try { sessionStorage.setItem(LAST, String(id)); } catch { /* storage blocked */ } // a refresh (F5) reopens the same chat
     st.data = String(id).startsWith('ex') ? exampleData(id) : await get(`/api/inbox/conversations/${id}`);
+    const row = st.convs.find((c) => c.id === id); if (row) row.unread = 0; // opened = read; don't bring the old badge back after switching chats
     drawChat(); drawInfo(); drawList(); hooks.refreshStatus();
   }
 
@@ -230,7 +231,7 @@ export default async function render({ el, onCleanup }) {
     }
     const demo = !!st.data.demo, closed = !contact.window_open;
     if (demo) { const bs = body.querySelectorAll('.bubble'); messages.forEach((m, i) => { if (m.cta && bs[i]) bs[i].after(h('div', { class: 'wa-cta' }, icon('phone', 'sm'), m.cta)); }); }
-    const ta = textarea({ placeholder: demo ? 'Type a message' : closed ? 'More than 24 hours since the customer wrote. Send a template to restart the chat.' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
+    const ta = textarea({ placeholder: demo ? 'Type a message' : closed ? 'Send a template to chat' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
       onKeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
     ta.value = draft;
     const putEmoji = (x) => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); ta.dispatchEvent(new Event('input')); emojiPop.classList.add('hidden'); };
@@ -270,7 +271,7 @@ export default async function render({ el, onCleanup }) {
         closed ? badge('24h window closed', 'warn') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null,
         h('a', { class: 'btn icon ghost chat-call', href: `tel:+${String(contact.phone).replace(/\D/g, '')}`, 'aria-label': 'Call', title: 'Call' }, icon('phone'))),
       body,
-      closed && !contact.blocked && !demo ? h('div', { style: { padding: '8px 12px 0' } }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
+      closed && !contact.blocked && !demo ? h('div', { class: 'window-note' }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.'), can('inbox.reply') ? btn('Send template', { kind: 'primary', size: 'sm', onClick: () => sendTemplate(contact) }) : null) : null,
       quick_replies.length && !closed && !demo && !contact.blocked && can('inbox.reply') ? h('div', { class: 'qr-chips' }, quick_replies.map((x) => h('button', { type: 'button', onClick: () => { ta.value = x.text; ta.dispatchEvent(new Event('input')); ta.focus(); } }, x.title))) : null,
       replying && canReply ? h('div', { class: 'reply-bar' }, quoteView(replying, contact), h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': 'Cancel reply', onClick: () => { st.reply = null; drawChat(); } }, icon('x'))) : null,
       h('div', { class: 'composer-wrap' }, emojiPop, st.rec?.cid === contact.id ? st.rec.bar : h('div', { class: 'composer' },

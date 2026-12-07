@@ -964,3 +964,8 @@ body.co-open { overflow: hidden; }
 .inbox-full .media-wait .btn { background: #fff; color: #111b21; border-color: rgba(11,20,26,.18); }
 :root[data-theme="dark"] .inbox-full .media-wait .btn { background: #2a3942; color: #e9edef; }
 .sidebar .brand { flex: none; } /* a long menu must not squeeze the logo row */
+
+/* one-line hint in the message box: never wraps, never grows a scrollbar */
+.composer textarea.msg-in::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.composer textarea.msg-in:disabled { overflow: hidden; }
+.window-note { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; flex: none; } .window-note .notice { flex: 1; margin: 0; } .window-note .btn { flex: none; }
