@@ -968,4 +968,24 @@ body.co-open { overflow: hidden; }
 /* one-line hint in the message box: never wraps, never grows a scrollbar */
 .composer textarea.msg-in::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer textarea.msg-in:disabled { overflow: hidden; }
-.window-note { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; flex: none; } .window-note .notice { flex: 1; margin: 0; } .window-note .btn { flex: none; }
+.window-note { padding: 8px 12px 0; flex: none; } .window-note .notice { margin: 0; }
+
+/* message box like WhatsApp: one white pill (emoji, text, attach, template, camera) and a separate round green button */
+.inbox-full .composer-wrap .composer { display: flex; align-items: flex-end; gap: 8px; background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
+.inbox-full .composer .cbox { flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 2px; background: #fff; border-radius: 26px; padding: 3px 8px; box-shadow: 0 1px 2px rgba(11,20,26,.16); }
+.inbox-full .composer .cbox textarea.msg-in { order: 0; flex: 1 1 0; min-width: 0; width: auto; height: 46px; min-height: 46px; padding: 13px 6px; line-height: 20px; font-size: 17px; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+.inbox-full .composer .cbox .cbtn { flex: none; width: 40px; height: 46px; color: #8696a0; background: transparent; }
+.inbox-full .composer .cbox .cbtn svg { width: 24px; height: 24px; }
+.inbox-full .composer .cbox .cbtn.hot { color: #008069; }
+.inbox-full .composer .cbox > select { align-self: center; flex: none; }
+.inbox-full .composer-wrap .composer > .cbtn.csend { flex: none; width: 52px; height: 52px; margin: 0; }
+.inbox-full .composer-wrap .composer > .cbtn.csend svg { width: 24px; height: 24px; }
+:root[data-theme="dark"] .inbox-full .composer .cbox { background: #202c33; }
+@media (max-width: 800px) {
+  .inbox-full .composer-wrap .composer { gap: 6px; }
+  .inbox-full .composer .cbox > select { display: none; }
+  .inbox-full .composer .cbox { padding: 2px 4px; }
+  .inbox-full .composer .cbox .cbtn { width: 36px; }
+  .inbox-full .composer .cbox textarea.msg-in { font-size: 16px; }
+  .inbox-full .composer-wrap .composer > .cbtn.csend { width: 48px; height: 48px; }
+}

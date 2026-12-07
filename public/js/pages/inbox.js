@@ -231,16 +231,18 @@ export default async function render({ el, onCleanup }) {
     }
     const demo = !!st.data.demo, closed = !contact.window_open;
     if (demo) { const bs = body.querySelectorAll('.bubble'); messages.forEach((m, i) => { if (m.cta && bs[i]) bs[i].after(h('div', { class: 'wa-cta' }, icon('phone', 'sm'), m.cta)); }); }
-    const ta = textarea({ placeholder: demo ? 'Type a message' : closed ? 'Send a template to chat' : 'Type a message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
+    const ta = textarea({ placeholder: demo ? 'Message' : closed ? 'Send a template to chat' : 'Message', disabled: closed || contact.blocked || !can('inbox.reply'), 'aria-label': 'Message', rows: 1, class: 'input msg-in', 'data-cid': String(contact.id),
       onKeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
     ta.value = draft;
     const putEmoji = (x) => { const a = ta.selectionStart ?? ta.value.length; ta.value = ta.value.slice(0, a) + x + ta.value.slice(ta.selectionEnd ?? a); ta.focus(); ta.setSelectionRange(a + x.length, a + x.length); ta.dispatchEvent(new Event('input')); emojiPop.classList.add('hidden'); };
     const emojiPop = h('div', { class: 'emoji-pop up hidden' }, EMOJIS.flatMap(([title, list]) => [h('div', { class: 'emoji-h' }, title), ...list.split(' ').map((x) => h('button', { type: 'button', onClick: () => putEmoji(x) }, x))]));
-    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf,audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,.m4a', class: 'hidden', onChange: async () => {
-      const f = fileIn.files[0]; if (!f) return;
+    const fileIn = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,application/pdf,audio/mpeg,audio/ogg,audio/mp4,audio/x-m4a,audio/aac,.m4a', class: 'hidden', onChange: () => sendFile(fileIn) });
+    const camIn = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden', onChange: () => sendFile(camIn) });
+    async function sendFile(from) {
+      const f = from.files[0]; if (!f) return;
       try { const up = await uploadFile(await forWhatsApp(f)); const type = f.type.startsWith('video') ? 'video' : f.type.startsWith('audio') ? 'audio' : f.type === 'application/pdf' ? 'document' : 'image'; await post(`/api/inbox/conversations/${contact.id}/messages`, { media_url: up.url, type, text: type === 'audio' ? '' : ta.value, reply_to: replying?.id }); if (type !== 'audio') ta.value = ''; st.reply = null; await open(contact.id); loadList(); } catch (e) { toast(e.message, 'err'); }
-      fileIn.value = '';
-    } });
+      from.value = '';
+    }
     async function send() {
       const text = ta.value.trim(); if (!text) return;
       try { await post(`/api/inbox/conversations/${contact.id}/messages`, { text, reply_to: replying?.id }); st.reply = null; ta.value = ''; syncBtn(); await open(contact.id); loadList(); }
@@ -271,13 +273,14 @@ export default async function render({ el, onCleanup }) {
         closed ? badge('24h window closed', 'warn') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null,
         h('a', { class: 'btn icon ghost chat-call', href: `tel:+${String(contact.phone).replace(/\D/g, '')}`, 'aria-label': 'Call', title: 'Call' }, icon('phone'))),
       body,
-      closed && !contact.blocked && !demo ? h('div', { class: 'window-note' }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.'), can('inbox.reply') ? btn('Send template', { kind: 'primary', size: 'sm', onClick: () => sendTemplate(contact) }) : null) : null,
+      closed && !contact.blocked && !demo ? h('div', { class: 'window-note' }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
       quick_replies.length && !closed && !demo && !contact.blocked && can('inbox.reply') ? h('div', { class: 'qr-chips' }, quick_replies.map((x) => h('button', { type: 'button', onClick: () => { ta.value = x.text; ta.dispatchEvent(new Event('input')); ta.focus(); } }, x.title))) : null,
       replying && canReply ? h('div', { class: 'reply-bar' }, quoteView(replying, contact), h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': 'Cancel reply', onClick: () => { st.reply = null; drawChat(); } }, icon('x'))) : null,
-      h('div', { class: 'composer-wrap' }, emojiPop, st.rec?.cid === contact.id ? st.rec.bar : h('div', { class: 'composer' },
+      h('div', { class: 'composer-wrap' }, emojiPop, st.rec?.cid === contact.id ? st.rec.bar : h('div', { class: 'composer' }, h('div', { class: 'cbox' },
         h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Emoji', title: 'Emoji', disabled: demo || closed || !can('inbox.reply'), onClick: () => emojiPop.classList.toggle('hidden') }, icon('smile')), ta,
         qr, h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Attach file', title: 'Attach file', disabled: demo || closed || !can('inbox.reply'), onClick: () => fileIn.click() }, icon('clip')), fileIn,
         h('button', { type: 'button', class: `cbtn${closed ? ' hot' : ''}`, 'aria-label': 'Send a template', title: 'Send a template', disabled: demo || !can('inbox.reply') || contact.blocked, onClick: () => sendTemplate(contact) }, icon('file')),
+        h('button', { type: 'button', class: 'cbtn', 'aria-label': 'Camera / photo', title: 'Camera / photo', disabled: demo || closed || contact.blocked || !can('inbox.reply'), onClick: () => camIn.click() }, icon('camera')), camIn),
         mainBtn)));
     body.scrollTop = nearBottom ? body.scrollHeight : keepTop;
   }
