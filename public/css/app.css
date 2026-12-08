@@ -968,7 +968,7 @@ body.co-open { overflow: hidden; }
 /* one-line hint in the message box: never wraps, never grows a scrollbar */
 .composer textarea.msg-in::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .composer textarea.msg-in:disabled { overflow: hidden; }
-.window-note { padding: 8px 12px 0; flex: none; } .window-note .notice { margin: 0; }
+.tpl-mark { display: flex; justify-content: flex-end; margin-bottom: 4px; } .tpl-mark span { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; line-height: 1; padding: 4px 7px; border-radius: 5px; background: rgba(15,107,90,.12); color: #0f6b5a; } :root[data-theme="dark"] .tpl-mark span { background: rgba(255,255,255,.12); color: #8ee3c8; }
 
 /* message box like WhatsApp: one white pill (emoji, text, attach, template, camera) and a separate round green button */
 .inbox-full .composer-wrap .composer { display: flex; align-items: flex-end; gap: 8px; background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
@@ -989,3 +989,5 @@ body.co-open { overflow: hidden; }
   .inbox-full .composer .cbox textarea.msg-in { font-size: 16px; }
   .inbox-full .composer-wrap .composer > .cbtn.csend { width: 48px; height: 48px; }
 }
+/* on phones the longer "window closed" badge wraps to two lines so the name and number stay readable */
+@media (max-width: 700px) { .chat-head .badge.win-closed { white-space: normal; max-width: 112px; line-height: 1.25; text-align: center; flex: none; border-radius: 10px; } }

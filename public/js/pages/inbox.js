@@ -217,6 +217,7 @@ export default async function render({ el, onCleanup }) {
     for (const m of messages) {
       if (!st.data.demo && dayKey(m.created_at) !== last) { last = dayKey(m.created_at); body.append(h('div', { class: 'day-sep' }, fmtDate(m.created_at))); }
       const bubble = h('div', { class: `bubble ${m.direction === 'out' ? 'out' : ''} ${['bot', 'flow', 'ai'].includes(m.source) ? 'bot' : ''} ${m.status === 'failed' ? 'failed' : ''} ${m.reaction || m.peer_reaction ? 'has-react' : ''}`, 'data-mid': String(m.id) },
+        m.type === 'template' && !m.deleted_at ? h('div', { class: 'tpl-mark' }, h('span', {}, m.source === 'campaign' ? 'Campaign' : 'Template')) : null,
         quoteView(m.quote, contact, (id) => { const t = body.querySelector(`[data-mid="${id}"]`); if (!t) return; t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1200); }),
         m.deleted_at ? h('i', { class: 'muted' }, '🚫 This message was deleted') : null,
         mediaView(m, players, async () => { try { await post(`/api/inbox/messages/${m.id}/media`); await open(contact.id); } catch (e) { toast(e.message, 'err'); } }),
@@ -270,10 +271,9 @@ export default async function render({ el, onCleanup }) {
     mount(chatBox,
       demo ? null : h('div', { class: 'chat-head' }, h('button', { type: 'button', class: 'btn icon ghost chat-back', 'aria-label': 'Back to conversations', onClick: goBack }, icon('back')), avatar(contact),
         h('div', { class: 'grow chat-who', onClick: showInfo }, h('b', {}, contact.name || contact.phone), h('div', { class: 'small muted' }, contact.phone)),
-        closed ? badge('24h window closed', 'warn') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null,
+        closed ? badge('24h window closed (Only template)', 'warn win-closed') : badge('Replies allowed', 'ok'), contact.bot_paused ? badge('Bot paused', 'info') : null, contact.blocked ? badge('Blocked', 'bad') : null,
         h('a', { class: 'btn icon ghost chat-call', href: `tel:+${String(contact.phone).replace(/\D/g, '')}`, 'aria-label': 'Call', title: 'Call' }, icon('phone'))),
       body,
-      closed && !contact.blocked && !demo ? h('div', { class: 'window-note' }, notice('warn', 'WhatsApp only allows free-text replies within 24 hours of the customer\'s last message. Use an approved template to message them now.')) : null,
       quick_replies.length && !closed && !demo && !contact.blocked && can('inbox.reply') ? h('div', { class: 'qr-chips' }, quick_replies.map((x) => h('button', { type: 'button', onClick: () => { ta.value = x.text; ta.dispatchEvent(new Event('input')); ta.focus(); } }, x.title))) : null,
       replying && canReply ? h('div', { class: 'reply-bar' }, quoteView(replying, contact), h('button', { type: 'button', class: 'btn icon ghost', 'aria-label': 'Cancel reply', onClick: () => { st.reply = null; drawChat(); } }, icon('x'))) : null,
       h('div', { class: 'composer-wrap' }, emojiPop, st.rec?.cid === contact.id ? st.rec.bar : h('div', { class: 'composer' }, h('div', { class: 'cbox' },
