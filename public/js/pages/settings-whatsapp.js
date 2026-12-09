@@ -12,13 +12,12 @@ export default async function render({ el }) {
   mount(el, pageHead({ title: 'WhatsApp Configuration', subtitle: 'Connect a WhatsApp Business number. Use the direct Cloud API now; Meta Tech Partner onboarding switches on later without any data migration.', tutorial: 'settings-whatsapp' }),
     w.test_mode ? notice('warn', h('b', {}, 'Sandbox connection. '), 'This project uses a test access token (starts with MOCK), so messages are simulated and never reach WhatsApp. Replace the token with your real one to go live.') : null, w.test_mode ? h('div', { class: 'mb' }) : null,
     tabs([['cloud', 'Path A: Direct Cloud API'], ['partner', 'Path B: Meta Tech Partner']], tab, (t) => { tab = t; render({ el }); }),
-    tab === 'cloud' ? cloudTab(w, events, ro, refresh) : partnerTab(w, ro, refresh),
-    h('div', { class: 'mt' }), pacingCard(w, ro, refresh));
+    tab === 'cloud' ? cloudTab(w, events, ro, refresh) : partnerTab(w, ro, refresh));
 }
 
 /* Smart sending: campaigns go out in small batches with a pause, until the number's limit grows */
 const OFF_TIERS = [['TIER_2K', '2,000 customers / 24h'], ['TIER_10K', '10,000 customers / 24h'], ['TIER_100K', '1,00,000 customers / 24h'], ['TIER_UNLIMITED', 'Unlimited'], ['NEVER', 'Never (always keep it on)']];
-function pacingCard(w, ro, refresh) {
+export function pacingCard(w, ro, refresh) {
   const p = w.pacing, m = { mode: p.mode, batch: p.batch, delay: p.delay, off_tier: p.off_tier };
   const now = p.now || {};
   const status = now.on ? badge(`ON: ${now.batch} messages every ${now.delay >= 60 ? `${Math.round((now.delay / 60) * 10) / 10} min` : `${now.delay} sec`} (about ${now.per_min}/min)`, 'ok')
