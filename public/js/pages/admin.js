@@ -121,7 +121,7 @@ async function payments(box) {
   const card = (gw) => {
     const m = { enabled: gw.enabled, mode: gw.mode, config: Object.fromEntries(gw.fields.map((f) => [f.k, gw.config[f.k]])) };
     const hook = g.webhook_urls[gw.key];
-    return h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h3', {}, gw.name), badge(cap(gw.scope), 'info'), toggle(m.enabled, (v) => (m.enabled = v), m.enabled ? 'Enabled' : 'Disabled')),
+    return h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('span', { class: 'gw-logo' }, h('img', { src: `/brand/pay/${gw.key === 'manual' ? 'upi' : gw.key}.svg`, alt: '', onError: (e) => e.target.remove() })), h('h3', {}, gw.name), badge(cap(gw.scope), 'info'), toggle(m.enabled, (v) => (m.enabled = v), m.enabled ? 'Enabled' : 'Disabled')),
       h('div', { class: 'card-b' }, h('div', { class: 'small muted mb' }, `Methods: ${gw.methods.join(', ')}`),
         gw.key !== 'manual' ? field('Mode', select([['test', 'Test (simulated: no real payments)'], ['live', 'Live (real payments)']], m.mode, { onChange: (e) => (m.mode = e.target.value) }), { hint: 'Test mode needs no keys and never charges anyone, so you can try the whole checkout.' }) : null,
         gw.fields.map((f) => f.image ? mediaField({ label: f.label, value: m.config[f.k] || '', purpose: 'brand', onChange: (v) => (m.config[f.k] = v), hint: 'Upload the QR image from your UPI app (PhonePe / Google Pay / Paytm → My QR → Share).' }) : field(f.label, f.textarea ? textarea({ value: m.config[f.k], rows: 3, onInput: (e) => (m.config[f.k] = e.target.value) }) : input({ type: f.secret ? 'password' : 'text', value: m.config[f.k], autocomplete: 'off', onInput: (e) => (m.config[f.k] = e.target.value) }), f.secret ? { hint: 'Stored encrypted.' } : {})),

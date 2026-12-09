@@ -991,3 +991,5 @@ body.co-open { overflow: hidden; }
 }
 /* on phones the longer "window closed" badge wraps to two lines so the name and number stay readable */
 @media (max-width: 700px) { .chat-head .badge.win-closed { white-space: normal; max-width: 112px; line-height: 1.25; text-align: center; flex: none; border-radius: 10px; } }
+
+.gw-logo { display: inline-flex; align-items: center; justify-content: center; height: 30px; min-width: 30px; } .gw-logo img { height: 24px; width: auto; max-width: 110px; display: block; }
