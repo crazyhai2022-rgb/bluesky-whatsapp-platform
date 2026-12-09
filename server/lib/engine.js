@@ -7,6 +7,7 @@ import { q } from './db.js';
 import { now, parseJson, normalizePhone, validPhone, rand } from './util.js';
 import { getWa, getPS, projectPlan, usage } from './core.js';
 import * as wa from './wa.js';
+import * as pacing from './pacing.js';
 import { pushNewMessage } from './push.js';
 import { aiReply, AI_DEFAULTS } from './ai.js';
 import { decrypt } from './crypto.js';
@@ -64,9 +65,17 @@ export async function processQueue(limit = 40) {
   busy = true;
   let done = 0;
   try {
-    const rows = q.all(`SELECT * FROM messages WHERE status='queued' ORDER BY id LIMIT ?`, limit);
+    const held = pacing.heldProjects(); // campaign messages of these projects wait for their next batch
+    const rows = held.length
+      ? q.all(`SELECT * FROM messages WHERE status='queued' AND NOT (source='campaign' AND project_id IN (${held.map(() => '?').join(',')})) ORDER BY id LIMIT ?`, ...held, limit)
+      : q.all(`SELECT * FROM messages WHERE status='queued' ORDER BY id LIMIT ?`, limit);
     const cfgCache = new Map(), usedCache = new Map();
     for (const m of rows) {
+      if (m.source === 'campaign') {
+        if (!cfgCache.has(m.project_id)) cfgCache.set(m.project_id, getWa(m.project_id));
+        const c0 = cfgCache.get(m.project_id);
+        if (c0 && !pacing.gate(m.project_id, c0)) continue; // paused between batches: stays queued
+      }
       q.run(`UPDATE messages SET status='sending' WHERE id=? AND status='queued'`, m.id);
       try {
         if (!cfgCache.has(m.project_id)) cfgCache.set(m.project_id, getWa(m.project_id));

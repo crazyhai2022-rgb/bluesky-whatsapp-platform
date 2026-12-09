@@ -1,6 +1,6 @@
 import { get, post, put } from '../api.js';
 import { can, hooks } from '../state.js';
-import { h, mount, icon, btn, input, field, pageHead, toast, openModal, confirmDialog, loading, statusBadge, badge, notice, copyField, tabs, fmtDateTime, cap } from '../ui.js';
+import { h, mount, icon, btn, input, select, field, pageHead, toast, openModal, confirmDialog, loading, statusBadge, badge, notice, copyField, tabs, fmtDateTime, cap } from '../ui.js';
 
 let tab = 'cloud', lastResult = null;
 
@@ -12,7 +12,29 @@ export default async function render({ el }) {
   mount(el, pageHead({ title: 'WhatsApp Configuration', subtitle: 'Connect a WhatsApp Business number. Use the direct Cloud API now; Meta Tech Partner onboarding switches on later without any data migration.', tutorial: 'settings-whatsapp' }),
     w.test_mode ? notice('warn', h('b', {}, 'Sandbox connection. '), 'This project uses a test access token (starts with MOCK), so messages are simulated and never reach WhatsApp. Replace the token with your real one to go live.') : null, w.test_mode ? h('div', { class: 'mb' }) : null,
     tabs([['cloud', 'Path A: Direct Cloud API'], ['partner', 'Path B: Meta Tech Partner']], tab, (t) => { tab = t; render({ el }); }),
-    tab === 'cloud' ? cloudTab(w, events, ro, refresh) : partnerTab(w, ro, refresh));
+    tab === 'cloud' ? cloudTab(w, events, ro, refresh) : partnerTab(w, ro, refresh),
+    h('div', { class: 'mt' }), pacingCard(w, ro, refresh));
+}
+
+/* Smart sending: campaigns go out in small batches with a pause, until the number's limit grows */
+const OFF_TIERS = [['TIER_2K', '2,000 customers / 24h'], ['TIER_10K', '10,000 customers / 24h'], ['TIER_100K', '1,00,000 customers / 24h'], ['TIER_UNLIMITED', 'Unlimited'], ['NEVER', 'Never (always keep it on)']];
+function pacingCard(w, ro, refresh) {
+  const p = w.pacing, m = { mode: p.mode, batch: p.batch, delay: p.delay, off_tier: p.off_tier };
+  const now = p.now || {};
+  const status = now.on ? badge(`ON: ${now.batch} messages every ${now.delay >= 60 ? `${Math.round((now.delay / 60) * 10) / 10} min` : `${now.delay} sec`} (about ${now.per_min}/min)`, 'ok')
+    : badge(now.reason === 'warmed' ? 'Switched off automatically: your number is warmed up' : 'OFF', now.reason === 'warmed' ? 'info' : '');
+  const custom = h('div', { class: 'grid g3 mt' }, field('Messages per batch', input({ type: 'number', min: 1, max: 5000, value: m.batch, disabled: ro, onInput: (e) => (m.batch = e.target.value) })), field('Pause between batches (seconds)', input({ type: 'number', min: 5, max: 3600, value: m.delay, disabled: ro, onInput: (e) => (m.delay = e.target.value) })), h('div'));
+  const showCustom = () => { custom.style.display = m.mode === 'custom' ? '' : 'none'; };
+  showCustom();
+  return h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Smart sending (rate-limit protection)'), status),
+    h('div', { class: 'card-b' },
+      h('p', { class: 'muted small' }, 'New or low-limit numbers (like 250 per day) get a “rate limit” error if a campaign goes out all at once. With this on, campaign messages are sent in small batches with a pause in between, and the campaign continues until everyone is done. Chat replies and automations are never slowed down.'),
+      h('div', { class: 'grid g2 mt' },
+        field('Mode', select([['auto', 'Auto: pick batch size and pause from my Meta limit'], ['custom', 'Custom: I choose batch size and pause'], ['off', 'Off: send everything at once']], m.mode, { disabled: ro, onChange: (e) => { m.mode = e.target.value; showCustom(); } })),
+        field('Switch off automatically when my limit reaches', select(OFF_TIERS, m.off_tier, { disabled: ro, onChange: (e) => (m.off_tier = e.target.value) }), { hint: 'Once your number is warmed up and Meta raises the limit, batching stops by itself.' })),
+      custom,
+      h('div', { class: 'small muted mt' }, `Your Meta limit now: ${w.messaging_limit ? limitText(w.messaging_limit) : 'not known yet (treated like a new 250 number)'}. Auto uses about 50 messages / 3 min for 250, 100 / 2 min for 1K, 150 / 1.5 min for 2K.`),
+      !ro ? h('div', { class: 'mt' }, btn('Save', { kind: 'primary', onClick: async () => { await put('/api/settings/pacing', m); toast('Smart sending saved', 'ok'); refresh(); } })) : null));
 }
 
 function statusPanel(w) {

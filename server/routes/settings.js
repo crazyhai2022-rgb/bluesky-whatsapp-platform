@@ -4,6 +4,7 @@ import { encrypt, mask, decrypt } from '../lib/crypto.js';
 import { now, badRequest, parseJson, rand, normalizePhone, validPhone, required, HttpError, isHttpUrl } from '../lib/util.js';
 import { getSettings, metaAppSecret, getWa, getPS, setPS, publicUrl, audit } from '../lib/core.js';
 import * as wa from '../lib/wa.js';
+import * as pacing from '../lib/pacing.js';
 import { aiReply, AI_DEFAULTS, generatePrompt, validateKey } from '../lib/ai.js';
 import { providerByKey, publicProviders, ROLES, INDUSTRIES, TONES, STYLES } from '../lib/ai-providers.js';
 import { getAiConfig, upsertContact, queueOut, handleInbound } from '../lib/engine.js';
@@ -26,6 +27,7 @@ export function waView(pid, project) {
     display_phone: c.display_phone, verified_name: c.verified_name, quality_rating: c.quality_rating,
     webhook_verified_at: c.webhook_verified_at, last_checked_at: c.last_checked_at,
     messaging_limit: c.messaging_limit || null,
+    pacing: { ...pacing.settingsOf(c), now: pacing.resolve(c) },
     // our own count of customers sent a template in the last 24h (messages sent outside this software are not included)
     used_24h: q.val(`SELECT COUNT(DISTINCT phone) FROM messages WHERE project_id=? AND direction='out' AND type='template' AND status IN ('sent','delivered','read') AND created_at>=?`, pid, new Date(Date.now() - 864e5).toISOString()),
     callback_url: `${publicUrl()}/webhooks/whatsapp/${pid}`, test_mode: wa.isMock(c),
@@ -62,6 +64,21 @@ export default function (app) {
       !complete ? 'not_configured' : credsChanged ? 'saved' : cur.status, !complete ? 'Fill all required fields' : credsChanged ? 'Saved. Click "Verify connection" to test.' : cur.status_message, now(), pid);
     if (credsChanged) { q.run('UPDATE wa_config SET messaging_limit=NULL WHERE project_id=?', pid); limitAsked.delete(pid); }
     audit(ctx.user.id, pid, 'wa.config.save', { phone_number_id: upd.phone_number_id });
+    return { whatsapp: waView(pid, ctx.project) };
+  });
+
+  /** Smart sending: batch size / pause between batches for campaigns (Settings -> WhatsApp). */
+  app.put('/api/settings/pacing', inProject, perm('settings.manage'), (ctx) => {
+    const b = ctx.body || {}, pid = ctx.project.id;
+    const mode = ['auto', 'custom', 'off'].includes(b.mode) ? b.mode : null;
+    if (!mode) throw badRequest('Choose Auto, Custom or Off');
+    const off = b.off_tier === 'NEVER' || pacing.TIERS.includes(b.off_tier) ? b.off_tier : pacing.DEFAULTS.off_tier;
+    const batch = Math.round(Number(b.batch)), delay = Math.round(Number(b.delay));
+    if (mode === 'custom' && !(batch >= 1 && batch <= 5000)) throw badRequest('Messages per batch must be between 1 and 5000');
+    if (mode === 'custom' && !(delay >= 5 && delay <= 3600)) throw badRequest('Pause between batches must be between 5 seconds and 60 minutes');
+    q.run('UPDATE wa_config SET pace_mode=?, pace_batch=?, pace_delay=?, pace_off_tier=? WHERE project_id=?', mode, batch >= 1 ? Math.min(batch, 5000) : null, delay >= 5 ? Math.min(delay, 3600) : null, off, pid);
+    pacing.reset(pid);
+    audit(ctx.user.id, pid, 'wa.pacing.save', { mode, batch, delay, off });
     return { whatsapp: waView(pid, ctx.project) };
   });
 

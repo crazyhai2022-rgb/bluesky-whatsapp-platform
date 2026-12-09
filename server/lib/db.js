@@ -300,6 +300,10 @@ try { db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT'); } catch { /* co
 
 try { db.exec('ALTER TABLE campaigns ADD COLUMN header_media_url TEXT'); } catch { /* column already exists */ }
 try { db.exec('ALTER TABLE wa_config ADD COLUMN messaging_limit TEXT'); } catch { /* column already exists */ }
+try { db.exec('ALTER TABLE wa_config ADD COLUMN pace_mode TEXT'); } catch { /* column already exists */ }
+try { db.exec('ALTER TABLE wa_config ADD COLUMN pace_batch INTEGER'); } catch { /* column already exists */ }
+try { db.exec('ALTER TABLE wa_config ADD COLUMN pace_delay INTEGER'); } catch { /* column already exists */ }
+try { db.exec('ALTER TABLE wa_config ADD COLUMN pace_off_tier TEXT'); } catch { /* column already exists */ }
 // phones / browsers that asked for new-message notifications
 db.exec(`CREATE TABLE IF NOT EXISTS push_subs (
   endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

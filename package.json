@@ -11,6 +11,6 @@
     "dev": "node --watch server/index.js",
     "seed": "node server/seed.js",
     "seed:reset": "node server/seed.js --reset",
-    "test": "node --test test/e2e.test.js"
+    "test": "node --test test/e2e.test.js test/pacing.test.js"
   }
 }

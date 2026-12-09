@@ -3,6 +3,7 @@ import { inProject, perm } from '../lib/auth.js';
 import { now, required, badRequest, notFound, parseJson, normalizePhone, validPhone, isHttpUrl, HttpError } from '../lib/util.js';
 import { checkLimit, getWa } from '../lib/core.js';
 import * as wa from '../lib/wa.js';
+import * as pacing from '../lib/pacing.js';
 import { userView, INDUSTRIES, GROUPS } from '../lib/examples.js';
 import { flowRowView } from '../lib/example-flows.js';
 import { cleanGraph, stepsToGraph, execute } from '../lib/flowgraph.js';
@@ -154,7 +155,7 @@ export default function (app) {
   const cView = (c) => {
     const s = stats(c.id);
     const queued = (s.queued || 0) + (s.sending || 0);
-    return { ...c, audience: parseJson(c.audience, {}), variables: parseJson(c.variables, []), stats: { queued, sent: (s.sent || 0) + (s.delivered || 0) + (s.read || 0), delivered: (s.delivered || 0) + (s.read || 0), read: s.read || 0, failed: s.failed || 0 } };
+    return { ...c, pacing: c.status === 'running' ? pacing.info(c.project_id, getWa(c.project_id)) : null, audience: parseJson(c.audience, {}), variables: parseJson(c.variables, []), stats: { queued, sent: (s.sent || 0) + (s.delivered || 0) + (s.read || 0), delivered: (s.delivered || 0) + (s.read || 0), read: s.read || 0, failed: s.failed || 0 } };
   };
   app.get('/api/campaigns', inProject, (ctx) => {
     const campaigns = q.all(`SELECT c.*, t.name AS template_name FROM campaigns c JOIN templates t ON t.id=c.template_id WHERE c.project_id=? ORDER BY c.id DESC`, ctx.project.id).map(cView);

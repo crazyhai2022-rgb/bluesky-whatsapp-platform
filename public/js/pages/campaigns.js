@@ -31,7 +31,7 @@ export default async function render({ el, onCleanup }) {
     const cols = [['Campaign Name', 240], ['Template Name', 220], ['Created Date', 170], ['Scheduled Date', 170], ['Total Audience', 140], ['Status', 130], ['Action', 260]];
     const table = h('table', { class: 't camp-table' }, h('thead', {}, h('tr', {}, cols.map(([l]) => h('th', {}, l)))),
       h('tbody', {}, rows.map((c) => h('tr', {}, h('td', {}, h('a', { href: '#', onClick: (e) => { e.preventDefault(); details(c.id, load); } }, c.name)), h('td', { class: 'mono' }, c.template_name), h('td', { class: 'muted nowrap' }, fmtDateTime(c.created_at)),
-        h('td', { class: 'muted nowrap' }, c.scheduled_at ? fmtDateTime(c.scheduled_at) : '—'), h('td', {}, num(c.total)), h('td', {}, statusBadge(c.status)),
+        h('td', { class: 'muted nowrap' }, c.scheduled_at ? fmtDateTime(c.scheduled_at) : '—'), h('td', {}, num(c.total)), h('td', {}, statusBadge(c.status), c.pacing?.waiting ? h('div', { class: 'small muted' }, c.pacing.waiting === 'daily_limit' ? 'Waiting: daily limit reached, continues automatically' : `Waiting for next batch${c.pacing.next_at ? ` (${Math.max(1, Math.ceil((new Date(c.pacing.next_at) - Date.now()) / 60000))} min)` : ''}`) : c.pacing?.on ? h('div', { class: 'small muted' }, `Sending ${c.pacing.batch} every ${c.pacing.delay >= 60 ? `${Math.round((c.pacing.delay / 60) * 10) / 10} min` : `${c.pacing.delay}s`}`) : null),
         h('td', {}, h('div', { class: 'row' }, btn('Details', { size: 'sm', onClick: () => details(c.id, load) }), btn('Report', { size: 'sm', icon: 'download', aria: `Download report of ${c.name}`, onClick: () => downloadReport(c.id) }),
           can('campaigns.manage') && ['scheduled', 'running', 'draft'].includes(c.status) ? btn('Cancel', { size: 'sm', kind: 'danger', onClick: async () => { if (await confirmDialog({ title: 'Cancel campaign', message: 'Queued messages that have not been sent yet will be cancelled. Messages already sent stay as they are.', confirmLabel: 'Cancel campaign', danger: true })) { await post(`/api/campaigns/${c.id}/cancel`); toast('Campaign cancelled', 'ok'); load(); } } }) : null,
           can('campaigns.manage') && c.status !== 'running' ? btn('', { icon: 'trash', kind: 'icon ghost', size: 'sm', aria: `Delete ${c.name}`, onClick: async () => { if (await confirmDialog({ title: 'Delete campaign', message: `Delete "${c.name}"? Message logs are kept.`, confirmLabel: 'Delete', danger: true })) { await del(`/api/campaigns/${c.id}`); toast('Campaign deleted', 'ok'); load(); } } }) : null))))));
@@ -135,12 +135,21 @@ async function create(done, prefill = {}) {
       m.audience.type === 'tags' ? h('div', { class: 'mt' }, input({ placeholder: 'Comma-separated tags, e.g. VIP, Lead', onInput: (e) => { m.audience.tags = e.target.value.split(',').map((x) => x.trim()).filter(Boolean); refreshCount(); } })) : null, count);
     refreshCount();
   };
-  let tmr; const refreshCount = () => { clearTimeout(tmr); tmr = setTimeout(async () => { try { const r = await post('/api/campaigns/preview-audience', { audience: m.audience }); count.textContent = `${num(r.count)} contact(s) will receive this (unsubscribed and blocked contacts are skipped).`; } catch { /* */ } }, 200); };
+  const paceBox = h('div', { class: 'mt' });
+  let pace = null, audN = 0;
+  const drawPace = () => {
+    if (!pace) return mount(paceBox);
+    if (!pace.on) return mount(paceBox, pace.reason === 'warmed' ? h('div', { class: 'small muted' }, 'Smart sending is off: your number\'s limit is high enough, so messages go out together.') : null);
+    const batches = Math.max(1, Math.ceil(audN / pace.batch)), mins = Math.max(0, (batches - 1) * pace.delay) / 60;
+    mount(paceBox, notice('info', h('span', {}, h('b', {}, 'Messages are sent gradually. '), `To avoid Meta rate-limit errors on new or low-limit numbers, they go out in batches of ${pace.batch} with a ${pace.delay >= 60 ? `${Math.round((pace.delay / 60) * 10) / 10} minute` : `${pace.delay} second`} pause between batches (about ${pace.per_min} per minute). `, audN ? `${num(audN)} contact(s) = ${batches} batch(es), about ${mins < 1 ? 'a minute' : `${Math.ceil(mins)} minutes`} in total. ` : '', 'Nothing is stuck: the campaign shows “Waiting for next batch” between batches and keeps going until everyone is done. This follows Meta\'s rate-limit guidelines. You can change it in Settings → WhatsApp Configuration.')));
+  };
+  get('/api/settings/whatsapp').then((r) => { pace = r.whatsapp?.pacing?.now || null; drawPace(); }).catch(() => {});
+  let tmr; const refreshCount = () => { clearTimeout(tmr); tmr = setTimeout(async () => { try { const r = await post('/api/campaigns/preview-audience', { audience: m.audience }); count.textContent = `${num(r.count)} contact(s) will receive this (unsubscribed and blocked contacts are skipped).`; audN = r.count; drawPace(); } catch { /* */ } }, 200); };
   const sched = input({ type: 'datetime-local', onInput: () => (m.schedule_at = sched.value) });
   const drawWhen = () => mount(when, pills([['now', 'Send now'], ['later', 'Schedule']], m.when, (k) => { m.when = k; drawWhen(); }), m.when === 'later' ? h('div', { class: 'mt' }, sched, h('div', { class: 'small muted' }, 'Uses your browser\'s local time.')) : null);
   drawVars(); drawMedia(); drawAud(); drawWhen();
   void cts;
-  openModal({ title: 'Create campaign', size: 'xl', body: h('div', { class: 'grid split-modal' }, h('div', {}, field('Campaign name', name), field('Template', tpl), mediaBox, varsBox, h('div', { class: 'field mt' }, h('label', {}, 'Audience'), audBox), h('div', { class: 'field' }, h('label', {}, 'When'), when)), h('div', {}, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Preview'), prev,
+  openModal({ title: 'Create campaign', size: 'xl', body: h('div', { class: 'grid split-modal' }, h('div', {}, field('Campaign name', name), field('Template', tpl), mediaBox, varsBox, h('div', { class: 'field mt' }, h('label', {}, 'Audience'), audBox), h('div', { class: 'field' }, h('label', {}, 'When'), when), paceBox), h('div', {}, h('div', { class: 'lbl', style: { marginBottom: '6px' } }, 'Preview'), prev,
     prefill.contact_ids ? notice('info', 'Opened from Contacts: choose an audience above (selected contacts are not filtered automatically; tag them first to target them).') : null)),
     actions: [{ label: 'Cancel' }, { label: 'Create campaign', primary: true, onClick: async () => {
       if (!m.name.trim()) { toast('Give the campaign a name', 'err'); return false; }

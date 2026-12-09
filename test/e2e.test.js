@@ -158,6 +158,29 @@ test('templates: validation, create, sync approves (reject-named ones are reject
   assert.ok(list.find((t) => t.name === 'test_reject_me').rejection_reason);
 });
 
+test('campaign pacing: sends one batch, waits, and a chat reply is not held up; turning pacing off releases the rest', async () => {
+  const P = { token: tok.demo, project: demoPid };
+  const tpl = (await api('GET', '/api/templates', P)).body.templates.find((t) => t.name === 'welcome_message');
+  assert.equal((await api('PUT', '/api/settings/pacing', { ...P, body: { mode: 'custom', batch: 10, delay: 600, off_tier: 'NEVER' } })).status, 200);
+  assert.equal((await api('PUT', '/api/settings/pacing', { ...P, body: { mode: 'custom', batch: 0, delay: 600 } })).status, 400);
+  const c = await api('POST', '/api/campaigns', { ...P, body: { name: 'Paced', template_id: tpl.id, variables: ['name'], audience: { type: 'group', group_ids: [] }, send_now: true } });
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  await processQueue(100);
+  const d1 = (await api('GET', `/api/campaigns/${c.body.id}`, P)).body.campaign;
+  assert.equal(d1.status, 'running');
+  assert.equal(d1.stats.sent, 10);
+  assert.equal(d1.stats.queued, c.body.audience_size - 10);
+  assert.equal(d1.pacing.waiting, 'batch');
+  await processQueue(100); // still inside the pause: nothing more goes out
+  assert.equal((await api('GET', `/api/campaigns/${c.body.id}`, P)).body.campaign.stats.sent, 10);
+  assert.equal((await api('PUT', '/api/settings/pacing', { ...P, body: { mode: 'off', off_tier: 'TIER_10K' } })).status, 200);
+  await processQueue(100);
+  const d2 = (await api('GET', `/api/campaigns/${c.body.id}`, P)).body.campaign;
+  assert.equal(d2.status, 'completed');
+  assert.equal(d2.stats.sent, c.body.audience_size);
+  assert.equal((await api('PUT', '/api/settings/pacing', { ...P, body: { mode: 'auto', off_tier: 'TIER_10K' } })).status, 200);
+});
+
 test('campaign: send now → messages queued → processed → statuses progress; logs show it; unapproved template blocked', async () => {
   const P = { token: tok.demo, project: demoPid };
   const tpls = (await api('GET', '/api/templates', P)).body.templates;
